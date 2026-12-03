@@ -1,0 +1,76 @@
+name: Build and release
+
+# Every push to main builds the mod and publishes a new GitHub Release with the jar.
+# The version is bumped automatically from the latest release tag (patch by default).
+# To bump minor/major instead, run this workflow by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version part to bump'
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Work out next version
+        id: version
+        run: |
+          BUMP="${{ inputs.bump || 'patch' }}"
+          LAST=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
+          if [ -z "$LAST" ]; then
+            # First release: use the version from gradle.properties as-is.
+            NEXT=$(grep '^version=' gradle.properties | cut -d= -f2)
+          else
+            IFS=. read -r MAJOR MINOR PATCH <<< "${LAST#v}"
+            case "$BUMP" in
+              major) MAJOR=$((MAJOR+1)); MINOR=0; PATCH=0 ;;
+              minor) MINOR=$((MINOR+1)); PATCH=0 ;;
+              *)     PATCH=$((PATCH+1)) ;;
+            esac
+            NEXT="$MAJOR.$MINOR.$PATCH"
+          fi
+          echo "Releasing $NEXT (previous: ${LAST:-none})"
+          echo "version=$NEXT" >> "$GITHUB_OUTPUT"
+
+      - name: Compile against 26.3 (compatibility check)
+        run: ./gradlew build -Ptarget=26.3 -Pversion=${{ steps.version.outputs.version }}
+
+      - name: Build release jar (compiled against 26.2, runs on 26.2 and 26.3)
+        run: ./gradlew clean build -Pversion=${{ steps.version.outputs.version }}
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.version.outputs.version }}
+          gh release create "v$V" build/libs/mob-counter-$V.jar \
+            --target "$GITHUB_SHA" \
+            --title "Mob Counter $V (Minecraft 26.2 / 26.3)" \
+            --generate-notes

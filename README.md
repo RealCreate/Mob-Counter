@@ -41,3 +41,9 @@ Needs Java 25 (the Minecraft launcher provides it).
 ```
 
 The jar is compiled against 26.2 and runs on 26.3 unchanged. One thing to know if you edit the code: 26.3 switched its input system from GLFW to SDL, so key code constants such as `InputConstants.KEY_M` have different values in each version (77 vs 16). The mod looks keys up by name (`"key.keyboard.m"`) at runtime instead, so don't use those constants for default keys.
+
+## Releases
+
+Every push to `main` automatically builds the mod and publishes a new [GitHub Release](https://github.com/RealCreate/Mob-Counter/releases) with the jar attached. The version goes up by one patch each time (1.0.0 → 1.0.1 → ...). Pushes that only change `.md` files or the license are skipped.
+
+For a bigger bump (1.0.x → 1.1.0, or → 2.0.0), open **Actions → Build and release → Run workflow** and pick `minor` or `major`.
