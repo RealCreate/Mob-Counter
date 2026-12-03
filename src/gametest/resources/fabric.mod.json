@@ -1,0 +1,10 @@
+{
+	"schemaVersion": 1,
+	"id": "mobcounter-test",
+	"version": "1.0.0",
+	"name": "Mob Counter tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": ["net.realcreate.mobcounter.test.MobCounterClientGameTest"]
+	}
+}

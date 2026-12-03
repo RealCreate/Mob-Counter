@@ -1,22 +1,39 @@
 {
 	"key.category.mobcounter.main": "Mob Counter",
-	"key.mobcounter.toggle": "Toggle mob list",
-	"key.mobcounter.range": "Cycle scan range",
-	"key.mobcounter.mode": "Switch list / grouped view",
+	"key.mobcounter.toggle": "Show/hide mob counter",
+	"key.mobcounter.settings": "Open Mob Counter settings",
 
-	"mobcounter.msg.on": "Mob list: ON",
-	"mobcounter.msg.off": "Mob list: OFF",
-	"mobcounter.msg.range": "Mob list range: %s blocks",
-	"mobcounter.msg.grouped": "Mob list: grouped by type",
-	"mobcounter.msg.individual": "Mob list: every mob",
+	"mobcounter.msg.on": "Mob counter: ON",
+	"mobcounter.msg.off": "Mob counter: OFF",
 
-	"mobcounter.hud.title": "Mobs nearby: %s (within %sm)",
-	"mobcounter.hud.none": "No mobs in range",
-	"mobcounter.hud.more": "...and %s more",
+	"mobcounter.hud.title": "Mobs: %s (%sm)",
+	"mobcounter.hud.none": "No mobs nearby",
+	"mobcounter.hud.more": "+%s more types",
 
 	"mobcounter.kind.hostile": "Hostile",
 	"mobcounter.kind.passive": "Passive",
 	"mobcounter.kind.water": "Water",
 	"mobcounter.kind.ambient": "Ambient",
-	"mobcounter.kind.other": "Neutral/Other"
+	"mobcounter.kind.other": "Neutral",
+
+	"mobcounter.settings.title": "Mob Counter Settings",
+	"mobcounter.settings.colours": "Colours",
+	"mobcounter.settings.title_colour": "Title",
+	"mobcounter.settings.swatch_tip": "Click to cycle colours, or type a hex code like #FF8800",
+	"mobcounter.settings.display": "Display",
+	"mobcounter.settings.range": "Range",
+	"mobcounter.settings.blocks": "%s blocks",
+	"mobcounter.settings.heads": "Mob heads",
+	"mobcounter.settings.names": "Mob names",
+	"mobcounter.settings.background": "Background",
+	"mobcounter.settings.move": "Move on screen...",
+	"mobcounter.settings.keybinds": "Keybinds",
+	"mobcounter.settings.key_toggle": "Show/hide",
+	"mobcounter.settings.key_settings": "Settings",
+	"mobcounter.settings.reset": "Reset to defaults",
+
+	"mobcounter.position.title": "Move Mob Counter",
+	"mobcounter.position.reset": "Reset position",
+	"mobcounter.position.hint": "Drag the box to where you want it",
+	"mobcounter.position.hint2": "Arrow keys nudge it (hold Shift for bigger steps)"
 }

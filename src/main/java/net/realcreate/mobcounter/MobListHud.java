@@ -4,100 +4,179 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Mob;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.List;
 
-/** Draws the mob list in the top-left corner of the screen. */
-final class MobListHud {
-	private static final int MARGIN = 4;
-	private static final int PADDING = 3;
+/** Draws the mob counter box: a total, then one row per mob type with its head and count. */
+public final class MobListHud {
+	static final int PADDING = 4;
+	static final int ICON = 14;
+	static final int ROW_GAP = 2;
 	private static final int BACKGROUND = 0x90000000;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int GRAY = 0xFFAAAAAA;
-	private static final int GOLD = 0xFFFFAA00;
 
 	private MobListHud() {}
 
-	/** A row is drawn as up to four columns: name, kind, distance/count. */
-	private record Row(Component name, int nameColor, Component kind, int kindColor, String right) {}
-
+	/** HUD callback. */
 	static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
-		if (!MobCounterClient.enabled) {
-			return;
-		}
 		Minecraft client = Minecraft.getInstance();
-		if (client.player == null || client.gui.hud.isHidden()) {
+		if (!MobCounterConfig.get().enabled || client.player == null || client.gui.hud.isHidden()
+				|| client.gui.screen() instanceof HudPositionScreen) {
 			return;
 		}
-		Font font = client.font;
+		Layout layout = layout(client.font, graphics.guiWidth(), graphics.guiHeight(), MobScanner.groups(), MobScanner.total());
+		draw(graphics, client.font, layout, delta.getGameTimeDeltaPartialTick(false));
+	}
 
-		List<Row> rows = new ArrayList<>();
-		int total = MobScanner.entries().size();
-		if (MobCounterClient.grouped) {
-			for (MobScanner.Group g : MobScanner.groups()) {
-				rows.add(new Row(g.typeName(), WHITE,
-						Component.translatable(g.kind().key), g.kind().color,
-						"x" + g.count() + "  " + g.nearest() + "m"));
-			}
-		} else {
-			for (MobScanner.Entry e : MobScanner.entries()) {
-				Component name = e.customName() == null
-						? e.typeName()
-						: Component.empty().append(e.typeName()).append(" \"").append(e.customName()).append("\"");
-				rows.add(new Row(name, WHITE,
-						Component.translatable(e.kind().key), e.kind().color,
-						e.distance() + "m"));
-			}
-		}
+	/** Everything needed to draw the box at a given place. */
+	record Layout(int x, int y, int width, int height, List<MobScanner.Group> rows, int total, int hiddenTypes) {}
 
-		Component title = Component.translatable("mobcounter.hud.title", total, MobCounterClient.range());
-		int lineH = font.lineHeight + 1;
+	static int rowHeight(Font font) {
+		return Math.max(MobCounterConfig.get().showHeads ? ICON : 0, font.lineHeight) + ROW_GAP;
+	}
 
-		// Only show as many rows as fit on screen.
-		int maxRows = Math.max(1, (graphics.guiHeight() - 2 * MARGIN - 2 * PADDING) / lineH - 2);
+	/** Works out the box size and position for the current settings and screen size. */
+	static Layout layout(Font font, int screenW, int screenH, List<MobScanner.Group> groups, int total) {
+		MobCounterConfig cfg = MobCounterConfig.get();
+		int rowH = rowHeight(font);
+		int titleH = font.lineHeight + ROW_GAP + 1;
+
+		int maxRows = Math.max(1, (screenH - 2 * PADDING - titleH) / rowH);
+		List<MobScanner.Group> rows = groups;
 		int hidden = 0;
-		if (rows.size() > maxRows) {
-			hidden = rows.size() - (maxRows - 1);
-			rows = rows.subList(0, maxRows - 1);
+		if (groups.size() > maxRows) {
+			rows = groups.subList(0, maxRows - 1);
+			hidden = groups.size() - rows.size();
 		}
 
-		// Column widths.
-		int nameW = 0, kindW = 0, rightW = 0;
-		for (Row r : rows) {
-			nameW = Math.max(nameW, font.width(r.name()));
-			kindW = Math.max(kindW, font.width(r.kind()));
-			rightW = Math.max(rightW, font.width(r.right()));
+		int countW = 0, nameW = 0;
+		for (MobScanner.Group g : rows) {
+			countW = Math.max(countW, font.width(countText(g.count())));
+			if (cfg.showNames) nameW = Math.max(nameW, font.width(g.name()));
 		}
-		int gap = 8;
-		int width = Math.max(font.width(title), nameW + gap + kindW + gap + rightW);
-		Component more = hidden > 0 ? Component.translatable("mobcounter.hud.more", hidden) : null;
-		Component empty = rows.isEmpty() ? Component.translatable("mobcounter.hud.none") : null;
-		if (more != null) width = Math.max(width, font.width(more));
-		if (empty != null) width = Math.max(width, font.width(empty));
+		int rowW = (cfg.showHeads ? ICON + 4 : 0) + countW + (cfg.showNames ? 6 + nameW : 0);
+		int width = Math.max(font.width(title(total)), rowW);
+		if (hidden > 0) width = Math.max(width, font.width(more(hidden)));
+		if (rows.isEmpty()) width = Math.max(width, font.width(none()));
+		width += 2 * PADDING;
 
-		int lines = 1 + rows.size() + (more != null ? 1 : 0) + (empty != null ? 1 : 0);
-		int x = MARGIN, y = MARGIN;
-		graphics.fill(x, y, x + width + 2 * PADDING, y + lines * lineH + 2 * PADDING - 1, BACKGROUND);
+		int lines = rows.isEmpty() ? 1 : rows.size() + (hidden > 0 ? 1 : 0);
+		int height = 2 * PADDING + titleH + lines * rowH - ROW_GAP;
 
-		int tx = x + PADDING;
-		int ty = y + PADDING;
-		graphics.text(font, title, tx, ty, GOLD, true);
-		ty += lineH;
+		int x = Math.round(cfg.hudX * Math.max(0, screenW - width));
+		int y = Math.round(cfg.hudY * Math.max(0, screenH - height));
+		return new Layout(x, y, width, height, rows, total, hidden);
+	}
 
-		if (empty != null) {
-			graphics.text(font, empty, tx, ty, GRAY, true);
+	static void draw(GuiGraphicsExtractor graphics, Font font, Layout l, float partialTick) {
+		MobCounterConfig cfg = MobCounterConfig.get();
+		if (cfg.showBackground) {
+			graphics.fill(l.x(), l.y(), l.x() + l.width(), l.y() + l.height(), BACKGROUND);
 		}
-		for (Row r : rows) {
-			graphics.text(font, r.name(), tx, ty, r.nameColor(), true);
-			graphics.text(font, r.kind(), tx + nameW + gap, ty, r.kindColor(), true);
-			int rx = tx + width - font.width(r.right());
-			graphics.text(font, r.right(), rx, ty, GRAY, true);
-			ty += lineH;
+
+		int tx = l.x() + PADDING;
+		int ty = l.y() + PADDING;
+		graphics.text(font, title(l.total()), tx, ty, cfg.titleColor(), true);
+		ty += font.lineHeight + ROW_GAP + 1;
+
+		int rowH = rowHeight(font);
+		if (l.rows().isEmpty()) {
+			graphics.text(font, none(), tx, ty, GRAY, true);
+			return;
 		}
-		if (more != null) {
-			graphics.text(font, more, tx, ty, GRAY, true);
+
+		int countW = 0;
+		for (MobScanner.Group g : l.rows()) countW = Math.max(countW, font.width(countText(g.count())));
+
+		for (MobScanner.Group g : l.rows()) {
+			int cx = tx;
+			int textY = ty + (rowH - ROW_GAP - font.lineHeight) / 2 + 1;
+			int color = cfg.color(g.kind());
+			if (cfg.showHeads) {
+				if (g.sample() != null) {
+					drawHead(graphics, g.sample(), cx, ty, ICON, partialTick);
+				} else {
+					// No mob to draw (e.g. settings preview from the title screen): a small colour square instead.
+					graphics.fill(cx + 2, ty + 2, cx + ICON - 2, ty + ICON - 2, color);
+				}
+				cx += ICON + 4;
+			}
+			String count = countText(g.count());
+			// Right-align the counts so the names line up.
+			graphics.text(font, count, cx + countW - font.width(count), textY, cfg.showNames ? WHITE : color, true);
+			cx += countW + 6;
+			if (cfg.showNames) {
+				graphics.text(font, g.name(), cx, textY, color, true);
+			}
+			ty += rowH;
 		}
+		if (l.hiddenTypes() > 0) {
+			graphics.text(font, more(l.hiddenTypes()), tx, ty + (rowH - ROW_GAP - font.lineHeight) / 2 + 1, GRAY, true);
+		}
+	}
+
+	/**
+	 * Draws a mob zoomed in on its head, facing the viewer. Uses the same picture-in-picture
+	 * entity renderer as the player model in the inventory, clipped to a small square.
+	 */
+	static void drawHead(GuiGraphicsExtractor graphics, Mob mob, int x, int y, int size, float partialTick) {
+		try {
+			Minecraft client = Minecraft.getInstance();
+			@SuppressWarnings("unchecked")
+			EntityRenderer<? super Mob, ?> renderer = (EntityRenderer<? super Mob, ?>) client.getEntityRenderDispatcher().getRenderer(mob);
+			EntityRenderState state = renderer.createRenderState(mob, partialTick);
+			state.shadowPieces.clear();
+			state.outlineColor = 0;
+			state.nameTag = null;
+
+			float modelScale = 1.0f;
+			if (state instanceof LivingEntityRenderState living) {
+				modelScale = living.scale;
+				living.bodyRot = 180.0f;
+				living.yRot = 0.0f;
+				living.xRot = 0.0f;
+				living.scale = 1.0f;
+				living.boundingBoxWidth /= modelScale;
+				living.boundingBoxHeight /= modelScale;
+				living.eyeHeight /= modelScale;
+			}
+
+			// Rough size of the head in blocks, used to zoom so the head fills the square.
+			float headSize = Math.max(0.4f, Math.max(
+					2.0f * (state.boundingBoxHeight - state.eyeHeight),
+					Math.min(state.boundingBoxWidth, 1.2f) * 0.85f));
+			float pixelsPerBlock = size / headSize;
+
+			Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
+			Vector3f translation = new Vector3f(0.0f, state.eyeHeight, 0.0f);
+			graphics.entity(state, pixelsPerBlock, translation, rotation, new Quaternionf(), x, y, x + size, y + size);
+		} catch (RuntimeException e) {
+			// Some modded mobs may not render outside the world; fall back to a plain square.
+			graphics.fill(x + 2, y + 2, x + size - 2, y + size - 2, MobCounterConfig.get().color(MobKind.of(mob.getType().getCategory())));
+		}
+	}
+
+	private static String countText(int count) {
+		return count + "×"; // "5×"
+	}
+
+	private static Component title(int total) {
+		return Component.translatable("mobcounter.hud.title", total, MobCounterConfig.get().range);
+	}
+
+	private static Component none() {
+		return Component.translatable("mobcounter.hud.none");
+	}
+
+	private static Component more(int hidden) {
+		return Component.translatable("mobcounter.hud.more", hidden);
 	}
 }

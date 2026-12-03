@@ -6,18 +6,58 @@ plugins {
 def use263 = project.findProperty("target") == "26.3"
 def mcVersion = use263 ? project.minecraft_version_263 : project.minecraft_version
 def fabricApiVersion = use263 ? project.fabric_api_version_263 : project.fabric_api_version
+def modMenuVersion = use263 ? project.modmenu_version_263 : project.modmenu_version
 
 base {
 	archivesName = project.archives_base_name
 }
 
 repositories {
+	maven {
+		name = "Terraformers (Mod Menu)"
+		url = "https://maven.terraformersmc.com/releases/"
+	}
 }
 
 dependencies {
 	minecraft "com.mojang:minecraft:${mcVersion}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+
+	// Mod Menu is optional: only needed to show the settings button in its mod list.
+	compileOnly "com.terraformersmc:modmenu:${modMenuVersion}"
+	localRuntime "com.terraformersmc:modmenu:${modMenuVersion}"
+
+	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+	productionRuntimeMods "com.terraformersmc:modmenu:${modMenuVersion}"
+}
+
+// Client game tests: start the real game, spawn mobs and take screenshots of the HUD.
+// Run with:  ./gradlew runProductionClientGameTest   (screenshots in build/run/clientGameTest/screenshots)
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "mobcounter-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
+def gametestJar = tasks.register("gametestJar", Jar) {
+	from sourceSets.gametest.output
+	archiveClassifier = "gametest"
+}
+
+dependencies {
+	productionRuntimeMods files(gametestJar)
+	gametestCompileOnly "com.terraformersmc:modmenu:${modMenuVersion}"
+}
+
+tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	jvmArgs.add("-Dfabric.client.gametest")
+	jvmArgs.add("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
+	useXVFB = true
 }
 
 processResources {

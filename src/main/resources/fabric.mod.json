@@ -3,7 +3,7 @@
 	"id": "mobcounter",
 	"version": "${version}",
 	"name": "Mob Counter",
-	"description": "Press a key to toggle an on-screen list of every mob near you, grouped by type.",
+	"description": "Shows how many of each mob are near you, with their heads. Movable, colours and keybinds set in Mod Menu.",
 	"authors": [
 		"RealCreate"
 	],
@@ -16,6 +16,9 @@
 	"entrypoints": {
 		"client": [
 			"net.realcreate.mobcounter.MobCounterClient"
+		],
+		"modmenu": [
+			"net.realcreate.mobcounter.MobCounterModMenu"
 		]
 	},
 	"depends": {
@@ -23,5 +26,8 @@
 		"minecraft": ["~26.2", "~26.3"],
 		"java": ">=25",
 		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
 	}
 }

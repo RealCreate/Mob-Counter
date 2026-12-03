@@ -9,37 +9,28 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class MobCounterClient implements ClientModInitializer {
 	public static final String MOD_ID = "mobcounter";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-	/** Scan radii (in blocks) that the "cycle range" key steps through. */
-	static final int[] RANGES = {16, 32, 64, 128};
-
-	static boolean enabled = false;
-	static int rangeIndex = 1; // 32 blocks
-	static boolean grouped = false;
-
-	private static KeyMapping toggleKey;
-	private static KeyMapping rangeKey;
-	private static KeyMapping modeKey;
-
-	static int range() {
-		return RANGES[rangeIndex];
-	}
+	static KeyMapping toggleKey;
+	static KeyMapping settingsKey;
 
 	@Override
 	public void onInitializeClient() {
+		MobCounterConfig.load();
+
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 
 		// Key codes differ between 26.2 (GLFW) and 26.3 (SDL), so look keys up by name at runtime
 		// instead of using compile-time constants. This keeps one jar working on both versions.
 		toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.toggle", keyCode("key.keyboard.m"), category));
-		rangeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.mobcounter.range", InputConstants.UNKNOWN.getValue(), category));
-		modeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.mobcounter.mode", InputConstants.UNKNOWN.getValue(), category));
+		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
 
 		ClientTickEvents.END_CLIENT_TICK.register(MobCounterClient::onTick);
 
@@ -55,29 +46,21 @@ public class MobCounterClient implements ClientModInitializer {
 	}
 
 	private static void onTick(Minecraft client) {
+		MobCounterConfig cfg = MobCounterConfig.get();
 		while (toggleKey.consumeClick()) {
-			enabled = !enabled;
+			cfg.enabled = !cfg.enabled;
+			MobCounterConfig.save();
 			MobScanner.clear();
-			notify(client, Component.translatable(enabled ? "mobcounter.msg.on" : "mobcounter.msg.off"));
+			if (client.player != null) {
+				client.player.sendOverlayMessage(Component.translatable(cfg.enabled ? "mobcounter.msg.on" : "mobcounter.msg.off"));
+			}
 		}
-		while (rangeKey.consumeClick()) {
-			rangeIndex = (rangeIndex + 1) % RANGES.length;
-			MobScanner.forceRescan();
-			notify(client, Component.translatable("mobcounter.msg.range", range()));
-		}
-		while (modeKey.consumeClick()) {
-			grouped = !grouped;
-			notify(client, Component.translatable(grouped ? "mobcounter.msg.grouped" : "mobcounter.msg.individual"));
+		while (settingsKey.consumeClick()) {
+			client.gui.setScreen(new SettingsScreen(null));
 		}
 
-		if (enabled) {
+		if (cfg.enabled || client.gui.screen() instanceof HudPositionScreen) {
 			MobScanner.tick(client);
-		}
-	}
-
-	private static void notify(Minecraft client, Component message) {
-		if (client.player != null) {
-			client.player.sendOverlayMessage(message);
 		}
 	}
 }

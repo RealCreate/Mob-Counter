@@ -2,7 +2,8 @@ name: Build and release
 
 # Every push to main builds the mod and publishes a new GitHub Release with the jar.
 # The version is bumped automatically from the latest release tag (patch by default).
-# To bump minor/major instead, run this workflow by hand from the Actions tab.
+# To bump minor/major instead, put "#minor" or "#major" in the commit message,
+# or run this workflow by hand from the Actions tab.
 on:
   push:
     branches: [main]
@@ -43,6 +44,13 @@ jobs:
         id: version
         run: |
           BUMP="${{ inputs.bump || 'patch' }}"
+          MSG=$(git log -1 --format=%B)
+          if [ -z "${{ inputs.bump }}" ]; then
+            case "$MSG" in
+              *"#major"*) BUMP=major ;;
+              *"#minor"*) BUMP=minor ;;
+            esac
+          fi
           LAST=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
           if [ -z "$LAST" ]; then
             # First release: use the version from gradle.properties as-is.
