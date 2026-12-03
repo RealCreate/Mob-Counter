@@ -9,9 +9,16 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /** Small helpers shared by the screens. */
 final class Ui {
@@ -40,6 +47,27 @@ final class Ui {
 			if (other != key && key.same(other)) names.add(Component.translatable(other.getName()));
 		}
 		return names;
+	}
+
+	private static final Map<EntityType<?>, Optional<ItemStack>> EGGS = new IdentityHashMap<>();
+
+	/**
+	 * The spawn egg for a mob type, or empty if it has none. Returns {@code null} while item data isn't
+	 * loaded yet: right after the game starts, before any world has been joined (e.g. settings opened
+	 * from the title screen), asking for spawn eggs crashes the game. Not cached in that case.
+	 */
+	static @Nullable Optional<ItemStack> spawnEgg(EntityType<?> type) {
+		Optional<ItemStack> cached = EGGS.get(type);
+		if (cached != null) return cached;
+		if (!Items.EGG.builtInRegistryHolder().areComponentsBound()) return null;
+		Optional<ItemStack> egg;
+		try {
+			egg = SpawnEggItem.byId(type).map(ItemStack::new);
+		} catch (RuntimeException e) {
+			return null; // not ready after all; try again next time
+		}
+		EGGS.put(type, egg);
+		return egg;
 	}
 
 	/** Sample rows for previews when there are no real mobs nearby. Heads only when a world is loaded. */

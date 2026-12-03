@@ -42,9 +42,11 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			}
 			KeyMapping.resetMapping();
 		});
+		// Runs first, before any world has been joined: like a player opening the settings from Mod Menu
+		// right after starting the game (item data isn't loaded yet at that point).
+		titleScreenTests(context);
 		configFileTests(context);
 		smallWindowTests(context);
-		titleScreenTests(context);
 
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getConnection().waitForChunksRender();
@@ -281,6 +283,14 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			check(context.computeOnClient(mc -> mc.player != null && mc.player.isAlive()), "respawn works with the counter on");
 		}
 		check(context.computeOnClient(mc -> MobScanner.groups().isEmpty()), "counter is cleared after leaving the world");
+
+		// Leave default settings behind for the next test.
+		try {
+			Files.deleteIfExists(MobCounterConfig.file());
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
+		context.runOnClient(mc -> MobCounterConfig.load());
 	}
 
 	private static void fps(ClientGameTestContext context, String name, org.apache.commons.lang3.function.FailableConsumer<Minecraft, RuntimeException> setup) {
@@ -334,6 +344,14 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 	}
 
 	private static void titleScreenTests(ClientGameTestContext context) {
+		// Wide window so the Settings screen has room for its live preview.
+		context.getInput().resizeWindow(1920, 1080);
+		context.runOnClient(Minecraft::resizeGui);
+		context.setScreen(() -> new SettingsScreen(null));
+		context.waitTicks(5);
+		context.takeScreenshot("edge-17-settings-from-title-screen-before-any-world");
+		context.getInput().resizeWindow(854, 480);
+		context.runOnClient(Minecraft::resizeGui);
 		context.setScreen(() -> new HudPositionScreen(new SettingsScreen(null)));
 		context.waitTicks(5);
 		context.takeScreenshot("edge-17-move-screen-from-title-screen");

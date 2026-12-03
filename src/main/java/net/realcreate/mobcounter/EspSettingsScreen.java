@@ -8,15 +8,13 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SpawnEggItem;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -63,16 +61,19 @@ public class EspSettingsScreen extends Screen {
 	private List<MobEntry> catalogue() {
 		String language = this.minecraft.options.languageCode;
 		if (catalogue == null || !language.equals(catalogueLanguage)) {
+			// Before any world is joined, spawn eggs can't be looked up yet: list every non-misc mob with a
+			// colour square instead, and build the full list again next time.
+			boolean eggsReady = Ui.spawnEgg(EntityTypes.ZOMBIE) != null;
 			List<MobEntry> list = new ArrayList<>();
 			for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-				Optional<Holder<Item>> egg = SpawnEggItem.byId(type);
+				Optional<ItemStack> egg = eggsReady ? Ui.spawnEgg(type) : Optional.empty();
+				if (egg == null) egg = Optional.empty();
 				if (egg.isEmpty() && type.getCategory() == MobCategory.MISC) continue;
-				list.add(new MobEntry(type, MobEsp.id(type), type.getDescription(), MobKind.of(type.getCategory()),
-						egg.map(ItemStack::new).orElse(null)));
+				list.add(new MobEntry(type, MobEsp.id(type), type.getDescription(), MobKind.of(type.getCategory()), egg.orElse(null)));
 			}
 			list.sort(Comparator.comparing(e -> e.name().getString()));
 			catalogue = list;
-			catalogueLanguage = language;
+			catalogueLanguage = eggsReady ? language : null;
 		}
 		return catalogue;
 	}

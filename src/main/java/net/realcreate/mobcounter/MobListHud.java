@@ -11,13 +11,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SpawnEggItem;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /** Draws the mob counter box: a total, then one row per mob type with its head and count. */
@@ -126,9 +123,6 @@ public final class MobListHud {
 		}
 	}
 
-	/** Spawn eggs per mob type, for mobs whose head can't be drawn. */
-	private static final Map<EntityType<?>, Optional<ItemStack>> EGGS = new IdentityHashMap<>();
-
 	/**
 	 * The icon for one row: the mob's head for vanilla mobs; the spawn egg for modded or invisible
 	 * mobs (drawing a modded mob outside the world could crash, and an invisible one would be blank);
@@ -142,8 +136,8 @@ public final class MobListHud {
 			drawHead(graphics, sample, x, y, ICON, partialTick);
 			return;
 		}
-		Optional<ItemStack> egg = EGGS.computeIfAbsent(g.type(), t -> SpawnEggItem.byId(t).map(ItemStack::new));
-		if (egg.isPresent()) {
+		Optional<ItemStack> egg = Ui.spawnEgg(g.type());
+		if (egg != null && egg.isPresent()) {
 			graphics.pose().pushMatrix();
 			graphics.pose().translate(x - 1, y - 1);
 			graphics.pose().scale((ICON + 2) / 16.0f);
