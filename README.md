@@ -1,6 +1,6 @@
 # Mob Counter
 
-A small client-side Fabric mod that shows how many of each mob are near you, with each mob's head next to its count.
+A small client-side Fabric mod that shows how many of each mob are near you, with each mob's head next to its count, plus an optional mob ESP (outlines through walls, tracer lines and boxes) to find them.
 
 Works on **Minecraft 26.2 and 26.3** (one jar for both), in single-player and on any server. Nothing needs to be installed on the server.
 
@@ -28,6 +28,23 @@ Mobs: 26 (32m)
 | **Keybinds** | Click a key button, then press the new key (or a mouse button). Esc unbinds it. The keys are also listed under Options → Controls → Key Binds → Mob Counter. A key shown in red is also used by something else. |
 
 Settings are saved to `config/mobcounter.json`.
+
+## Mob ESP
+
+Open **Settings → Mob ESP...**, or bind the "Turn mob ESP on/off" key.
+
+| Setting | What it does |
+|---|---|
+| **Outline** | A glowing outline around each mob in its colour, visible through walls. |
+| **Tracers** | A line from your crosshair to each mob, so you can follow it. Mobs behind you point to the side of the screen you need to turn to (or the bottom if they're straight behind). |
+| **Boxes** | A box around each mob, visible through walls. |
+| **Range / Lines** | How far ESP reaches (16–256 blocks) and how thick tracers and boxes are. |
+| **Mob types** | Click Hostile, Passive, Water, Ambient or Neutral to turn ESP on or off for all of them. |
+| **Individual mobs** | Every mob in the game, with search. For each one: follow its type, always on, or always off, and its own colour (click the colour square to open the colour picker). A mob's own colour is also used in the counter. ↺ puts it back to its type's settings. |
+
+The colour picker has red/green/blue sliders, a hex box and a palette of preset colours.
+
+ESP only shows mobs your game knows about, so on servers it is limited by the server's entity tracking range. Many servers don't allow ESP mods, so check the rules first.
 
 If there are more mob types than fit on screen, the box shows the most common ones and a "+N more types" line. It hides with the rest of the HUD when you press F1.
 
@@ -58,7 +75,7 @@ The jar is compiled against 26.2 and runs on 26.3 unchanged. One thing to know i
 ./gradlew runProductionClientGameTest -Ptarget=26.3   # on 26.3
 ```
 
-This starts the real game (headless on Linux, needs `xvfb`), spawns a set of mobs and checks the counter: the toggle key, rebinding the key in the settings screen, dragging the box, and the Mod Menu button. Screenshots are saved to `run/screenshots/`.
+This starts the real game (headless on Linux, needs `xvfb`; 26.3 also needs Vulkan, e.g. `mesa-vulkan-drivers`), spawns a set of mobs and checks the counter: the toggle key, rebinding the key in the settings screen, dragging the box, the Mod Menu button, and ESP through a wall. Screenshots are saved to `run/screenshots/`.
 
 ## Releases
 

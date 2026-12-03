@@ -8,6 +8,8 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** Settings saved to config/mobcounter.json. */
 public final class MobCounterConfig {
@@ -15,6 +17,7 @@ public final class MobCounterConfig {
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("mobcounter.json");
 
 	public static final int[] RANGES = {16, 32, 48, 64, 96, 128};
+	public static final int[] ESP_RANGES = {16, 32, 64, 96, 128, 192, 256};
 
 	private static MobCounterConfig instance = new MobCounterConfig();
 
@@ -36,6 +39,38 @@ public final class MobCounterConfig {
 	public boolean showBackground = true;
 	/** Remembered between sessions so the list comes back after a restart. */
 	public boolean enabled = false;
+
+	// --- ESP ---
+	public boolean espEnabled = false;
+	/** Glowing outline around each mob, visible through walls. */
+	public boolean espOutline = true;
+	/** Line from the crosshair to each mob. */
+	public boolean espTracers = true;
+	/** 2D box around each mob, visible through walls. */
+	public boolean espBoxes = false;
+	public int espRange = 64;
+	/** Tracer and box line thickness in GUI pixels (1-3). */
+	public int espLineWidth = 1;
+	public boolean espHostile = true;
+	public boolean espPassive = true;
+	public boolean espWater = true;
+	public boolean espAmbient = false;
+	public boolean espOther = true;
+
+	/** Per-mob settings, keyed by mob id (e.g. "minecraft:zombie"). Missing = use the mob type's settings. */
+	public Map<String, MobSetting> mobs = new LinkedHashMap<>();
+
+	/** Overrides for one kind of mob. */
+	public static final class MobSetting {
+		/** Whether this mob gets ESP: true/false, or null to follow its mob type. */
+		public Boolean esp = null;
+		/** Own colour ("#RRGGBB"), or null to use the mob type's colour. */
+		public String color = null;
+
+		boolean isDefault() {
+			return esp == null && color == null;
+		}
+	}
 
 	public static MobCounterConfig get() {
 		return instance;
@@ -66,7 +101,64 @@ public final class MobCounterConfig {
 		}
 	}
 
+	public boolean espForKind(MobKind kind) {
+		return switch (kind) {
+			case HOSTILE -> espHostile;
+			case PASSIVE -> espPassive;
+			case WATER -> espWater;
+			case AMBIENT -> espAmbient;
+			case OTHER -> espOther;
+		};
+	}
+
+	public void setEspForKind(MobKind kind, boolean value) {
+		switch (kind) {
+			case HOSTILE -> espHostile = value;
+			case PASSIVE -> espPassive = value;
+			case WATER -> espWater = value;
+			case AMBIENT -> espAmbient = value;
+			case OTHER -> espOther = value;
+		}
+	}
+
+	public MobSetting mob(String id) {
+		return mobs.get(id);
+	}
+
+	/** Gets or creates the per-mob setting; call {@link #cleanMobs()} afterwards to drop defaults. */
+	public MobSetting mobForEdit(String id) {
+		return mobs.computeIfAbsent(id, k -> new MobSetting());
+	}
+
+	/** Removes per-mob entries that are back to defaults so the file stays short. */
+	public void cleanMobs() {
+		mobs.values().removeIf(m -> m == null || m.isDefault());
+	}
+
+	/** Colour for a particular mob type: its own colour if set, otherwise its kind's colour. */
+	public int colorFor(String id, MobKind kind) {
+		MobSetting m = mobs.get(id);
+		if (m != null && m.color != null) {
+			Integer c = parseColor(m.color);
+			if (c != null) return c;
+		}
+		return color(kind);
+	}
+
+	/** Whether a mob type should get ESP (mob type switched on, and the mob itself not switched off). */
+	public boolean espFor(String id, MobKind kind) {
+		MobSetting m = mobs.get(id);
+		if (m != null && m.esp != null) return m.esp;
+		return espForKind(kind);
+	}
+
 	private void sanitize() {
+		if (mobs == null) mobs = new LinkedHashMap<>();
+		cleanMobs();
+		espLineWidth = Math.clamp(espLineWidth, 1, 3);
+		boolean validEspRange = false;
+		for (int r : ESP_RANGES) validEspRange |= r == espRange;
+		if (!validEspRange) espRange = 64;
 		hudX = Math.clamp(hudX, 0f, 1f);
 		hudY = Math.clamp(hudY, 0f, 1f);
 		boolean validRange = false;

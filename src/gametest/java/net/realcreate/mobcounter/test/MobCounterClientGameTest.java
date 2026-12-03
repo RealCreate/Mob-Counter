@@ -7,6 +7,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+import net.realcreate.mobcounter.ColourPickerScreen;
+import net.realcreate.mobcounter.EspSettingsScreen;
 import net.realcreate.mobcounter.HudPositionScreen;
 import net.realcreate.mobcounter.MobCounterConfig;
 import net.realcreate.mobcounter.SettingsScreen;
@@ -24,6 +27,14 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 				.filter(c -> c.getProvider().getMetadata().getId().equals("mobcounter"))
 				.anyMatch(c -> c.getEntrypoint().getModConfigScreenFactory().create(null) instanceof SettingsScreen));
 		check(modMenuOk, "Mod Menu config screen is not the Mob Counter settings screen");
+
+		// Start from the default keys (an earlier run may have saved the rebind to K in options.txt).
+		context.runOnClient(mc -> {
+			for (KeyMapping k : mc.options.keyMappings) {
+				if (k.getName().startsWith("key.mobcounter.")) k.setKey(k.getDefaultKey());
+			}
+			KeyMapping.resetMapping();
+		});
 
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getConnection().waitForChunksRender();
@@ -61,6 +72,69 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("3-hud-heads-and-counts-only");
 			context.runOnClient(mc -> MobCounterConfig.get().showNames = true);
+
+			// --- ESP: put a stone wall between the player and the mobs, then turn ESP on. ---
+			sp.getServer().runCommand("execute as @p at @p run fill ~-2 ~ ~3 ~18 ~5 ~3 stone");
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ facing ~9 ~1 ~7");
+			context.runOnClient(mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.hudX = 0f;
+				cfg.hudY = 0f;
+				cfg.espEnabled = false;
+			});
+			context.waitTicks(20);
+			context.takeScreenshot("esp-1-off-mobs-behind-wall");
+			context.runOnClient(mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.espEnabled = true;
+				cfg.espOutline = true;
+				cfg.espTracers = true;
+				cfg.espBoxes = false;
+			});
+			context.waitTicks(20);
+			context.takeScreenshot("esp-2-outline-and-tracers-through-wall");
+			context.runOnClient(mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.espOutline = false;
+				cfg.espTracers = false;
+				cfg.espBoxes = true;
+				cfg.espLineWidth = 2;
+				// Give zombies their own colour and switch cows off.
+				cfg.mobForEdit("minecraft:zombie").color = "#00FFFF";
+				cfg.mobForEdit("minecraft:cow").esp = false;
+			});
+			context.waitTicks(20);
+			context.takeScreenshot("esp-3-boxes-cyan-zombies-no-cows");
+			context.runOnClient(mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.espBoxes = false;
+				cfg.espTracers = true;
+				cfg.espLineWidth = 1;
+			});
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ facing ~-9 ~1 ~-7");
+			context.waitTicks(20);
+			context.takeScreenshot("esp-4-tracers-to-mobs-behind-you");
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ facing ~9 ~1 ~7");
+
+			context.setScreen(() -> new EspSettingsScreen(null));
+			context.waitTicks(5);
+			context.takeScreenshot("esp-5-settings");
+			context.getInput().typeChars("zom");
+			context.waitTicks(3);
+			context.takeScreenshot("esp-6-settings-search-zom");
+			context.setScreen(() -> new ColourPickerScreen(null, Component.literal("Colour: Zombie"), "#00FFFF", true, c -> {}));
+			context.waitTicks(5);
+			context.takeScreenshot("esp-7-colour-picker");
+			context.setScreen(() -> null);
+			context.runOnClient(mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.espEnabled = false;
+				cfg.mobs.clear();
+				cfg.hudX = 1.0f;
+				cfg.hudY = 0.5f;
+			});
+			sp.getServer().runCommand("execute as @p at @p run fill ~-2 ~ ~3 ~18 ~5 ~3 air");
+			context.waitTicks(5);
 
 			// Rebind the toggle key from M to K in the settings screen.
 			context.setScreen(() -> new SettingsScreen(null));
@@ -117,6 +191,19 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot("10-settings-from-title-screen");
 		context.clickScreenButton("gui.done");
 		context.waitTicks(2);
+
+		// The same screens in a 1920x1080 window.
+		context.getInput().resizeWindow(1920, 1080);
+		context.waitTicks(5);
+		context.setScreen(() -> new SettingsScreen(null));
+		context.waitTicks(5);
+		context.takeScreenshot("11-settings-1080p");
+		context.setScreen(() -> new EspSettingsScreen(null));
+		context.waitTicks(5);
+		context.takeScreenshot("12-esp-settings-1080p");
+		context.setScreen(() -> null);
+		context.getInput().resizeWindow(854, 480);
+		context.waitTicks(5);
 	}
 
 	private static String keyName(String id, KeyMapping[] all) {

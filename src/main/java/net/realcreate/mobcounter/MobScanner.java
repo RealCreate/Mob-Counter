@@ -42,6 +42,7 @@ final class MobScanner {
 		groups = Collections.emptyList();
 		total = 0;
 		ticksUntilScan = 0;
+		MobEsp.clear();
 	}
 
 	static void forceRescan() {
@@ -58,10 +59,22 @@ final class MobScanner {
 		}
 		ticksUntilScan = SCAN_INTERVAL;
 
-		int range = MobCounterConfig.get().range;
-		AABB box = client.player.getBoundingBox().inflate(range);
-		List<Mob> mobs = client.level.getEntitiesOfClass(Mob.class, box,
-				mob -> mob.isAlive() && mob.distanceTo(client.player) <= range);
+		MobCounterConfig cfg = MobCounterConfig.get();
+		int range = cfg.range;
+		int espRange = cfg.espEnabled ? cfg.espRange : 0;
+		int searchRange = Math.max(range, espRange);
+		AABB box = client.player.getBoundingBox().inflate(searchRange);
+		List<Mob> found = client.level.getEntitiesOfClass(Mob.class, box,
+				mob -> mob.isAlive() && mob.distanceTo(client.player) <= searchRange);
+
+		List<Mob> mobs = new ArrayList<>(found.size());
+		List<Mob> espTargets = new ArrayList<>();
+		for (Mob mob : found) {
+			float distance = mob.distanceTo(client.player);
+			if (distance <= range) mobs.add(mob);
+			if (distance <= espRange && MobEsp.wants(mob)) espTargets.add(mob);
+		}
+		MobEsp.setTargets(espTargets);
 
 		// Count per type, remembering the nearest mob of each type to draw its head.
 		Map<EntityType<?>, Mob> nearest = new LinkedHashMap<>();

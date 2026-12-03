@@ -18,6 +18,7 @@ public class MobCounterClient implements ClientModInitializer {
 
 	static KeyMapping toggleKey;
 	static KeyMapping settingsKey;
+	static KeyMapping espKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -29,12 +30,16 @@ public class MobCounterClient implements ClientModInitializer {
 		// instead of using compile-time constants. This keeps one jar working on both versions.
 		toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.toggle", keyCode("key.keyboard.m"), category));
+		espKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.mobcounter.esp", InputConstants.UNKNOWN.getValue(), category));
 		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
 
 		ClientTickEvents.END_CLIENT_TICK.register(MobCounterClient::onTick);
 
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "mob_list"), MobListHud::extract);
+		// Tracers and boxes go underneath the rest of the HUD (crosshair, hotbar, chat).
+		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "esp"), MobEsp::extractHud);
 	}
 
 	private static int keyCode(String name) {
@@ -55,12 +60,22 @@ public class MobCounterClient implements ClientModInitializer {
 				client.player.sendOverlayMessage(Component.translatable(cfg.enabled ? "mobcounter.msg.on" : "mobcounter.msg.off"));
 			}
 		}
+		while (espKey.consumeClick()) {
+			cfg.espEnabled = !cfg.espEnabled;
+			MobCounterConfig.save();
+			MobScanner.forceRescan();
+			if (client.player != null) {
+				client.player.sendOverlayMessage(Component.translatable(cfg.espEnabled ? "mobcounter.msg.esp_on" : "mobcounter.msg.esp_off"));
+			}
+		}
 		while (settingsKey.consumeClick()) {
 			client.gui.setScreen(new SettingsScreen(null));
 		}
 
-		if (cfg.enabled || client.gui.screen() instanceof HudPositionScreen) {
+		if (cfg.enabled || cfg.espEnabled || client.gui.screen() instanceof HudPositionScreen) {
 			MobScanner.tick(client);
+		} else {
+			MobEsp.clear();
 		}
 	}
 }

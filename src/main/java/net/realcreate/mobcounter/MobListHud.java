@@ -99,7 +99,7 @@ public final class MobListHud {
 		for (MobScanner.Group g : l.rows()) {
 			int cx = tx;
 			int textY = ty + (rowH - ROW_GAP - font.lineHeight) / 2 + 1;
-			int color = cfg.color(g.kind());
+			int color = g.sample() != null ? MobEsp.colorOf(g.sample()) : cfg.color(g.kind());
 			if (cfg.showHeads) {
 				if (g.sample() != null) {
 					drawHead(graphics, g.sample(), cx, ty, ICON, partialTick);
