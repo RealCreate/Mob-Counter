@@ -1,0 +1,22 @@
+{
+	"key.category.mobcounter.main": "Mob Counter",
+	"key.mobcounter.toggle": "Toggle mob list",
+	"key.mobcounter.range": "Cycle scan range",
+	"key.mobcounter.mode": "Switch list / grouped view",
+
+	"mobcounter.msg.on": "Mob list: ON",
+	"mobcounter.msg.off": "Mob list: OFF",
+	"mobcounter.msg.range": "Mob list range: %s blocks",
+	"mobcounter.msg.grouped": "Mob list: grouped by type",
+	"mobcounter.msg.individual": "Mob list: every mob",
+
+	"mobcounter.hud.title": "Mobs nearby: %s (within %sm)",
+	"mobcounter.hud.none": "No mobs in range",
+	"mobcounter.hud.more": "...and %s more",
+
+	"mobcounter.kind.hostile": "Hostile",
+	"mobcounter.kind.passive": "Passive",
+	"mobcounter.kind.water": "Water",
+	"mobcounter.kind.ambient": "Ambient",
+	"mobcounter.kind.other": "Neutral/Other"
+}

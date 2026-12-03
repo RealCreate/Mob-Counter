@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "mobcounter",
+	"version": "${version}",
+	"name": "Mob Counter",
+	"description": "Press a key to toggle an on-screen list of every mob near you, grouped by type.",
+	"authors": [
+		"RealCreate"
+	],
+	"contact": {
+		"sources": "https://github.com/RealCreate/Mob-Counter"
+	},
+	"license": "MIT",
+	"icon": "assets/mobcounter/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"net.realcreate.mobcounter.MobCounterClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": ["~26.2", "~26.3"],
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
