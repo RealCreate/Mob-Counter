@@ -64,4 +64,4 @@ This starts the real game (headless on Linux, needs `xvfb`), spawns a set of mob
 
 Every push to `main` automatically builds the mod and publishes a new [GitHub Release](https://github.com/RealCreate/Mob-Counter/releases) with the jar attached. The version goes up by one patch each time (1.0.0 → 1.0.1 → ...). Pushes that only change `.md` files or the license are skipped.
 
-For a bigger bump (1.0.x → 1.1.0, or → 2.0.0), put `#minor` or `#major` in the commit message, or open **Actions → Build and release → Run workflow** and pick `minor` or `major`.
+For a bigger bump (1.0.x → 1.1.0, or → 2.0.0), put `#minor` or `#major` in the first line of the commit message, or open **Actions → Build and release → Run workflow** and pick `minor` or `major`.
