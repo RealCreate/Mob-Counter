@@ -2,31 +2,56 @@ package net.realcreate.mobcounter;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
+import org.jspecify.annotations.Nullable;
 
 import java.io.Reader;
 import java.io.Writer;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
-/** Settings saved to config/mobcounter.json. */
+/**
+ * Settings saved to config/mobcounter.json.
+ *
+ * <p>Loading is forgiving: each setting is read on its own, so one bad value only resets that value.
+ * If anything had to be reset (or the file couldn't be read at all), the original file is copied to
+ * mobcounter.json.bak before it is overwritten, and the player gets a chat message.
+ *
+ * <p>When fields change, bump {@link #CURRENT_VERSION} and convert old files in {@link #migrate}.
+ */
 public final class MobCounterConfig {
+	/** Version 1 = files without "configVersion" (separate hostileColor/espHostile... fields). */
+	static final int CURRENT_VERSION = 2;
+
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("mobcounter.json");
+	private static final Pattern HEX = Pattern.compile("#?[0-9A-Fa-f]{6}");
 
 	public static final int[] RANGES = {16, 32, 48, 64, 96, 128};
 	public static final int[] ESP_RANGES = {16, 32, 64, 96, 128, 192, 256};
 
 	private static MobCounterConfig instance = new MobCounterConfig();
+	/** Message for the player about a broken config file, shown once in chat; null if all was fine. */
+	private static @Nullable String loadProblem;
+	/** Parsed colours, so colour text isn't parsed again for every mob every frame. */
+	private static final Map<String, Integer> COLOUR_CACHE = new HashMap<>();
 
-	// Colours are stored as "#RRGGBB" so the file is easy to edit by hand.
-	public String hostileColor = "#FF5555";
-	public String passiveColor = "#55FF55";
-	public String waterColor = "#55FFFF";
-	public String ambientColor = "#AAAAAA";
-	public String otherColor = "#FFFF55";
+	public int configVersion = CURRENT_VERSION;
+
+	/** Colour per mob type ("hostile" -> "#FF5555"). Stored as "#RRGGBB" so the file is easy to edit by hand. */
+	public Map<String, String> colours = defaultColours();
 	public String titleColor = "#FFAA00";
 
 	/** Position of the box, as a fraction (0..1) of the free space on screen. Keeps its place when the window is resized. */
@@ -39,6 +64,8 @@ public final class MobCounterConfig {
 	public boolean showBackground = true;
 	/** Remembered between sessions so the list comes back after a restart. */
 	public boolean enabled = false;
+	/** Whether the "press M to show the counter" chat hint has been shown. */
+	public boolean welcomeShown = false;
 
 	// --- ESP ---
 	public boolean espEnabled = false;
@@ -51,11 +78,8 @@ public final class MobCounterConfig {
 	public int espRange = 64;
 	/** Tracer and box line thickness in GUI pixels (1-3). */
 	public int espLineWidth = 1;
-	public boolean espHostile = true;
-	public boolean espPassive = true;
-	public boolean espWater = true;
-	public boolean espAmbient = false;
-	public boolean espOther = true;
+	/** ESP on/off per mob type ("ambient" -> false). */
+	public Map<String, Boolean> espKinds = defaultEspKinds();
 
 	/** Per-mob settings, keyed by mob id (e.g. "minecraft:zombie"). Missing = use the mob type's settings. */
 	public Map<String, MobSetting> mobs = new LinkedHashMap<>();
@@ -72,56 +96,238 @@ public final class MobCounterConfig {
 		}
 	}
 
+	private static Map<String, String> defaultColours() {
+		Map<String, String> m = new LinkedHashMap<>();
+		for (MobKind k : MobKind.values()) m.put(k.id, formatColor(k.defaultColor));
+		return m;
+	}
+
+	private static Map<String, Boolean> defaultEspKinds() {
+		Map<String, Boolean> m = new LinkedHashMap<>();
+		for (MobKind k : MobKind.values()) m.put(k.id, k.defaultEsp);
+		return m;
+	}
+
 	public static MobCounterConfig get() {
 		return instance;
 	}
 
-	public static void load() {
-		if (Files.exists(FILE)) {
-			try (Reader reader = Files.newBufferedReader(FILE)) {
-				MobCounterConfig loaded = GSON.fromJson(reader, MobCounterConfig.class);
-				if (loaded != null) {
-					instance = loaded;
-				}
-			} catch (Exception e) {
-				MobCounterClient.LOGGER.warn("Could not read {}, using defaults", FILE, e);
-			}
-		}
-		instance.sanitize();
+	static Path file() {
+		return FabricLoader.getInstance().getConfigDir().resolve("mobcounter.json");
 	}
 
+	/** Takes the pending "your config was broken" message, if any (shown once). */
+	static @Nullable String takeLoadProblem() {
+		String p = loadProblem;
+		loadProblem = null;
+		return p;
+	}
+
+	// ---------------------------------------------------------------- loading and saving
+
+	public static void load() {
+		Path file = file();
+		MobCounterConfig cfg = new MobCounterConfig();
+		List<String> problems = new ArrayList<>();
+		loadProblem = null;
+		if (Files.exists(file)) {
+			JsonObject json = null;
+			try (Reader reader = Files.newBufferedReader(file)) {
+				JsonElement root = JsonParser.parseReader(reader);
+				if (root.isJsonObject()) json = root.getAsJsonObject();
+				else if (!root.isJsonNull()) problems.add("the whole file");
+			} catch (Exception e) {
+				MobCounterClient.LOGGER.warn("Could not read {}", file, e);
+				problems.add("the whole file");
+			}
+			if (json != null) {
+				migrate(json);
+				cfg.readFrom(json, problems);
+			}
+		}
+		cfg.sanitize(problems);
+		instance = cfg;
+		COLOUR_CACHE.clear();
+
+		if (!problems.isEmpty()) {
+			Path backup = file.resolveSibling("mobcounter.json.bak");
+			try {
+				Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+			} catch (Exception e) {
+				MobCounterClient.LOGGER.warn("Could not back up {}", file, e);
+			}
+			MobCounterClient.LOGGER.warn("Problems in {} ({}); those settings were reset. Old file saved as {}",
+					file, String.join(", ", problems), backup.getFileName());
+			loadProblem = String.join(", ", problems);
+			save();
+		}
+	}
+
+	/** Converts files from older versions to the current field names. */
+	private static void migrate(JsonObject json) {
+		int version = json.has("configVersion") && json.get("configVersion").isJsonPrimitive()
+				? json.get("configVersion").getAsInt() : 1;
+		if (version < 2) {
+			// v1 had one field per mob type: hostileColor, espHostile, ...
+			JsonObject colours = new JsonObject();
+			JsonObject esp = new JsonObject();
+			for (MobKind k : MobKind.values()) {
+				String name = Character.toUpperCase(k.id.charAt(0)) + k.id.substring(1);
+				JsonElement c = json.remove(k.id + "Color");
+				if (c != null) colours.add(k.id, c);
+				JsonElement e = json.remove("esp" + name);
+				if (e != null) esp.add(k.id, e);
+			}
+			if (!colours.isEmpty() && !json.has("colours")) json.add("colours", colours);
+			if (!esp.isEmpty() && !json.has("espKinds")) json.add("espKinds", esp);
+		}
+		json.addProperty("configVersion", CURRENT_VERSION);
+	}
+
+	/** Reads each setting on its own; a value that can't be read keeps its default and is listed in {@code problems}. */
+	private void readFrom(JsonObject json, List<String> problems) {
+		for (Field f : MobCounterConfig.class.getDeclaredFields()) {
+			int mod = f.getModifiers();
+			if (Modifier.isStatic(mod) || !Modifier.isPublic(mod) || !json.has(f.getName())) continue;
+			try {
+				Object value = GSON.fromJson(json.get(f.getName()), f.getGenericType());
+				if (value != null) f.set(this, value);
+			} catch (Exception e) {
+				problems.add(f.getName());
+			}
+		}
+	}
+
+	private void sanitize(List<String> problems) {
+		configVersion = CURRENT_VERSION;
+
+		// Mob type maps: fill in missing types, drop broken entries.
+		Map<String, String> c = defaultColours();
+		if (colours != null) {
+			colours.forEach((k, v) -> {
+				if (MobKind.byId(k) == null) return;
+				if (parseColor(v) != null) c.put(k, normalise(v));
+				else problems.add("colours." + k);
+			});
+		}
+		colours = c;
+		Map<String, Boolean> e = defaultEspKinds();
+		if (espKinds != null) {
+			espKinds.forEach((k, v) -> {
+				if (MobKind.byId(k) != null && v != null) e.put(k, v);
+			});
+		}
+		espKinds = e;
+		if (parseColor(titleColor) == null) {
+			if (titleColor != null) problems.add("titleColor");
+			titleColor = "#FFAA00";
+		} else {
+			titleColor = normalise(titleColor);
+		}
+
+		if (mobs == null) mobs = new LinkedHashMap<>();
+		mobs.forEach((id, m) -> {
+			if (m != null && m.color != null) {
+				if (parseColor(m.color) == null) {
+					problems.add("mobs." + id + ".color");
+					m.color = null;
+				} else {
+					m.color = normalise(m.color);
+				}
+			}
+		});
+		cleanMobs();
+
+		espLineWidth = Math.clamp(espLineWidth, 1, 3);
+		if (!contains(ESP_RANGES, espRange)) {
+			problems.add("espRange");
+			espRange = 64;
+		}
+		if (!contains(RANGES, range)) {
+			problems.add("range");
+			range = 32;
+		}
+		if (!Float.isFinite(hudX)) {
+			problems.add("hudX");
+			hudX = 0.0f;
+		}
+		if (!Float.isFinite(hudY)) {
+			problems.add("hudY");
+			hudY = 0.0f;
+		}
+		hudX = Math.clamp(hudX, 0f, 1f);
+		hudY = Math.clamp(hudY, 0f, 1f);
+	}
+
+	private static boolean contains(int[] values, int v) {
+		for (int x : values) if (x == v) return true;
+		return false;
+	}
+
+	/** Saves to a temporary file first, then swaps it in, so a crash mid-save can't leave half a file. */
 	public static void save() {
+		Path file = file();
+		Path tmp = file.resolveSibling("mobcounter.json.tmp");
 		try {
-			Files.createDirectories(FILE.getParent());
-			try (Writer writer = Files.newBufferedWriter(FILE)) {
+			Files.createDirectories(file.getParent());
+			try (Writer writer = Files.newBufferedWriter(tmp)) {
 				GSON.toJson(instance, writer);
 			}
+			try {
+				Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+			}
 		} catch (Exception e) {
-			MobCounterClient.LOGGER.warn("Could not save {}", FILE, e);
+			MobCounterClient.LOGGER.warn("Could not save {}", file, e);
 		}
 	}
 
+	/** Puts every setting on the main Settings screen back to its default (not ESP, not the counter on/off). */
+	public void resetDisplay() {
+		MobCounterConfig d = new MobCounterConfig();
+		colours = d.colours;
+		titleColor = d.titleColor;
+		range = d.range;
+		showHeads = d.showHeads;
+		showNames = d.showNames;
+		showBackground = d.showBackground;
+		hudX = d.hudX;
+		hudY = d.hudY;
+	}
+
+	// ---------------------------------------------------------------- per mob type
+
 	public boolean espForKind(MobKind kind) {
-		return switch (kind) {
-			case HOSTILE -> espHostile;
-			case PASSIVE -> espPassive;
-			case WATER -> espWater;
-			case AMBIENT -> espAmbient;
-			case OTHER -> espOther;
-		};
+		return espKinds.getOrDefault(kind.id, kind.defaultEsp);
 	}
 
 	public void setEspForKind(MobKind kind, boolean value) {
-		switch (kind) {
-			case HOSTILE -> espHostile = value;
-			case PASSIVE -> espPassive = value;
-			case WATER -> espWater = value;
-			case AMBIENT -> espAmbient = value;
-			case OTHER -> espOther = value;
-		}
+		espKinds.put(kind.id, value);
 	}
 
-	public MobSetting mob(String id) {
+	public String colorString(MobKind kind) {
+		return colours.getOrDefault(kind.id, formatColor(kind.defaultColor));
+	}
+
+	public void setColorString(MobKind kind, String value) {
+		colours.put(kind.id, value);
+	}
+
+	/** Colour for a mob kind as 0xAARRGGBB. */
+	public int color(MobKind kind) {
+		Integer c = parseColor(colorString(kind));
+		return c != null ? c : kind.defaultColor;
+	}
+
+	public int titleColor() {
+		Integer c = parseColor(titleColor);
+		return c != null ? c : 0xFFFFAA00;
+	}
+
+	// ---------------------------------------------------------------- per mob
+
+	public @Nullable MobSetting mob(String id) {
 		return mobs.get(id);
 	}
 
@@ -152,72 +358,28 @@ public final class MobCounterConfig {
 		return espForKind(kind);
 	}
 
-	private void sanitize() {
-		if (mobs == null) mobs = new LinkedHashMap<>();
-		cleanMobs();
-		espLineWidth = Math.clamp(espLineWidth, 1, 3);
-		boolean validEspRange = false;
-		for (int r : ESP_RANGES) validEspRange |= r == espRange;
-		if (!validEspRange) espRange = 64;
-		hudX = Math.clamp(hudX, 0f, 1f);
-		hudY = Math.clamp(hudY, 0f, 1f);
-		boolean validRange = false;
-		for (int r : RANGES) validRange |= r == range;
-		if (!validRange) range = 32;
-		MobCounterConfig d = new MobCounterConfig();
-		if (parseColor(hostileColor) == null) hostileColor = d.hostileColor;
-		if (parseColor(passiveColor) == null) passiveColor = d.passiveColor;
-		if (parseColor(waterColor) == null) waterColor = d.waterColor;
-		if (parseColor(ambientColor) == null) ambientColor = d.ambientColor;
-		if (parseColor(otherColor) == null) otherColor = d.otherColor;
-		if (parseColor(titleColor) == null) titleColor = d.titleColor;
-	}
+	// ---------------------------------------------------------------- colours
 
-	public String colorString(MobKind kind) {
-		return switch (kind) {
-			case HOSTILE -> hostileColor;
-			case PASSIVE -> passiveColor;
-			case WATER -> waterColor;
-			case AMBIENT -> ambientColor;
-			case OTHER -> otherColor;
-		};
-	}
-
-	public void setColorString(MobKind kind, String value) {
-		switch (kind) {
-			case HOSTILE -> hostileColor = value;
-			case PASSIVE -> passiveColor = value;
-			case WATER -> waterColor = value;
-			case AMBIENT -> ambientColor = value;
-			case OTHER -> otherColor = value;
-		}
-	}
-
-	/** Colour for a mob kind as 0xAARRGGBB. */
-	public int color(MobKind kind) {
-		Integer c = parseColor(colorString(kind));
-		return c != null ? c : kind.defaultColor;
-	}
-
-	public int titleColor() {
-		Integer c = parseColor(titleColor);
-		return c != null ? c : 0xFFFFAA00;
-	}
-
-	/** Parses "#RRGGBB" or "RRGGBB" into an opaque ARGB colour, or null if invalid. */
-	public static Integer parseColor(String s) {
+	/** Parses "#RRGGBB" or "RRGGBB" (exactly six hex digits) into an opaque ARGB colour, or null if invalid. */
+	public static @Nullable Integer parseColor(@Nullable String s) {
 		if (s == null) return null;
+		Integer cached = COLOUR_CACHE.get(s);
+		if (cached != null) return cached;
 		String hex = s.trim();
+		if (!HEX.matcher(hex).matches()) return null;
 		if (hex.startsWith("#")) hex = hex.substring(1);
-		if (hex.length() != 6) return null;
-		try {
-			return 0xFF000000 | Integer.parseInt(hex, 16);
-		} catch (NumberFormatException e) {
-			return null;
-		}
+		int argb = 0xFF000000 | Integer.parseInt(hex, 16);
+		if (COLOUR_CACHE.size() > 512) COLOUR_CACHE.clear();
+		COLOUR_CACHE.put(s, argb);
+		return argb;
 	}
 
 	public static String formatColor(int argb) {
 		return String.format("#%06X", argb & 0xFFFFFF);
+	}
+
+	/** "ff8800" -> "#FF8800". Only call with a valid colour. */
+	private static String normalise(String colour) {
+		return formatColor(parseColor(colour));
 	}
 }

@@ -14,6 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EntityRendererMixin {
 	@Inject(method = "extractRenderState", at = @At("TAIL"))
 	private void mobcounter$espOutline(Entity entity, EntityRenderState state, float partialTicks, CallbackInfo ci) {
+		// A mob that already glows (Glowing effect, spectral arrow) keeps its vanilla/team colour.
+		// 0 = no outline (EntityRenderState.NO_OUTLINE, not used directly: compile-time constants get baked in).
+		if (state.outlineColor != 0) return;
 		int color = MobEsp.outlineColor(entity);
 		if (color != 0) {
 			state.outlineColor = color;

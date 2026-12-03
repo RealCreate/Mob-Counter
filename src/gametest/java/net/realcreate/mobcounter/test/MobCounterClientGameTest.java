@@ -12,6 +12,7 @@ import net.realcreate.mobcounter.ColourPickerScreen;
 import net.realcreate.mobcounter.EspSettingsScreen;
 import net.realcreate.mobcounter.HudPositionScreen;
 import net.realcreate.mobcounter.MobCounterConfig;
+import net.realcreate.mobcounter.MobKind;
 import net.realcreate.mobcounter.SettingsScreen;
 
 /**
@@ -63,7 +64,7 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> {
 				MobCounterConfig.get().hudX = 1.0f;
 				MobCounterConfig.get().hudY = 0.5f;
-				MobCounterConfig.get().hostileColor = "#FF55FF";
+				MobCounterConfig.get().setColorString(MobKind.HOSTILE, "#FF55FF");
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("2-hud-moved-right-pink-hostile");
@@ -161,13 +162,15 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 				return new double[]{(guiW - 20) * scale, (guiH / 2.0) * scale, scale};
 			});
 			context.getInput().setCursorPos(start[0], start[1]);
-			context.getInput().holdMouse(0);
+			// Left button looked up by name: it is 0 on 26.2 (GLFW) but 1 on 26.3 (SDL).
+			int left = InputConstants.getKey("key.mouse.left").getValue();
+			context.getInput().holdMouse(left);
 			context.waitTick();
 			for (int step = 0; step < 10; step++) {
 				context.getInput().moveCursor(-40 * start[2], -8 * start[2]);
 				context.waitTick();
 			}
-			context.getInput().releaseMouse(0);
+			context.getInput().releaseMouse(left);
 			context.waitTicks(2);
 			float x = context.computeOnClient(mc -> MobCounterConfig.get().hudX);
 			check(x < 0.5f, "dragging did not move the box (hudX=" + x + ")");

@@ -5,6 +5,6 @@
 	"name": "Mob Counter tests",
 	"environment": "client",
 	"entrypoints": {
-		"fabric-client-gametest": ["net.realcreate.mobcounter.test.MobCounterClientGameTest"]
+		"fabric-client-gametest": ["net.realcreate.mobcounter.test.MobCounterClientGameTest", "net.realcreate.mobcounter.MobCounterEdgeCaseGameTest"]
 	}
 }

@@ -3,7 +3,8 @@
 	"package": "net.realcreate.mobcounter.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"EntityRendererMixin"
+		"EntityRendererMixin",
+		"GameRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

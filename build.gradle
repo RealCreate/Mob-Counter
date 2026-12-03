@@ -33,7 +33,7 @@ dependencies {
 }
 
 // Client game tests: start the real game, spawn mobs and take screenshots of the HUD.
-// Run with:  ./gradlew runProductionClientGameTest   (screenshots in build/run/clientGameTest/screenshots)
+// Run with:  ./gradlew runProductionClientGameTest   (add -Ptarget=26.3 for 26.3; screenshots in run/screenshots)
 fabricApi {
 	configureTests {
 		createSourceSet = true
@@ -58,6 +58,11 @@ tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.Client
 	jvmArgs.add("-Dfabric.client.gametest")
 	jvmArgs.add("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
 	useXVFB = true
+	// -PmodJar=/path/to.jar runs the game with that jar instead of the one just built,
+	// e.g. the 26.2-built release jar on 26.3:  ./gradlew runProductionClientGameTest -Ptarget=26.3 -PmodJar=dist/mob-counter.jar
+	if (project.findProperty("modJar")) {
+		mods.setFrom(files(project.property("modJar")), configurations.productionRuntimeMods)
+	}
 }
 
 processResources {

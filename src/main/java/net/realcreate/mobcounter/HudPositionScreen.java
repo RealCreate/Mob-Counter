@@ -7,10 +7,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.Mob;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -36,37 +32,21 @@ public class HudPositionScreen extends Screen {
 	@Override
 	protected void init() {
 		previewGroups.clear();
-		addPreview(EntityTypes.ZOMBIE, 5);
-		addPreview(EntityTypes.SKELETON, 3);
-		addPreview(EntityTypes.COW, 2);
-		addPreview(EntityTypes.SQUID, 1);
+		previewGroups.addAll(Ui.previewGroups());
 
 		resetButton = addRenderableWidget(Button.builder(Component.translatable("mobcounter.position.reset"), b -> {
 			MobCounterConfig.get().hudX = 0;
 			MobCounterConfig.get().hudY = 0;
-		}).bounds(this.width / 2 - 154, 0, 150, 20).build());
+			layout = currentLayout();
+		}).bounds(this.width / 2 - 154, 0, Ui.BOTTOM_BUTTON_W, 20).build());
 		doneButton = addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> this.onClose())
-				.bounds(this.width / 2 + 4, 0, 150, 20).build());
+				.bounds(this.width / 2 + 4, 0, Ui.BOTTOM_BUTTON_W, 20).build());
 		placeControls();
 	}
 
-	/** Sample rows shown when there are no real mobs nearby, so there is something to drag. */
-	private void addPreview(EntityType<? extends Mob> type, int count) {
-		Mob sample = null;
-		if (this.minecraft.level != null) {
-			try {
-				sample = type.create(this.minecraft.level, EntitySpawnReason.LOAD);
-			} catch (RuntimeException ignored) {
-			}
-		}
-		previewGroups.add(new MobScanner.Group(type.getDescription(), MobKind.of(type.getCategory()), count, sample));
-	}
-
 	private MobListHud.Layout currentLayout() {
-		boolean real = MobCounterConfig.get().enabled && !MobScanner.groups().isEmpty();
-		List<MobScanner.Group> groups = real ? MobScanner.groups() : previewGroups;
-		int total = real ? MobScanner.total() : previewGroups.stream().mapToInt(MobScanner.Group::count).sum();
-		return MobListHud.layout(this.font, this.width, this.height, groups, total);
+		List<MobScanner.Group> groups = Ui.rowsOrPreview(previewGroups);
+		return MobListHud.layout(this.font, this.width, this.height, groups, Ui.total(groups));
 	}
 
 	/** True when the box is in the lower half, so the buttons and hint go at the top instead. */
@@ -117,6 +97,9 @@ public class HudPositionScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (super.mouseClicked(event, doubleClick)) {
 			return true;
+		}
+		if (!Ui.isLeftClick(event)) {
+			return false;
 		}
 		MobListHud.Layout l = layout != null ? layout : currentLayout();
 		if (event.x() >= l.x() && event.x() <= l.x() + l.width() && event.y() >= l.y() && event.y() <= l.y() + l.height()) {

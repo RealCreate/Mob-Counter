@@ -1,0 +1,425 @@
+package net.realcreate.mobcounter;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.network.chat.Component;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * Edge cases found in the December 2026 audit: a broken config file, ESP with a shaking camera,
+ * small windows, the ESP list, key binding, the colour picker, Reset, F3, mob farms, changing
+ * dimension and dying. Each check fails the test if the old bug comes back; screenshots are named
+ * "edge-*". Results are also logged as "EDGE:" lines.
+ */
+@SuppressWarnings("UnstableApiUsage")
+public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
+	private static void log(String s) {
+		MobCounterClient.LOGGER.info("EDGE: {}", s);
+	}
+
+	private static void check(boolean ok, String message) {
+		if (!ok) throw new AssertionError(message);
+		log("ok - " + message);
+	}
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		context.runOnClient(mc -> {
+			for (KeyMapping k : mc.options.keyMappings) {
+				if (k.getName().startsWith("key.mobcounter.")) k.setKey(k.getDefaultKey());
+			}
+			KeyMapping.resetMapping();
+		});
+		configFileTests(context);
+		smallWindowTests(context);
+		titleScreenTests(context);
+
+		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
+			sp.getConnection().waitForChunksRender();
+			sp.getServer().runCommand("difficulty normal");
+			sp.getServer().runCommand("time set 18000");
+			sp.getServer().runCommand("gamerule spawn_mobs false");
+			sp.getServer().runCommand("gamemode survival @p");
+			sp.getServer().runCommand("effect give @p resistance infinite 4 true");
+			String[][] mobs = {{"zombie", "5"}, {"skeleton", "3"}, {"cow", "4"}, {"sheep", "2"}, {"villager", "1"}};
+			int i = 0;
+			for (String[] m : mobs) {
+				for (int n = 0; n < Integer.parseInt(m[1]); n++, i++) {
+					int dx = 4 + (i % 6) * 2, dz = 4 + (i / 6) * 2;
+					sp.getServer().runCommand("execute as @p at @p run summon " + m[0] + " ~" + dx + " ~ ~" + dz + " {NoAI:1b,PersistenceRequired:1b}");
+				}
+			}
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ facing ~9 ~1 ~7");
+			context.runOnClient(mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.enabled = true;
+				cfg.hudX = 0;
+				cfg.hudY = 0;
+				cfg.espEnabled = true;
+				cfg.espOutline = true;
+				cfg.espBoxes = true;
+				cfg.espTracers = true;
+				mc.options.bobView().set(true);
+			});
+			context.waitTicks(30);
+			check(context.computeOnClient(mc -> MobEsp.hasWorldProjection()),
+					"ESP gets the world's projection matrix (hook works on this Minecraft version)");
+			context.takeScreenshot("edge-01-esp-standing-still");
+
+			// --- View bobbing: walk backwards; outlines (world) vs boxes/tracers (HUD) ---
+			context.getInput().holdKey(o -> o.keyDown);
+			context.waitTicks(12);
+			context.takeScreenshot("edge-02-esp-while-walking-view-bobbing");
+			context.getInput().releaseKey(o -> o.keyDown);
+			context.waitTicks(20);
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ facing ~9 ~1 ~7");
+			context.waitTicks(5);
+
+			// --- Hurt camera tilt ---
+			sp.getServer().runCommand("damage @p 1 minecraft:generic");
+			context.waitTicks(2);
+			context.takeScreenshot("edge-03-esp-right-after-taking-damage");
+			context.waitTicks(20);
+
+			// --- A mob right next to the camera still gets a (cut-off) box ---
+			sp.getServer().runCommand("execute as @p at @p run summon zombie ^ ^ ^0.6 {NoAI:1b,PersistenceRequired:1b,Tags:[\"close\"]}");
+			context.waitTicks(10);
+			context.takeScreenshot("edge-04-esp-box-for-mob-right-in-front");
+			sp.getServer().runCommand("kill @e[tag=close]");
+			context.waitTicks(5);
+
+			// --- Third person ---
+			context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+			context.waitTicks(5);
+			context.takeScreenshot("edge-05-esp-third-person");
+			context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+
+			// --- Vanilla Glowing effect + team colour: cows keep their blue team outline ---
+			sp.getServer().runCommand("team add blue");
+			sp.getServer().runCommand("team modify blue color blue");
+			sp.getServer().runCommand("team join blue @e[type=cow]");
+			sp.getServer().runCommand("effect give @e[type=cow] glowing infinite 0 true");
+			context.runOnClient(mc -> {
+				MobCounterConfig.get().espBoxes = false;
+				MobCounterConfig.get().espTracers = false;
+			});
+			context.waitTicks(10);
+			context.takeScreenshot("edge-06-glowing-blue-team-cows-keep-blue");
+			sp.getServer().runCommand("effect clear @e[type=cow]");
+
+			// --- F3: the counter steps aside ---
+			context.getInput().pressKey(InputConstants.getKey("key.keyboard.f3"));
+			context.waitTicks(5);
+			context.takeScreenshot("edge-07-f3-counter-hidden");
+			context.getInput().pressKey(InputConstants.getKey("key.keyboard.f3"));
+			context.waitTicks(5);
+
+			// --- Invisible nearest skeleton: spawn egg instead of an empty slot ---
+			context.runOnClient(mc -> MobCounterConfig.get().espEnabled = false);
+			sp.getServer().runCommand("execute as @p at @p run effect give @e[type=skeleton,sort=nearest,limit=1] invisibility infinite 0 true");
+			context.waitTicks(10);
+			context.takeScreenshot("edge-08-hud-invisible-nearest-skeleton");
+
+			// --- ESP settings: per-mob "Type" label follows the mob type ---
+			context.runOnClient(mc -> MobCounterConfig.get().setEspForKind(MobKind.HOSTILE, true));
+			context.setScreen(() -> new EspSettingsScreen(null));
+			context.waitTicks(3);
+			context.getInput().typeChars("zombie");
+			context.waitTicks(3);
+			clickButtonContaining(context, "Hostile");
+			context.waitTicks(3);
+			check(!context.computeOnClient(mc -> MobCounterConfig.get().espForKind(MobKind.HOSTILE)), "clicking Hostile switches it off");
+			check(context.computeOnClient(mc -> findButtonText(mc, "Type:")).equals("Type: Off"), "zombie row then says 'Type: Off'");
+			context.takeScreenshot("edge-09-esp-list-after-hostile-off");
+			context.runOnClient(mc -> MobCounterConfig.get().setEspForKind(MobKind.HOSTILE, true));
+			context.setScreen(() -> null);
+
+			// --- Esc while a key button is waiting: cancel; Delete: unbind ---
+			context.setScreen(() -> new SettingsScreen(null));
+			context.waitTicks(3);
+			context.clickScreenButton("Show/hide: M");
+			context.waitTicks(2);
+			context.takeScreenshot("edge-10-settings-waiting-for-key");
+			context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
+			context.waitTicks(2);
+			check(context.computeOnClient(mc -> mc.gui.screen() instanceof SettingsScreen), "Esc while waiting keeps the settings open");
+			check(context.computeOnClient(mc -> MobCounterClient.toggleKey.saveString()).equals("key.keyboard.m"), "Esc while waiting keeps the old key (M)");
+			context.clickScreenButton("Show/hide: M");
+			context.waitTicks(2);
+			context.getInput().pressKey(InputConstants.getKey("key.keyboard.delete"));
+			context.waitTicks(2);
+			check(context.computeOnClient(mc -> MobCounterClient.toggleKey.isUnbound()), "Delete while waiting unbinds the key");
+			context.runOnClient(mc -> {
+				MobCounterClient.toggleKey.setKey(MobCounterClient.toggleKey.getDefaultKey());
+				KeyMapping.resetMapping();
+			});
+			context.setScreen(() -> null);
+
+			// --- Colour picker: Cancel keeps; invalid hex greys out Done ---
+			AtomicReference<String> got = new AtomicReference<>("(not called)");
+			context.setScreen(() -> new ColourPickerScreen(null, Component.literal("Colour: test"), "#FF0000", false, c -> got.set(String.valueOf(c))));
+			context.waitTicks(3);
+			context.runOnClient(mc -> findEditBox(mc).setValue("#00FF00"));
+			context.clickScreenButton("gui.cancel");
+			context.waitTicks(2);
+			check(got.get().equals("(not called)"), "colour picker Cancel changes nothing");
+			context.setScreen(() -> new ColourPickerScreen(null, Component.literal("Colour: test"), "#FF0000", false, c -> got.set(String.valueOf(c))));
+			context.waitTicks(3);
+			context.runOnClient(mc -> findEditBox(mc).setValue("#12"));
+			context.waitTicks(2);
+			check(!context.computeOnClient(mc -> findButton(mc, "Done").active), "Done is greyed out while the hex code is invalid");
+			context.takeScreenshot("edge-11-colour-picker-invalid-hex");
+			context.runOnClient(mc -> findEditBox(mc).setValue("#00ff00"));
+			context.waitTicks(2);
+			context.clickScreenButton("gui.done");
+			context.waitTicks(2);
+			check(got.get().equals("#00FF00"), "colour picker Done returns the typed colour");
+
+			// --- Reset to defaults asks first ---
+			context.runOnClient(mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.espRange = 256;
+				cfg.range = 128;
+			});
+			context.setScreen(() -> new SettingsScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("edge-12-settings-in-world");
+			context.clickScreenButton("mobcounter.settings.reset");
+			context.waitTicks(2);
+			check(context.computeOnClient(mc -> mc.gui.screen() instanceof ConfirmScreen), "Reset asks for confirmation");
+			context.takeScreenshot("edge-13-reset-confirmation");
+			context.clickScreenButton("gui.no");
+			context.waitTicks(2);
+			check(context.computeOnClient(mc -> MobCounterConfig.get().range) == 128, "answering No changes nothing");
+			context.clickScreenButton("mobcounter.settings.reset");
+			context.waitTicks(2);
+			context.clickScreenButton("gui.yes");
+			context.waitTicks(2);
+			check(context.computeOnClient(mc -> MobCounterConfig.get().range) == 32, "answering Yes resets the range");
+			check(context.computeOnClient(mc -> MobCounterConfig.get().espRange) == 256, "Reset keeps the ESP settings");
+			context.setScreen(() -> null);
+			context.runOnClient(mc -> MobCounterConfig.get().espRange = 64);
+
+			// --- Head icons for awkward mobs ---
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~-100 ~ ~");
+			context.waitTicks(60);
+			sp.getConnection().waitForChunksRender();
+			String[] awkward = {"horse", "donkey", "llama", "camel", "goat", "enderman", "wither_skeleton", "cat", "panda", "ghast"};
+			for (int k = 0; k < awkward.length; k++) {
+				sp.getServer().runCommand("execute as @p at @p run summon " + awkward[k] + " ~" + (-12 + 3 * k) + " ~ ~12 {NoAI:1b,PersistenceRequired:1b,Silent:1b}");
+			}
+			context.waitTicks(20);
+			context.takeScreenshot("edge-14-head-icons");
+
+			// --- Mob farm: ~45 types, ~270 mobs; hostile types come first ---
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~200 ~ ~200");
+			context.waitTicks(80);
+			sp.getConnection().waitForChunksRender();
+			context.runOnClient(mc -> {
+				mc.options.framerateLimit().set(260);
+				mc.options.enableVsync().set(false);
+			});
+			String[] farm = {"zombie", "skeleton", "creeper", "spider", "cave_spider", "enderman", "witch", "slime", "husk",
+					"stray", "drowned", "pillager", "vindicator", "evoker", "ravager", "blaze", "piglin", "zombified_piglin", "hoglin",
+					"cow", "sheep", "pig", "chicken", "rabbit", "horse", "donkey", "llama", "goat", "fox", "wolf", "cat", "ocelot",
+					"panda", "polar_bear", "bee", "frog", "camel", "sniffer", "armadillo", "villager", "iron_golem", "snow_golem",
+					"wandering_trader", "parrot", "turtle"};
+			int n = 0;
+			for (String type : farm) {
+				for (int k = 0; k < 6; k++, n++) {
+					int x = -11 + (n % 22), z = 3 + (n / 22) % 22;
+					sp.getServer().runCommand("execute as @p at @p run summon " + type + " ~" + x + " ~ ~" + z + " {NoAI:1b,PersistenceRequired:1b,Silent:1b}");
+				}
+			}
+			context.waitTicks(40);
+			context.runOnClient(mc -> MobCounterConfig.get().enabled = true);
+			context.waitTicks(20);
+			context.takeScreenshot("edge-15-mob-farm-hud");
+			check(context.computeOnClient(mc -> MobScanner.total()) == 270, "mob farm: all 270 mobs counted");
+			check(context.computeOnClient(mc -> MobScanner.groups().get(0).kind() == MobKind.HOSTILE), "mob farm: hostile types are listed first");
+
+			long scanNanos = context.computeOnClient(mc -> {
+				for (int k = 0; k < 20; k++) { MobScanner.forceRescan(); MobScanner.tick(mc); }
+				long t = System.nanoTime();
+				for (int k = 0; k < 200; k++) { MobScanner.forceRescan(); MobScanner.tick(mc); }
+				return (System.nanoTime() - t) / 200;
+			});
+			log("one scan with 270 mobs: " + scanNanos / 1000 + " microseconds (runs every 5 ticks)");
+			fps(context, "counter off", mc -> { MobCounterConfig.get().enabled = false; MobCounterConfig.get().espEnabled = false; });
+			fps(context, "counter on, heads off", mc -> { MobCounterConfig.get().enabled = true; MobCounterConfig.get().showHeads = false; });
+			fps(context, "counter on, heads on", mc -> MobCounterConfig.get().showHeads = true);
+			fps(context, "counter + ESP outline/tracers/boxes", mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.espEnabled = true; cfg.espOutline = true; cfg.espTracers = true; cfg.espBoxes = true;
+			});
+			context.runOnClient(mc -> MobCounterConfig.get().espEnabled = false);
+
+			// --- Dimension change ---
+			sp.getServer().runCommand("execute in minecraft:the_nether run tp @p 0 120 0");
+			context.waitTicks(60);
+			context.takeScreenshot("edge-16-after-going-to-nether");
+			check(context.computeOnClient(mc -> MobScanner.total()) == 0, "no stale mobs after changing dimension");
+
+			// --- Death and respawn ---
+			sp.getServer().runCommand("effect clear @p");
+			sp.getServer().runCommand("kill @p");
+			context.waitTicks(20);
+			context.runOnClient(mc -> mc.player.respawn());
+			context.waitTicks(40);
+			check(context.computeOnClient(mc -> mc.player != null && mc.player.isAlive()), "respawn works with the counter on");
+		}
+		check(context.computeOnClient(mc -> MobScanner.groups().isEmpty()), "counter is cleared after leaving the world");
+	}
+
+	private static void fps(ClientGameTestContext context, String name, org.apache.commons.lang3.function.FailableConsumer<Minecraft, RuntimeException> setup) {
+		context.runOnClient(setup);
+		context.waitTicks(70);
+		int a = context.computeOnClient(Minecraft::getFps);
+		context.waitTicks(25);
+		int b = context.computeOnClient(Minecraft::getFps);
+		log("FPS with " + name + ": " + a + ", " + b);
+	}
+
+	private static void configFileTests(ClientGameTestContext context) {
+		Path file = MobCounterConfig.file();
+		Path backup = file.resolveSibling("mobcounter.json.bak");
+		try {
+			// A broken file: defaults, a backup of the original, and a message for the player.
+			Files.deleteIfExists(backup);
+			String broken = "{\n  \"range\": 64,\n  \"enabled\": true\n  oops this line is broken\n}";
+			Files.writeString(file, broken);
+			context.runOnClient(mc -> MobCounterConfig.load());
+			check(Files.exists(backup) && Files.readString(backup).equals(broken), "broken config: original copied to mobcounter.json.bak");
+			check(MobCounterConfig.takeLoadProblem() != null, "broken config: the player is told");
+
+			// One bad value only resets that value. An old (version 1) file is converted.
+			Files.writeString(file, "{\"range\": \"far\", \"showHeads\": false, \"hostileColor\": \"#00ff00\", \"espAmbient\": true}");
+			context.runOnClient(mc -> MobCounterConfig.load());
+			MobCounterConfig cfg = MobCounterConfig.get();
+			check(!cfg.showHeads && cfg.range == 32, "one bad value (range) is reset, the others are kept");
+			check(cfg.colorString(MobKind.HOSTILE).equals("#00FF00") && cfg.espForKind(MobKind.AMBIENT),
+					"old config fields (hostileColor, espAmbient) are converted");
+			check(Files.readString(file).contains("\"configVersion\": " + MobCounterConfig.CURRENT_VERSION), "the file is rewritten with a version number");
+
+			Files.writeString(file, "{\"configVersion\": 2, \"range\": 48, \"mobs\": {\"minecraft:zombie\": {\"color\": \"banana\", \"esp\": false}}, \"hudX\": \"NaN\"}");
+			context.runOnClient(mc -> MobCounterConfig.load());
+			cfg = MobCounterConfig.get();
+			check(cfg.range == 48 && cfg.hudX == 0f, "NaN position is replaced");
+			check(cfg.mob("minecraft:zombie") != null && cfg.mob("minecraft:zombie").color == null && Boolean.FALSE.equals(cfg.mob("minecraft:zombie").esp),
+					"a bad per-mob colour is dropped, the rest of that mob's settings kept");
+			MobCounterConfig.takeLoadProblem();
+
+			check(MobCounterConfig.parseColor("-00001") == null && MobCounterConfig.parseColor("+FFFFF") == null
+					&& MobCounterConfig.parseColor("#-1234F") == null && MobCounterConfig.parseColor("ff8800") != null,
+					"only real 6-digit hex codes count as colours");
+
+			Files.deleteIfExists(file);
+			Files.deleteIfExists(backup);
+			context.runOnClient(mc -> MobCounterConfig.load());
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static void titleScreenTests(ClientGameTestContext context) {
+		context.setScreen(() -> new HudPositionScreen(new SettingsScreen(null)));
+		context.waitTicks(5);
+		context.takeScreenshot("edge-17-move-screen-from-title-screen");
+		context.setScreen(() -> new EspSettingsScreen(null));
+		context.waitTicks(5);
+		context.takeScreenshot("edge-18-esp-settings-from-title-screen");
+		context.setScreen(() -> null);
+	}
+
+	/** Every widget of each screen must lie inside the window, at several window sizes and GUI scales. */
+	private static void smallWindowTests(ClientGameTestContext context) {
+		int[][] sizes = {{640, 480, 0}, {854, 480, 0}, {854, 480, 3}, {1280, 720, 4}, {1920, 1080, 4}, {1920, 1080, 2}};
+		for (int[] s : sizes) {
+			context.runOnClient(mc -> mc.options.guiScale().set(s[2]));
+			context.getInput().resizeWindow(s[0], s[1]);
+			context.runOnClient(Minecraft::resizeGui);
+			context.waitTicks(3);
+			String tag = s[0] + "x" + s[1] + "-scale" + (s[2] == 0 ? "auto" : s[2]);
+			String gui = context.computeOnClient(mc -> mc.getWindow().getGuiScaledWidth() + "x" + mc.getWindow().getGuiScaledHeight());
+			context.setScreen(() -> new SettingsScreen(null));
+			context.waitTicks(3);
+			checkFits(context, "Settings at " + tag + " (" + gui + ")");
+			context.takeScreenshot("edge-20-settings-" + tag);
+			context.setScreen(() -> new EspSettingsScreen(null));
+			context.waitTicks(3);
+			checkFits(context, "Mob ESP at " + tag + " (" + gui + ")");
+			context.takeScreenshot("edge-21-esp-" + tag);
+			context.setScreen(() -> new ColourPickerScreen(null, Component.literal("Colour: Hostile"), "#FF5555", true, c -> {}));
+			context.waitTicks(3);
+			checkFits(context, "Colour picker at " + tag + " (" + gui + ")");
+			context.takeScreenshot("edge-22-picker-" + tag);
+		}
+		context.setScreen(() -> null);
+		context.runOnClient(mc -> mc.options.guiScale().set(0));
+		context.getInput().resizeWindow(854, 480);
+		context.runOnClient(Minecraft::resizeGui);
+		context.waitTicks(3);
+	}
+
+	private static void checkFits(ClientGameTestContext context, String what) {
+		String outside = context.computeOnClient(mc -> {
+			int w = mc.gui.screen().width, h = mc.gui.screen().height;
+			for (GuiEventListener l : mc.gui.screen().children()) {
+				if (l instanceof AbstractWidget a && (a.getX() < 0 || a.getY() < 0 || a.getX() + a.getWidth() > w || a.getY() + a.getHeight() > h)) {
+					return a.getMessage().getString() + " at " + a.getX() + "," + a.getY() + " size " + a.getWidth() + "x" + a.getHeight();
+				}
+			}
+			return null;
+		});
+		check(outside == null, what + ": everything fits on screen" + (outside == null ? "" : " (outside: " + outside + ")"));
+	}
+
+	private static String findButtonText(Minecraft mc, String contains) {
+		for (GuiEventListener l : mc.gui.screen().children()) {
+			if (l instanceof AbstractWidget w && w.getMessage().getString().contains(contains)) return w.getMessage().getString();
+		}
+		return "(none)";
+	}
+
+	private static AbstractWidget findButton(Minecraft mc, String text) {
+		for (GuiEventListener l : mc.gui.screen().children()) {
+			if (l instanceof AbstractWidget w && w.getMessage().getString().equals(text)) return w;
+		}
+		throw new AssertionError("no button " + text);
+	}
+
+	private static EditBox findEditBox(Minecraft mc) {
+		for (GuiEventListener l : mc.gui.screen().children()) {
+			if (l instanceof EditBox b) return b;
+		}
+		throw new AssertionError("no edit box");
+	}
+
+	/** Moves the real mouse over a button whose text contains {@code text} and clicks it with the left button. */
+	private static void clickButtonContaining(ClientGameTestContext context, String text) {
+		double[] pos = context.computeOnClient(mc -> {
+			double scale = mc.getWindow().getGuiScale();
+			for (GuiEventListener l : mc.gui.screen().children()) {
+				if (l instanceof AbstractWidget w && w.getMessage().getString().contains(text)) {
+					return new double[]{(w.getX() + w.getWidth() / 2.0) * scale, (w.getY() + w.getHeight() / 2.0) * scale};
+				}
+			}
+			throw new AssertionError("no button containing " + text);
+		});
+		context.getInput().setCursorPos(pos[0], pos[1]);
+		// Look the left button up by name: it is 0 on 26.2 (GLFW) but 1 on 26.3 (SDL).
+		context.getInput().pressMouse(InputConstants.getKey("key.mouse.left").getValue());
+	}
+}

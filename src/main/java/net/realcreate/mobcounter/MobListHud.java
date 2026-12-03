@@ -8,11 +8,17 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /** Draws the mob counter box: a total, then one row per mob type with its head and count. */
 public final class MobListHud {
@@ -20,8 +26,8 @@ public final class MobListHud {
 	static final int ICON = 14;
 	static final int ROW_GAP = 2;
 	private static final int BACKGROUND = 0x90000000;
-	private static final int WHITE = 0xFFFFFFFF;
-	private static final int GRAY = 0xFFAAAAAA;
+	private static final int WHITE = Ui.WHITE;
+	private static final int GRAY = Ui.GRAY;
 
 	private MobListHud() {}
 
@@ -29,7 +35,9 @@ public final class MobListHud {
 	static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		Minecraft client = Minecraft.getInstance();
 		if (!MobCounterConfig.get().enabled || client.player == null || client.gui.hud.isHidden()
-				|| client.gui.screen() instanceof HudPositionScreen) {
+				|| client.gui.screen() instanceof HudPositionScreen
+				// The F3 screen fills the top corners with text; hide the box instead of drawing over it.
+				|| client.getDebugOverlay().showDebugScreen()) {
 			return;
 		}
 		Layout layout = layout(client.font, graphics.guiWidth(), graphics.guiHeight(), MobScanner.groups(), MobScanner.total());
@@ -101,12 +109,7 @@ public final class MobListHud {
 			int textY = ty + (rowH - ROW_GAP - font.lineHeight) / 2 + 1;
 			int color = g.sample() != null ? MobEsp.colorOf(g.sample()) : cfg.color(g.kind());
 			if (cfg.showHeads) {
-				if (g.sample() != null) {
-					drawHead(graphics, g.sample(), cx, ty, ICON, partialTick);
-				} else {
-					// No mob to draw (e.g. settings preview from the title screen): a small colour square instead.
-					graphics.fill(cx + 2, ty + 2, cx + ICON - 2, ty + ICON - 2, color);
-				}
+				drawIcon(graphics, g, cx, ty, color, partialTick);
 				cx += ICON + 4;
 			}
 			String count = countText(g.count());
@@ -120,6 +123,34 @@ public final class MobListHud {
 		}
 		if (l.hiddenTypes() > 0) {
 			graphics.text(font, more(l.hiddenTypes()), tx, ty + (rowH - ROW_GAP - font.lineHeight) / 2 + 1, GRAY, true);
+		}
+	}
+
+	/** Spawn eggs per mob type, for mobs whose head can't be drawn. */
+	private static final Map<EntityType<?>, Optional<ItemStack>> EGGS = new IdentityHashMap<>();
+
+	/**
+	 * The icon for one row: the mob's head for vanilla mobs; the spawn egg for modded or invisible
+	 * mobs (drawing a modded mob outside the world could crash, and an invisible one would be blank);
+	 * a colour square if there is neither (e.g. the preview on the title screen).
+	 */
+	static void drawIcon(GuiGraphicsExtractor graphics, MobScanner.Group g, int x, int y, int color, float partialTick) {
+		// A light slot behind the icon, so dark heads (Enderman, Wither Skeleton) stay visible.
+		graphics.fill(x, y, x + ICON, y + ICON, 0x30FFFFFF);
+		Mob sample = g.sample();
+		if (sample != null && !sample.isInvisible() && "minecraft".equals(EntityType.getKey(g.type()).getNamespace())) {
+			drawHead(graphics, sample, x, y, ICON, partialTick);
+			return;
+		}
+		Optional<ItemStack> egg = EGGS.computeIfAbsent(g.type(), t -> SpawnEggItem.byId(t).map(ItemStack::new));
+		if (egg.isPresent()) {
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(x - 1, y - 1);
+			graphics.pose().scale((ICON + 2) / 16.0f);
+			graphics.item(egg.get(), 0, 0);
+			graphics.pose().popMatrix();
+		} else {
+			graphics.fill(x + 2, y + 2, x + ICON - 2, y + ICON - 2, color);
 		}
 	}
 

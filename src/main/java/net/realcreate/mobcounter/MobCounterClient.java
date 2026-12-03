@@ -7,10 +7,14 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.List;
 
 public class MobCounterClient implements ClientModInitializer {
 	public static final String MOD_ID = "mobcounter";
@@ -50,6 +54,34 @@ public class MobCounterClient implements ClientModInitializer {
 		}
 	}
 
+	/**
+	 * Chat messages shown once in a world: a hint for new players (the counter starts hidden), a warning if the
+	 * toggle key clashes with another mod, and a note if the config file had to be repaired.
+	 */
+	private static void showStartupMessages(Minecraft client, MobCounterConfig cfg) {
+		String problem = MobCounterConfig.takeLoadProblem();
+		if (problem != null) {
+			client.player.sendSystemMessage(Component.translatable("mobcounter.msg.config_problem", problem)
+					.withStyle(ChatFormatting.YELLOW));
+		}
+		if (!cfg.welcomeShown) {
+			cfg.welcomeShown = true;
+			MobCounterConfig.save();
+			if (!cfg.enabled) {
+				Component key = toggleKey.isUnbound()
+						? Component.translatable("mobcounter.msg.no_key")
+						: toggleKey.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW);
+				client.player.sendSystemMessage(Component.translatable("mobcounter.msg.welcome", key));
+			}
+			List<Component> clash = Ui.conflicts(toggleKey);
+			if (!clash.isEmpty()) {
+				client.player.sendSystemMessage(Component.translatable("mobcounter.msg.key_clash",
+						toggleKey.getTranslatedKeyMessage(), ComponentUtils.formatList(clash, Component.literal(", ")))
+						.withStyle(ChatFormatting.YELLOW));
+			}
+		}
+	}
+
 	private static void onTick(Minecraft client) {
 		MobCounterConfig cfg = MobCounterConfig.get();
 		while (toggleKey.consumeClick()) {
@@ -70,6 +102,10 @@ public class MobCounterClient implements ClientModInitializer {
 		}
 		while (settingsKey.consumeClick()) {
 			client.gui.setScreen(new SettingsScreen(null));
+		}
+
+		if (client.player != null) {
+			showStartupMessages(client, cfg);
 		}
 
 		if (cfg.enabled || cfg.espEnabled || client.gui.screen() instanceof HudPositionScreen) {

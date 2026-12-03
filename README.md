@@ -5,7 +5,7 @@ A small client-side Fabric mod that shows how many of each mob are near you, wit
 Works on **Minecraft 26.2 and 26.3** (one jar for both), in single-player and on any server. Nothing needs to be installed on the server.
 
 ```
-Mobs: 26 (32m)
+Mobs: 26 (32 blocks)
 [zombie head]   5× Zombie
 [cow head]      4× Cow
 [skeleton head] 3× Skeleton
@@ -14,18 +14,20 @@ Mobs: 26 (32m)
 
 ## Usage
 
-- Press **M** to show or hide the counter. You can change this key.
+- Press **M** to show or hide the counter (or switch **Mob counter** on in the settings). You can change this key. The first time you join a world, a chat message reminds you of the key.
 - Open the settings from **Mod Menu** (click Mob Counter, then the settings icon), or bind the optional "Open Mob Counter settings" key.
 
 ## Settings
 
 | Setting | What it does |
 |---|---|
-| **Colours** | A colour for each mob type: Hostile, Passive, Water, Ambient (bats), Neutral (villagers, golems), plus the title. Click the swatch to cycle through colours, or type a hex code like `#FF8800`. |
+| **Mob counter** | Show or hide the counter (same as the M key). |
+| **Colours** | A colour for each mob type: Hostile, Passive, Water, Ambient (bats), Other (villagers, golems, traders), plus the title. Click the colour square to open the colour picker, or type a hex code like `#FF8800`. |
 | **Range** | How far to look: 16, 32, 48, 64, 96 or 128 blocks. |
 | **Mob heads / Mob names / Background** | Turn each part of the box on or off. With names off you get just heads and counts. |
 | **Move on screen...** | Drag the box anywhere on screen. Arrow keys nudge it by a pixel (hold Shift for 10). It keeps its place when you resize the window. |
-| **Keybinds** | Click a key button, then press the new key (or a mouse button). Esc unbinds it. The keys are also listed under Options → Controls → Key Binds → Mob Counter. A key shown in red is also used by something else. |
+| **Keybinds** | Click a key button, then press the new key (or a mouse button). Esc cancels, Delete unbinds. The keys are also listed under Options → Controls → Key Binds → Mob Counter. A key shown in red is also used by something else; hover over it to see what. |
+| **Reset to defaults...** | Puts colours, display options, position and keys back to their defaults, after asking. ESP settings are kept. |
 
 Settings are saved to `config/mobcounter.json`.
 
@@ -38,15 +40,21 @@ Open **Settings → Mob ESP...**, or bind the "Turn mob ESP on/off" key.
 | **Outline** | A glowing outline around each mob in its colour, visible through walls. |
 | **Tracers** | A line from your crosshair to each mob, so you can follow it. Mobs behind you point to the side of the screen you need to turn to (or the bottom if they're straight behind). |
 | **Boxes** | A box around each mob, visible through walls. |
-| **Range / Lines** | How far ESP reaches (16–256 blocks) and how thick tracers and boxes are. |
-| **Mob types** | Click Hostile, Passive, Water, Ambient or Neutral to turn ESP on or off for all of them. |
-| **Individual mobs** | Every mob in the game, with search. For each one: follow its type, always on, or always off, and its own colour (click the colour square to open the colour picker). A mob's own colour is also used in the counter. ↺ puts it back to its type's settings. |
+| **Range / Line width** | How far ESP reaches (16–256 blocks) and how thick tracers and boxes are. |
+| **Mob types** | Click Hostile, Passive, Water, Ambient or Other to turn ESP on or off for all of them. |
+| **Individual mobs** | Every mob in the game, with search (scroll with the mouse wheel or drag the scroll bar). For each one: follow its type, always on, or always off, and its own colour (click the colour square to open the colour picker). A mob's own colour is also used in the counter. **Reset** puts it back to its type's settings. |
 
 The colour picker has red/green/blue sliders, a hex box and a palette of preset colours.
 
+Mobs that already glow (Glowing effect, spectral arrows) keep their own outline colour. Performance mods that hide entities behind walls (for example Sodium's entity culling or the Entity Culling mod) may stop outlines from showing through walls; boxes and tracers still work.
+
 ESP only shows mobs your game knows about, so on servers it is limited by the server's entity tracking range. Many servers don't allow ESP mods, so check the rules first.
 
-If there are more mob types than fit on screen, the box shows the most common ones and a "+N more types" line. It hides with the rest of the HUD when you press F1.
+Hostile mobs are listed first, then the most common. If there are more mob types than fit on screen, the box ends with a "+N more types" line. It hides with the rest of the HUD when you press F1, and while the F3 debug screen is open.
+
+Modded mobs (and invisible ones) are shown with their spawn egg instead of their head.
+
+If `config/mobcounter.json` has a mistake in it, only the broken settings are reset; the original file is kept as `mobcounter.json.bak` and you get a chat message.
 
 On servers it can only count mobs the server sends to your game (usually within about 48–80 blocks), so very large ranges may show fewer mobs than are really there.
 
@@ -66,19 +74,20 @@ Needs Java 25 (the Minecraft launcher provides it).
 ./gradlew build -Ptarget=26.3   # test-compile against 26.3
 ```
 
-The jar is compiled against 26.2 and runs on 26.3 unchanged. One thing to know if you edit the code: 26.3 switched its input system from GLFW to SDL, so key code constants such as `InputConstants.KEY_M` have different values in each version (77 vs 16). The mod looks keys up by name (`"key.keyboard.m"`) at runtime instead, so don't use those constants for default keys.
+The jar is compiled against 26.2 and runs on 26.3 unchanged. One thing to know if you edit the code: 26.3 switched its input system from GLFW to SDL, so key and mouse-button constants such as `InputConstants.KEY_M` or `MOUSE_BUTTON_LEFT` have different values in each version (M: 77 vs 16; left button: 0 vs 1). Java copies `static final` number constants into our jar when it is compiled, so always look keys and buttons up by name at runtime (`InputConstants.getKey("key.keyboard.m")`, `"key.mouse.left"`), in the mod and in the tests.
 
 ### In-game test
 
 ```sh
 ./gradlew runProductionClientGameTest                 # on 26.2
 ./gradlew runProductionClientGameTest -Ptarget=26.3   # on 26.3
+./gradlew runProductionClientGameTest -Ptarget=26.3 -PmodJar=path/to/26.2-built.jar   # the release jar on 26.3
 ```
 
-This starts the real game (headless on Linux, needs `xvfb`; 26.3 also needs Vulkan, e.g. `mesa-vulkan-drivers`), spawns a set of mobs and checks the counter: the toggle key, rebinding the key in the settings screen, dragging the box, the Mod Menu button, and ESP through a wall. Screenshots are saved to `run/screenshots/`.
+This starts the real game (headless on Linux, needs `xvfb`; 26.3 also needs Vulkan, e.g. `mesa-vulkan-drivers`), spawns a set of mobs and checks the counter: the toggle key, rebinding the key in the settings screen, dragging the box, the Mod Menu button, and ESP through a wall. A second test (`MobCounterEdgeCaseGameTest`) checks the edge cases: broken config files, ESP while the camera shakes, every screen at small windows and large GUI scales, key binding, the colour picker, Reset, F3, a 270-mob farm, changing dimension and dying. Screenshots are saved to `run/screenshots/`. The first 26.3 run downloads the game's assets and can take over 10 minutes.
 
 ## Releases
 
-Every push to `main` automatically builds the mod and publishes a new [GitHub Release](https://github.com/RealCreate/Mob-Counter/releases) with the jar attached. The version goes up by one patch each time (1.0.0 → 1.0.1 → ...). Pushes that only change `.md` files or the license are skipped.
+Every push to `main` automatically builds the mod, runs the in-game tests (on 26.2, and the same jar on 26.3) and, if they pass, publishes a new [GitHub Release](https://github.com/RealCreate/Mob-Counter/releases) with the jar attached. The version goes up by one patch each time (1.0.0 → 1.0.1 → ...). Pushes that only change `.md` files or the license are skipped.
 
 For a bigger bump (1.0.x → 1.1.0, or → 2.0.0), put `#minor` or `#major` in the first line of the commit message, or open **Actions → Build and release → Run workflow** and pick `minor` or `major`.

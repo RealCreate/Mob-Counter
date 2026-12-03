@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,7 +23,12 @@ final class MobScanner {
 	private static final int SCAN_INTERVAL = 5;
 
 	/** One line of the list: a mob type and how many are nearby. {@code sample} is used to draw the head (may be null). */
-	record Group(Component name, MobKind kind, int count, Mob sample) {}
+	record Group(EntityType<?> type, Component name, MobKind kind, int count, @Nullable Mob sample) {}
+
+	/** Hostile mobs first (so they are never pushed into "+N more types"), then the most common, then A-Z. */
+	static final Comparator<Group> ORDER = Comparator.<Group>comparingInt(g -> g.kind() == MobKind.HOSTILE ? 0 : 1)
+			.thenComparing(Comparator.comparingInt(Group::count).reversed())
+			.thenComparing(g -> g.name().getString());
 
 	private static List<Group> groups = Collections.emptyList();
 	private static int total = 0;
@@ -90,9 +96,8 @@ final class MobScanner {
 
 		List<Group> newGroups = new ArrayList<>(counts.size());
 		counts.forEach((type, count) -> newGroups.add(new Group(
-				type.getDescription(), MobKind.of(type.getCategory()), count, nearest.get(type))));
-		newGroups.sort(Comparator.comparingInt(Group::count).reversed()
-				.thenComparing(g -> g.name().getString()));
+				type, type.getDescription(), MobKind.of(type.getCategory()), count, nearest.get(type))));
+		newGroups.sort(ORDER);
 
 		groups = newGroups;
 		total = mobs.size();
