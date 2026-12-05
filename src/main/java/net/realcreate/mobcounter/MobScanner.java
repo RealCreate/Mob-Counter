@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,13 +23,18 @@ final class MobScanner {
 	/** How often to rescan, in client ticks (20 ticks = 1 second). */
 	private static final int SCAN_INTERVAL = 5;
 
-	/** One line of the list: a mob type and how many are nearby. {@code sample} is used to draw the head (may be null). */
-	record Group(EntityType<?> type, Component name, MobKind kind, int count, @Nullable Mob sample) {}
+	/**
+	 * One line of the list: a mob type and how many are nearby. {@code sample} is used to draw the head (may be null).
+	 * With "Babies separately" on, babies get their own line ({@code baby} = true) right below the adults.
+	 */
+	record Group(EntityType<?> type, Component name, MobKind kind, int count, @Nullable Mob sample, boolean baby) {
+		Group(EntityType<?> type, Component name, MobKind kind, int count, @Nullable Mob sample) {
+			this(type, name, kind, count, sample, false);
+		}
+	}
 
-	/** Hostile mobs first (so they are never pushed into "+N more types"), then the most common, then A-Z. */
-	static final Comparator<Group> ORDER = Comparator.<Group>comparingInt(g -> g.kind() == MobKind.HOSTILE ? 0 : 1)
-			.thenComparing(Comparator.comparingInt(Group::count).reversed())
-			.thenComparing(g -> g.name().getString());
+	/** Mob type + baby or not: what one line of the list counts. */
+	private record Key(EntityType<?> type, boolean baby) {}
 
 	private static List<Group> groups = Collections.emptyList();
 	private static int total = 0;
@@ -82,22 +88,34 @@ final class MobScanner {
 		}
 		MobEsp.setTargets(espTargets);
 
-		// Count per type, remembering the nearest mob of each type to draw its head.
-		Map<EntityType<?>, Mob> nearest = new LinkedHashMap<>();
-		Map<EntityType<?>, Integer> counts = new LinkedHashMap<>();
+		// Count per type (and adult/baby), remembering the nearest mob of each to draw its head.
+		boolean splitBabies = cfg.splitBabies;
+		Map<Key, Mob> nearest = new LinkedHashMap<>();
+		Map<Key, Integer> counts = new LinkedHashMap<>();
+		Map<EntityType<?>, Integer> typeTotals = new HashMap<>();
 		for (Mob mob : mobs) {
-			EntityType<?> type = mob.getType();
-			counts.merge(type, 1, Integer::sum);
-			Mob current = nearest.get(type);
+			Key key = new Key(mob.getType(), splitBabies && mob.isBaby());
+			counts.merge(key, 1, Integer::sum);
+			typeTotals.merge(key.type(), 1, Integer::sum);
+			Mob current = nearest.get(key);
 			if (current == null || mob.distanceToSqr(client.player) < current.distanceToSqr(client.player)) {
-				nearest.put(type, mob);
+				nearest.put(key, mob);
 			}
 		}
 
 		List<Group> newGroups = new ArrayList<>(counts.size());
-		counts.forEach((type, count) -> newGroups.add(new Group(
-				type, type.getDescription(), MobKind.of(type.getCategory()), count, nearest.get(type))));
-		newGroups.sort(ORDER);
+		counts.forEach((key, count) -> {
+			EntityType<?> type = key.type();
+			Component name = key.baby() ? Component.translatable("mobcounter.hud.baby", type.getDescription()) : type.getDescription();
+			newGroups.add(new Group(type, name, MobKind.of(type.getCategory()), count, nearest.get(key), key.baby()));
+		});
+		// Hostile mobs first (so they are never pushed into "+N more types"), then the most common type
+		// (adults and babies together), then A-Z; a type's baby line comes right after its adult line.
+		newGroups.sort(Comparator.<Group>comparingInt(g -> g.kind() == MobKind.HOSTILE ? 0 : 1)
+				.thenComparing(Comparator.<Group>comparingInt(g -> typeTotals.get(g.type())).reversed())
+				.thenComparing(g -> g.type().getDescription().getString())
+				.thenComparing(g -> String.valueOf(EntityType.getKey(g.type())))
+				.thenComparing(Group::baby));
 
 		groups = newGroups;
 		total = mobs.size();

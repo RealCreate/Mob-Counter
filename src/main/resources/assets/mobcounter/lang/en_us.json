@@ -18,6 +18,7 @@
 
 	"mobcounter.hud.title": "Mobs: %s (%s blocks)",
 	"mobcounter.hud.none": "No mobs nearby",
+	"mobcounter.hud.baby": "Baby %s",
 	"mobcounter.hud.more": "+%s more types",
 
 	"mobcounter.kind.hostile": "Hostile",
@@ -45,6 +46,8 @@
 	"mobcounter.settings.heads": "Mob heads",
 	"mobcounter.settings.names": "Mob names",
 	"mobcounter.settings.background": "Background",
+	"mobcounter.settings.babies": "Babies separately",
+	"mobcounter.settings.babies.tip": "On: babies get their own line (\"2× Baby Cow\") below the adults. Off: adults and babies are counted together.",
 	"mobcounter.settings.move": "Move on screen...",
 	"mobcounter.settings.esp": "Mob ESP: %s...",
 	"mobcounter.settings.entities": "Entity rendering",

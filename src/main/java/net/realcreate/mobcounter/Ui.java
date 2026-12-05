@@ -73,23 +73,26 @@ final class Ui {
 	/** Sample rows for previews when there are no real mobs nearby. Heads only when a world is loaded. */
 	static List<MobScanner.Group> previewGroups() {
 		List<MobScanner.Group> groups = new ArrayList<>();
-		addPreview(groups, EntityTypes.ZOMBIE, 5);
-		addPreview(groups, EntityTypes.SKELETON, 3);
-		addPreview(groups, EntityTypes.COW, 2);
-		addPreview(groups, EntityTypes.SQUID, 1);
+		addPreview(groups, EntityTypes.ZOMBIE, 5, false);
+		addPreview(groups, EntityTypes.SKELETON, 3, false);
+		addPreview(groups, EntityTypes.COW, 2, false);
+		if (MobCounterConfig.get().splitBabies) addPreview(groups, EntityTypes.COW, 1, true);
+		addPreview(groups, EntityTypes.SQUID, 1, false);
 		return groups;
 	}
 
-	private static void addPreview(List<MobScanner.Group> groups, EntityType<? extends Mob> type, int count) {
+	private static void addPreview(List<MobScanner.Group> groups, EntityType<? extends Mob> type, int count, boolean baby) {
 		Minecraft mc = Minecraft.getInstance();
 		Mob sample = null;
 		if (mc.level != null) {
 			try {
 				sample = type.create(mc.level, EntitySpawnReason.LOAD);
+				if (sample != null && baby) sample.setBaby(true);
 			} catch (RuntimeException ignored) {
 			}
 		}
-		groups.add(new MobScanner.Group(type, type.getDescription(), MobKind.of(type.getCategory()), count, sample));
+		Component name = baby ? Component.translatable("mobcounter.hud.baby", type.getDescription()) : type.getDescription();
+		groups.add(new MobScanner.Group(type, name, MobKind.of(type.getCategory()), count, sample, baby));
 	}
 
 	/** Real counter rows if the counter is on and has mobs, otherwise sample rows. */

@@ -62,6 +62,8 @@ public final class MobCounterConfig {
 	public boolean showHeads = true;
 	public boolean showNames = true;
 	public boolean showBackground = true;
+	/** Count babies on their own line ("2× Baby Cow") instead of together with the adults. */
+	public boolean splitBabies = true;
 	/** Remembered between sessions so the list comes back after a restart. */
 	public boolean enabled = false;
 	/** Whether entities (mobs, players, items...) are drawn in the world. Off = hidden, except your own player. */
@@ -294,6 +296,7 @@ public final class MobCounterConfig {
 		showHeads = d.showHeads;
 		showNames = d.showNames;
 		showBackground = d.showBackground;
+		splitBabies = d.splitBabies;
 		hudX = d.hudX;
 		hudY = d.hudY;
 	}

@@ -12,9 +12,11 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityTypes;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -251,6 +253,34 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.takeScreenshot("edge-15-mob-farm-hud");
 			check(context.computeOnClient(mc -> MobScanner.total()) == 270, "mob farm: all 270 mobs counted");
 			check(context.computeOnClient(mc -> MobScanner.groups().get(0).kind() == MobKind.HOSTILE), "mob farm: hostile types are listed first");
+
+			// --- Babies: 3 baby cows get their own line right below the 6 adult cows; with the option off, one line of 9. ---
+			for (int k = 0; k < 3; k++) {
+				sp.getServer().runCommand("execute as @p at @p run summon cow ~" + (-9 + 2 * k) + " ~ ~1 {NoAI:1b,PersistenceRequired:1b,Silent:1b,Age:-24000,Tags:[\"babytest\"]}");
+			}
+			context.waitTicks(20);
+			context.runOnClient(mc -> MobScanner.forceRescan());
+			context.waitTicks(2);
+			String babyRows = context.computeOnClient(mc -> {
+				List<MobScanner.Group> g = MobScanner.groups();
+				for (int k = 0; k + 1 < g.size(); k++) {
+					if (g.get(k).type() == EntityTypes.COW && !g.get(k).baby()) {
+						MobScanner.Group next = g.get(k + 1);
+						return g.get(k).count() + "/" + (next.type() == EntityTypes.COW && next.baby() ? next.count() : -1)
+								+ "/" + next.name().getString();
+					}
+				}
+				return "no adult cow line";
+			});
+			check(babyRows.equals("6/3/Baby Cow"), "babies: expected 6 cows then 3 baby cows, got " + babyRows);
+			context.runOnClient(mc -> { MobCounterConfig.get().splitBabies = false; MobScanner.forceRescan(); });
+			context.waitTicks(2);
+			int together = context.computeOnClient(mc -> MobScanner.groups().stream()
+					.filter(g -> g.type() == EntityTypes.COW).mapToInt(g -> g.baby() ? -100 : g.count()).sum());
+			check(together == 9, "babies off: expected one line of 9 cows, got " + together);
+			context.runOnClient(mc -> MobCounterConfig.get().splitBabies = true);
+			sp.getServer().runCommand("kill @e[tag=babytest]");
+			context.waitTicks(10);
 
 			long scanNanos = context.computeOnClient(mc -> {
 				for (int k = 0; k < 20; k++) { MobScanner.forceRescan(); MobScanner.tick(mc); }

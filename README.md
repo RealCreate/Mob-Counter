@@ -24,6 +24,7 @@ Mobs: 26 (32 blocks)
 | **Mob counter** | Show or hide the counter (same as the M key). |
 | **Colours** | A colour for each mob type: Hostile, Passive, Water, Ambient (bats), Other (villagers, golems, traders), plus the title. Click the colour square to open the colour picker, or type a hex code like `#FF8800`. |
 | **Range** | How far to look: 16, 32, 48, 64, 96 or 128 blocks. |
+| **Babies separately** | On (the default): baby mobs get their own line, such as "2× Baby Cow", right below the adults of the same mob. Off: adults and babies are counted together. |
 | **Mob heads / Mob names / Background** | Turn each part of the box on or off. With names off you get just heads and counts. |
 | **Entity rendering** | Turn off to hide every entity in the world: mobs, other players, dropped items, minecarts, armor stands and so on. You still see yourself in third person. The counter and ESP tracers/boxes keep working, so you can still find mobs. Bind the optional "Show/hide all entities" key to switch it quickly. |
 | **Move on screen...** | Drag the box anywhere on screen. Arrow keys nudge it by a pixel (hold Shift for 10). It keeps its place when you resize the window. |

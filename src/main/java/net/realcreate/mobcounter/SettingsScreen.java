@@ -80,6 +80,16 @@ public class SettingsScreen extends Screen {
 		}
 		addColourRow(left, y, Component.translatable("mobcounter.settings.title_colour"),
 				Component.translatable("mobcounter.settings.title_colour.tip"), () -> cfg.titleColor, v -> cfg.titleColor = v);
+		y += rowH;
+		addRenderableWidget(CycleButton.onOffBuilder(cfg.splitBabies)
+				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.settings.babies.tip")))
+				.create(left, y, colW, bh, Component.translatable("mobcounter.settings.babies"), (b, v) -> {
+					cfg.splitBabies = v;
+					previewGroups.clear();
+					previewGroups.addAll(Ui.previewGroups());
+					MobScanner.forceRescan();
+					changed();
+				}));
 
 		// --- Right column: display ---
 		y = top;
