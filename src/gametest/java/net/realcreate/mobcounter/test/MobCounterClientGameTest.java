@@ -137,6 +137,24 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("execute as @p at @p run fill ~-2 ~ ~3 ~18 ~5 ~3 air");
 			context.waitTicks(5);
 
+			// --- Entity rendering off: mobs are hidden, your own player is not. ---
+			context.runOnClient(mc -> MobCounterConfig.get().renderEntities = false);
+			context.waitTicks(5);
+			context.takeScreenshot("entities-off");
+			boolean hidden = context.computeOnClient(mc -> {
+				var dispatcher = mc.getEntityRenderDispatcher();
+				var cam = mc.player.position();
+				var frustum = new net.minecraft.client.renderer.culling.Frustum(new org.joml.Matrix4f(), new org.joml.Matrix4f());
+				boolean anyMobDrawn = false;
+				for (var e : mc.level.entitiesForRendering()) {
+					if (e != mc.player && dispatcher.shouldRender(e, frustum, cam.x, cam.y, cam.z)) anyMobDrawn = true;
+				}
+				return !anyMobDrawn;
+			});
+			check(hidden, "Entity rendering off still drew mobs");
+			context.runOnClient(mc -> MobCounterConfig.get().renderEntities = true);
+			context.waitTicks(5);
+
 			// Rebind the toggle key from M to K in the settings screen.
 			context.setScreen(() -> new SettingsScreen(null));
 			context.waitTicks(5);

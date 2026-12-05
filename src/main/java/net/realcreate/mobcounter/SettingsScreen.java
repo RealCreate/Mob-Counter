@@ -65,10 +65,10 @@ public class SettingsScreen extends Screen {
 		colW = Math.min(MAX_COL_W, (this.width - 16 - gap) / 2);
 		left = this.width / 2 - colW - gap / 2;
 		right = this.width / 2 + gap / 2;
-		// Title, 2 headers, 7 rows on the right, 2 keybind rows and the bottom row: shrink rows to fit short windows.
-		rowH = Math.clamp((this.height - 60) / 10, 18, 22);
+		// Title, 2 headers, 8 rows on the right, 2 keybind rows and the bottom row: shrink rows to fit short windows.
+		rowH = Math.clamp((this.height - 60) / 11, 16, 22);
 		bh = rowH - 2;
-		top = Math.max(22, (this.height - (56 + 10 * rowH)) / 2 + 18);
+		top = Math.max(22, (this.height - (56 + 11 * rowH)) / 2 + 18);
 
 		// --- Left column: colours ---
 		int y = top;
@@ -118,6 +118,14 @@ public class SettingsScreen extends Screen {
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.esp",
 						cfg.espEnabled ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF),
 				b -> this.minecraft.gui.setScreen(new EspSettingsScreen(this))).bounds(right, y, colW, bh).build());
+		y += rowH;
+		addRenderableWidget(CycleButton.onOffBuilder(cfg.renderEntities)
+				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.settings.entities.tip",
+						MobCounterClient.entitiesKey.getTranslatedKeyMessage())))
+				.create(right, y, colW, bh, Component.translatable("mobcounter.settings.entities"), (b, v) -> {
+					cfg.renderEntities = v;
+					changed();
+				}));
 		y += rowH + 2;
 
 		// --- Keybinds, across both columns ---
@@ -127,6 +135,7 @@ public class SettingsScreen extends Screen {
 		addKeyRow(right, y, MobCounterClient.espKey, "mobcounter.settings.key_esp");
 		y += rowH;
 		addKeyRow(left, y, MobCounterClient.settingsKey, "mobcounter.settings.key_settings");
+		addKeyRow(right, y, MobCounterClient.entitiesKey, "mobcounter.settings.key_entities");
 		refreshKeyButtons();
 		y += rowH + 4;
 

@@ -23,6 +23,7 @@ public class MobCounterClient implements ClientModInitializer {
 	static KeyMapping toggleKey;
 	static KeyMapping settingsKey;
 	static KeyMapping espKey;
+	static KeyMapping entitiesKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -36,6 +37,8 @@ public class MobCounterClient implements ClientModInitializer {
 				"key.mobcounter.toggle", keyCode("key.keyboard.m"), category));
 		espKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.esp", InputConstants.UNKNOWN.getValue(), category));
+		entitiesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.mobcounter.entities", InputConstants.UNKNOWN.getValue(), category));
 		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
 
@@ -98,6 +101,13 @@ public class MobCounterClient implements ClientModInitializer {
 			MobScanner.forceRescan();
 			if (client.player != null) {
 				client.player.sendOverlayMessage(Component.translatable(cfg.espEnabled ? "mobcounter.msg.esp_on" : "mobcounter.msg.esp_off"));
+			}
+		}
+		while (entitiesKey.consumeClick()) {
+			cfg.renderEntities = !cfg.renderEntities;
+			MobCounterConfig.save();
+			if (client.player != null) {
+				client.player.sendOverlayMessage(Component.translatable(cfg.renderEntities ? "mobcounter.msg.entities_on" : "mobcounter.msg.entities_off"));
 			}
 		}
 		while (settingsKey.consumeClick()) {

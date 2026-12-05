@@ -64,6 +64,8 @@ public final class MobCounterConfig {
 	public boolean showBackground = true;
 	/** Remembered between sessions so the list comes back after a restart. */
 	public boolean enabled = false;
+	/** Whether entities (mobs, players, items...) are drawn in the world. Off = hidden, except your own player. */
+	public boolean renderEntities = true;
 	/** Whether the "press M to show the counter" chat hint has been shown. */
 	public boolean welcomeShown = false;
 
