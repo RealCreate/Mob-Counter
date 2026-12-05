@@ -141,15 +141,26 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> MobCounterConfig.get().renderEntities = false);
 			context.waitTicks(5);
 			context.takeScreenshot("entities-off");
+			// shouldRender has an extra partial-tick argument in 26.3, so call whichever version exists.
 			boolean hidden = context.computeOnClient(mc -> {
 				var dispatcher = mc.getEntityRenderDispatcher();
 				var cam = mc.player.position();
 				var frustum = new net.minecraft.client.renderer.culling.Frustum(new org.joml.Matrix4f(), new org.joml.Matrix4f());
-				boolean anyMobDrawn = false;
-				for (var e : mc.level.entitiesForRendering()) {
-					if (e != mc.player && dispatcher.shouldRender(e, frustum, cam.x, cam.y, cam.z)) anyMobDrawn = true;
+				try {
+					java.lang.reflect.Method m = java.util.Arrays.stream(dispatcher.getClass().getMethods())
+							.filter(x -> x.getName().equals("shouldRender")).findFirst().orElseThrow();
+					boolean anyMobDrawn = false;
+					for (var e : mc.level.entitiesForRendering()) {
+						if (e == mc.player) continue;
+						Object[] args = m.getParameterCount() == 6
+								? new Object[]{e, frustum, cam.x, cam.y, cam.z, 1.0f}
+								: new Object[]{e, frustum, cam.x, cam.y, cam.z};
+						if ((Boolean) m.invoke(dispatcher, args)) anyMobDrawn = true;
+					}
+					return !anyMobDrawn;
+				} catch (ReflectiveOperationException ex) {
+					throw new RuntimeException(ex);
 				}
-				return !anyMobDrawn;
 			});
 			check(hidden, "Entity rendering off still drew mobs");
 			context.runOnClient(mc -> MobCounterConfig.get().renderEntities = true);
