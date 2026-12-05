@@ -1,7 +1,5 @@
 package net.realcreate.mobcounter;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -14,8 +12,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentUtils;
-import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -34,9 +30,8 @@ public class SettingsScreen extends Screen {
 
 	private final @Nullable Screen parent;
 	private final List<Label> labels = new ArrayList<>();
-	private final List<KeyRow> keyRows = new ArrayList<>();
+	private final KeyBinder keys = new KeyBinder();
 	private final List<MobScanner.Group> previewGroups = new ArrayList<>();
-	private @Nullable KeyRow listening;
 	/** Row spacing, widget height and column width, picked to fit the window. */
 	private int rowH = 22;
 	private int bh = 20;
@@ -44,8 +39,6 @@ public class SettingsScreen extends Screen {
 	private int left, right, top;
 
 	private record Label(Component text, int x, int y, int color) {}
-
-	private record KeyRow(KeyMapping key, String label, Button button) {}
 
 	public SettingsScreen(@Nullable Screen parent) {
 		super(Component.translatable("mobcounter.settings.title"));
@@ -55,8 +48,7 @@ public class SettingsScreen extends Screen {
 	@Override
 	protected void init() {
 		labels.clear();
-		keyRows.clear();
-		listening = null;
+		keys.clear();
 		previewGroups.clear();
 		previewGroups.addAll(Ui.previewGroups());
 		MobCounterConfig cfg = MobCounterConfig.get();
@@ -90,6 +82,10 @@ public class SettingsScreen extends Screen {
 					MobScanner.forceRescan();
 					changed();
 				}));
+		y += rowH;
+		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.features"),
+				b -> this.minecraft.gui.setScreen(new FeaturesScreen(this))).bounds(left, y, colW, bh)
+				.tooltip(Tooltip.create(Component.translatable("mobcounter.settings.features.tip"))).build());
 
 		// --- Right column: display ---
 		y = top;
@@ -141,12 +137,12 @@ public class SettingsScreen extends Screen {
 		// --- Keybinds, across both columns ---
 		labels.add(new Label(Component.translatable("mobcounter.settings.keybinds"), left, y, Ui.HEADER));
 		y += HEADER_H;
-		addKeyRow(left, y, MobCounterClient.toggleKey, "mobcounter.settings.key_toggle");
-		addKeyRow(right, y, MobCounterClient.espKey, "mobcounter.settings.key_esp");
+		addRenderableWidget(keys.button(left, y, colW, bh, MobCounterClient.toggleKey, "mobcounter.settings.key_toggle"));
+		addRenderableWidget(keys.button(right, y, colW, bh, MobCounterClient.espKey, "mobcounter.settings.key_esp"));
 		y += rowH;
-		addKeyRow(left, y, MobCounterClient.settingsKey, "mobcounter.settings.key_settings");
-		addKeyRow(right, y, MobCounterClient.entitiesKey, "mobcounter.settings.key_entities");
-		refreshKeyButtons();
+		addRenderableWidget(keys.button(left, y, colW, bh, MobCounterClient.settingsKey, "mobcounter.settings.key_settings"));
+		addRenderableWidget(keys.button(right, y, colW, bh, MobCounterClient.entitiesKey, "mobcounter.settings.key_entities"));
+		keys.refresh();
 		y += rowH + 4;
 
 		// --- Bottom row: Reset, Done (Done is always the right-most button at the bottom) ---
@@ -167,7 +163,7 @@ public class SettingsScreen extends Screen {
 		this.minecraft.gui.setScreen(new ConfirmScreen(yes -> {
 			if (yes) {
 				MobCounterConfig.get().resetDisplay();
-				for (KeyRow row : keyRows) row.key().setKey(row.key().getDefaultKey());
+				for (KeyMapping key : keys.keys()) key.setKey(key.getDefaultKey());
 				KeyMapping.resetMapping();
 				this.minecraft.options.save();
 				MobScanner.forceRescan();
@@ -221,71 +217,20 @@ public class SettingsScreen extends Screen {
 		return Component.literal("█").withColor(c != null ? c & 0xFFFFFF : 0xFFFFFF);
 	}
 
-	private void addKeyRow(int x, int y, KeyMapping key, String label) {
-		Button button = Button.builder(Component.empty(), b -> {
-			listening = keyRows.stream().filter(r -> r.button() == b).findFirst().orElse(null);
-			refreshKeyButtons();
-		}).bounds(x, y, colW, bh).build();
-		keyRows.add(new KeyRow(key, label, button));
-		addRenderableWidget(button);
-	}
-
-	private void refreshKeyButtons() {
-		for (KeyRow row : keyRows) {
-			MutableComponent keyName = row.key().getTranslatedKeyMessage().copy();
-			List<Component> conflicts = Ui.conflicts(row.key());
-			if (row == listening) {
-				keyName = Component.literal("> ").append(keyName.withStyle(ChatFormatting.WHITE, ChatFormatting.UNDERLINE))
-						.append(" <").withStyle(ChatFormatting.YELLOW);
-			} else if (!conflicts.isEmpty()) {
-				keyName = keyName.withStyle(ChatFormatting.RED);
-			}
-			row.button().setMessage(Component.translatable(row.label()).append(": ").append(keyName));
-			row.button().setTooltip(conflicts.isEmpty() ? null : Tooltip.create(Component.translatable(
-					"mobcounter.settings.key_conflict", ComponentUtils.formatList(conflicts, Component.literal(", ")))));
-		}
-	}
-
-	private void bind(InputConstants.Key key) {
-		if (listening == null) return;
-		listening.key().setKey(key);
-		KeyMapping.resetMapping();
-		this.minecraft.options.save();
-		listening = null;
-		refreshKeyButtons();
-	}
-
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (listening != null) {
-			String name = InputConstants.getKey(event).getName();
-			if (event.isEscape()) {
-				// Esc cancels and keeps the old key.
-				listening = null;
-				refreshKeyButtons();
-			} else if (name.equals("key.keyboard.delete") || name.equals("key.keyboard.backspace")) {
-				bind(InputConstants.UNKNOWN);
-			} else {
-				bind(InputConstants.getKey(event));
-			}
-			return true;
-		}
-		return super.keyPressed(event);
+		return keys.keyPressed(event) || super.keyPressed(event);
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (listening != null) {
-			bind(InputConstants.Type.MOUSE.getOrCreate(event.button()));
-			return true;
-		}
-		return super.mouseClicked(event, doubleClick);
+		return keys.mouseClicked(event) || super.mouseClicked(event, doubleClick);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-		if (listening != null) {
+		if (keys.isListening()) {
 			graphics.centeredText(this.font, Component.translatable("mobcounter.settings.key_listening"), this.width / 2, 8, 0xFFFFFF55);
 		} else {
 			graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
@@ -309,7 +254,7 @@ public class SettingsScreen extends Screen {
 		else return;
 		int y = top + HEADER_H;
 		graphics.centeredText(this.font, Component.translatable("mobcounter.settings.preview"), x + l.width() / 2, top, Ui.HEADER);
-		MobListHud.draw(graphics, this.font, new MobListHud.Layout(x, y, l.width(), l.height(), l.rows(), l.total(), l.hiddenTypes()), partialTick);
+		MobListHud.draw(graphics, this.font, l.at(x, y), partialTick);
 	}
 
 	@Override

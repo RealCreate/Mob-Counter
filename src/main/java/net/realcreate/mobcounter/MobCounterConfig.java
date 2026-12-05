@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -41,6 +42,12 @@ public final class MobCounterConfig {
 
 	public static final int[] RANGES = {16, 32, 48, 64, 96, 128};
 	public static final int[] ESP_RANGES = {16, 32, 64, 96, 128, 192, 256};
+	public static final int[] ALERT_RANGES = {16, 24, 32, 48, 64, 96, 128};
+	public static final int[] SPAWN_RANGES = {8, 16, 24, 32};
+	/** The profile every config starts with. */
+	public static final String DEFAULT_PROFILE = "Default";
+	/** Settings that are not part of a profile (they belong to the config file as a whole). */
+	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown");
 
 	private static MobCounterConfig instance = new MobCounterConfig();
 	/** Message for the player about a broken config file, shown once in chat; null if all was fine. */
@@ -68,6 +75,29 @@ public final class MobCounterConfig {
 	public boolean enabled = false;
 	/** Whether entities (mobs, players, items...) are drawn in the world. Off = hidden, except your own player. */
 	public boolean renderEntities = true;
+	// --- More features ---
+	/** The counter as one short line: total plus a count per mob type ("Mobs 26  ■12 ■8 ■3"). */
+	public boolean compact = false;
+	/** An extra line in the counter: mobs and entities in the chunk you are standing in. */
+	public boolean showChunkCount = false;
+	/** Chat message (and sound) when a mob marked for alerts comes near. Which mobs: {@link MobSetting#alert}. */
+	public boolean alertsEnabled = true;
+	public boolean alertSound = true;
+	public int alertRange = 32;
+	/** The info panel at the top of the screen for the mob or block you look at (like WTHIT/Jade). */
+	public boolean infoPanel = true;
+	/** Show the mod a mob or block comes from at the bottom of the info panel. */
+	public boolean infoShowMod = true;
+	/** Mark blocks where hostile mobs can spawn (red: any time, yellow: only at night). */
+	public boolean spawnSpots = false;
+	public int spawnRange = 16;
+
+	// --- Profiles ---
+	/** Name of the profile the settings above belong to. */
+	public String activeProfile = DEFAULT_PROFILE;
+	/** Saved settings of every profile (the active one is kept up to date on every save). */
+	public Map<String, JsonObject> profiles = new LinkedHashMap<>();
+
 	/** Whether the "press M to show the counter" chat hint has been shown. */
 	public boolean welcomeShown = false;
 
@@ -94,9 +124,11 @@ public final class MobCounterConfig {
 		public Boolean esp = null;
 		/** Own colour ("#RRGGBB"), or null to use the mob type's colour. */
 		public String color = null;
+		/** Alert when this mob comes near: true, or null for no alert. */
+		public Boolean alert = null;
 
 		boolean isDefault() {
-			return esp == null && color == null;
+			return esp == null && color == null && (alert == null || !alert);
 		}
 	}
 
@@ -261,6 +293,12 @@ public final class MobCounterConfig {
 		}
 		hudX = Math.clamp(hudX, 0f, 1f);
 		hudY = Math.clamp(hudY, 0f, 1f);
+		if (!contains(ALERT_RANGES, alertRange)) alertRange = 32;
+		if (!contains(SPAWN_RANGES, spawnRange)) spawnRange = 16;
+
+		if (profiles == null) profiles = new LinkedHashMap<>();
+		profiles.values().removeIf(java.util.Objects::isNull);
+		if (activeProfile == null || activeProfile.isBlank()) activeProfile = DEFAULT_PROFILE;
 	}
 
 	private static boolean contains(int[] values, int v) {
@@ -270,6 +308,7 @@ public final class MobCounterConfig {
 
 	/** Saves to a temporary file first, then swaps it in, so a crash mid-save can't leave half a file. */
 	public static void save() {
+		instance.profiles.put(instance.activeProfile, instance.snapshot());
 		Path file = file();
 		Path tmp = file.resolveSibling("mobcounter.json.tmp");
 		try {
@@ -299,6 +338,98 @@ public final class MobCounterConfig {
 		splitBabies = d.splitBabies;
 		hudX = d.hudX;
 		hudY = d.hudY;
+		compact = d.compact;
+		showChunkCount = d.showChunkCount;
+	}
+
+	// ---------------------------------------------------------------- profiles
+
+	/** This config's settings as JSON, without the profile list itself. */
+	private JsonObject snapshot() {
+		JsonObject json = GSON.toJsonTree(this).getAsJsonObject();
+		for (String key : NOT_IN_PROFILE) json.remove(key);
+		return json;
+	}
+
+	/** Profile names, in the order they were made (the active one is always included). */
+	public List<String> profileNames() {
+		List<String> names = new ArrayList<>(profiles.keySet());
+		if (!names.contains(activeProfile)) names.add(0, activeProfile);
+		return names;
+	}
+
+	/** Switches to another profile: the current settings are kept under the current name first. */
+	public static void switchProfile(String name) {
+		MobCounterConfig cfg = instance;
+		if (name.equals(cfg.activeProfile)) return;
+		cfg.profiles.put(cfg.activeProfile, cfg.snapshot());
+		JsonObject saved = cfg.profiles.get(name);
+		MobCounterConfig loaded = new MobCounterConfig();
+		if (saved != null) {
+			loaded.readFrom(saved, new ArrayList<>());
+			loaded.sanitize(new ArrayList<>());
+		}
+		cfg.copySettingsFrom(loaded);
+		cfg.activeProfile = name;
+		COLOUR_CACHE.clear();
+		save();
+	}
+
+	/** Switches to the next profile in the list (wraps around); returns its name. */
+	public static String nextProfile() {
+		List<String> names = instance.profileNames();
+		int i = names.indexOf(instance.activeProfile);
+		String next = names.get((i + 1) % names.size());
+		switchProfile(next);
+		return next;
+	}
+
+	/** Saves the current settings as a new profile (or over an existing one) and makes it the active one. */
+	public static void saveAsProfile(String name) {
+		MobCounterConfig cfg = instance;
+		cfg.profiles.put(cfg.activeProfile, cfg.snapshot());
+		cfg.activeProfile = name;
+		save();
+	}
+
+	/** Deletes a profile. The last profile can't be deleted; deleting the active one switches to another first. */
+	public static boolean deleteProfile(String name) {
+		MobCounterConfig cfg = instance;
+		List<String> names = cfg.profileNames();
+		if (names.size() <= 1 || !names.contains(name)) return false;
+		if (name.equals(cfg.activeProfile)) {
+			switchProfile(names.get(names.indexOf(name) == 0 ? 1 : 0));
+		}
+		cfg.profiles.remove(name);
+		save();
+		return true;
+	}
+
+	private void copySettingsFrom(MobCounterConfig other) {
+		for (Field f : MobCounterConfig.class.getDeclaredFields()) {
+			int mod = f.getModifiers();
+			if (Modifier.isStatic(mod) || !Modifier.isPublic(mod) || NOT_IN_PROFILE.contains(f.getName())) continue;
+			try {
+				f.set(this, f.get(other));
+			} catch (IllegalAccessException e) {
+				throw new IllegalStateException(e);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- alerts
+
+	/** Whether this mob type is marked for alerts. */
+	public boolean alertFor(String id) {
+		MobSetting m = mobs.get(id);
+		return m != null && m.alert != null && m.alert;
+	}
+
+	/** Whether alerts are on and at least one mob is marked for them. */
+	public boolean hasAlerts() {
+		if (!alertsEnabled) return false;
+		for (MobSetting m : mobs.values()) if (m != null && m.alert != null && m.alert) return true;
+		return false;
 	}
 
 	// ---------------------------------------------------------------- per mob type

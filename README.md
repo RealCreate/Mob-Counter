@@ -33,6 +33,23 @@ Mobs: 26 (32 blocks)
 
 Settings are saved to `config/mobcounter.json`.
 
+## More features
+
+Open **Settings → More features...**.
+
+| Feature | What it does |
+|---|---|
+| **Info panel** | A panel at the top of the screen for whatever you look at (up to 8 blocks away), like WTHIT or Jade. Mobs: name, health bar, armour, baby, saddled, owner of tamed pets, villager job and level, horse speed and jump height. Blocks: name, crop growth, redstone power, honey level, which tool is needed and whether the one in your hand gets the drop. The mod it comes from is shown at the bottom (can be switched off). |
+| **Compact mode** | The counter as one short line: the total and a count per mob type, in the mob type colours. |
+| **This chunk line** | An extra line in the counter with the number of mobs and entities in the chunk you're standing in. |
+| **Alerts** | A chat message and a ping when a mob you chose comes near, for example "⚠ Creeper nearby: 8 blocks NE". Choose the mobs with **Alert mobs...** (the ⚠ button next to each mob in the mob list). One alert per mob; a mob alerts again only after it has been gone for 30 seconds. Alert range 16–128 blocks. |
+| **Spawn spots** | Marks every block near you where hostile mobs can spawn. **Red**: any time (dark). **Yellow**: only at night (open to the sky). Light them up or cover them to stop spawns. Range 8–32 blocks. |
+| **Lag finder** | The chunks with the most entities (mobs, dropped items, minecarts...) among those your game has loaded, with how far away they are. **Mark** draws a box around a chunk and a line pointing to it until you get there. |
+| **Export counts** | Copies the mob counts and the most crowded chunks to the clipboard and saves them to a text file in the `mobcounter-exports` folder. |
+| **Profiles** | Save your settings under a name (e.g. "Farming", "Exploring") and switch between them with a click or a key. Each profile keeps its own colours, ranges, ESP and feature settings. |
+
+Optional keys (set them in More features or in Controls): info panel on/off, spawn spots on/off, open the lag finder, next profile, and show/hide all entities.
+
 ## Mob ESP
 
 Open **Settings → Mob ESP...**, or bind the "Turn mob ESP on/off" key.

@@ -224,7 +224,18 @@ public class EspSettingsScreen extends Screen {
 				refreshRows();
 			}).bounds(x - 62 - 84, y, 84, 18).tooltip(Tooltip.create(Component.translatable("mobcounter.esp.mob_tip"))).build();
 
-			for (AbstractWidget w : List.of(espButton, swatch, reset)) {
+			boolean alertOn = cfg.alertFor(e.id());
+			Button alert = Button.builder(Component.literal("⚠").withColor(alertOn ? 0xFFAA00 : 0x555555), b -> {
+				MobCounterConfig.MobSetting m = cfg.mobForEdit(e.id());
+				m.alert = alertOn ? null : Boolean.TRUE;
+				cfg.cleanMobs();
+				MobScanner.forceRescan();
+				changed();
+				refreshRows();
+			}).bounds(x - 62 - 84 - 22, y, 18, 18).tooltip(Tooltip.create(Component.translatable(
+					alertOn ? "mobcounter.esp.alert_on_tip" : "mobcounter.esp.alert_off_tip", e.name()))).build();
+
+			for (AbstractWidget w : List.of(alert, espButton, swatch, reset)) {
 				addRenderableWidget(w);
 				rowWidgets.add(w);
 			}
@@ -301,7 +312,7 @@ public class EspSettingsScreen extends Screen {
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
 		graphics.text(this.font, Component.translatable("mobcounter.esp.mobs", filtered.size()), left, listTop - 15, Ui.HEADER, true);
 
-		int nameRight = left + panelW - SCROLLBAR_W - 4 - 146 - 4;
+		int nameRight = left + panelW - SCROLLBAR_W - 4 - 168 - 4;
 		for (int i = 0; i < shown.size(); i++) {
 			MobEntry e = shown.get(i);
 			int y = listTop + i * LIST_ROW_H;

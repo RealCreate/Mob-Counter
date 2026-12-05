@@ -413,6 +413,10 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			checkFits(context, "Colour picker at " + tag + " (" + gui + ")");
 			context.takeScreenshot("edge-22-picker-" + tag);
+			context.setScreen(() -> new FeaturesScreen(null));
+			context.waitTicks(3);
+			checkFits(context, "More features at " + tag + " (" + gui + ")");
+			context.takeScreenshot("edge-23-features-" + tag);
 		}
 		context.setScreen(() -> null);
 		context.runOnClient(mc -> mc.options.guiScale().set(0));

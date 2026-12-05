@@ -169,8 +169,14 @@ public final class MobEsp {
 		graphics.fill(x1 - width, y0 + width, x1, y1 - width, color);
 	}
 
+	/** Projector for this frame (with camera shake when available). */
+	static Projector projector(Minecraft client, GuiGraphicsExtractor graphics) {
+		return new Projector(client.gameRenderer.mainCamera(), graphics.guiWidth(), graphics.guiHeight(),
+				hasWorldProjection() ? worldProjection : null);
+	}
+
 	/** Draws a straight line as a thin rotated rectangle. */
-	private static void drawLine(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, int width, int color) {
+	static void drawLine(GuiGraphicsExtractor graphics, float x0, float y0, float x1, float y1, int width, int color) {
 		float dx = x1 - x0, dy = y1 - y0;
 		float length = (float) Math.sqrt(dx * dx + dy * dy);
 		if (length < 1) return;

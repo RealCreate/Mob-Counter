@@ -5,6 +5,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.ChatFormatting;
@@ -24,6 +25,10 @@ public class MobCounterClient implements ClientModInitializer {
 	static KeyMapping settingsKey;
 	static KeyMapping espKey;
 	static KeyMapping entitiesKey;
+	static KeyMapping infoKey;
+	static KeyMapping spawnKey;
+	static KeyMapping lagKey;
+	static KeyMapping profileKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -39,6 +44,10 @@ public class MobCounterClient implements ClientModInitializer {
 				"key.mobcounter.esp", InputConstants.UNKNOWN.getValue(), category));
 		entitiesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.entities", InputConstants.UNKNOWN.getValue(), category));
+		infoKey = register("key.mobcounter.info", category);
+		spawnKey = register("key.mobcounter.spawn", category);
+		lagKey = register("key.mobcounter.lag", category);
+		profileKey = register("key.mobcounter.profile", category);
 		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
 
@@ -47,6 +56,15 @@ public class MobCounterClient implements ClientModInitializer {
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "mob_list"), MobListHud::extract);
 		// Tracers and boxes go underneath the rest of the HUD (crosshair, hotbar, chat).
 		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "esp"), MobEsp::extractHud);
+		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "marker"), Marker::extractHud);
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "info_panel"), InfoPanel::extract);
+		// Spawn spots and the marker box are drawn in the world itself.
+		LevelRenderEvents.END_EXTRACTION.register(WorldOverlay::onEndExtraction);
+	}
+
+	/** A key with no default key; the player can set one in the settings or in Controls. */
+	private static KeyMapping register(String name, KeyMapping.Category category) {
+		return KeyMappingHelper.registerKeyMapping(new KeyMapping(name, InputConstants.UNKNOWN.getValue(), category));
 	}
 
 	private static int keyCode(String name) {
@@ -85,6 +103,10 @@ public class MobCounterClient implements ClientModInitializer {
 		}
 	}
 
+	private static void overlay(Minecraft client, String key) {
+		if (client.player != null) client.player.sendOverlayMessage(Component.translatable(key));
+	}
+
 	private static void onTick(Minecraft client) {
 		MobCounterConfig cfg = MobCounterConfig.get();
 		while (toggleKey.consumeClick()) {
@@ -110,6 +132,29 @@ public class MobCounterClient implements ClientModInitializer {
 				client.player.sendOverlayMessage(Component.translatable(cfg.renderEntities ? "mobcounter.msg.entities_on" : "mobcounter.msg.entities_off"));
 			}
 		}
+		while (infoKey.consumeClick()) {
+			cfg.infoPanel = !cfg.infoPanel;
+			MobCounterConfig.save();
+			overlay(client, cfg.infoPanel ? "mobcounter.msg.info_on" : "mobcounter.msg.info_off");
+		}
+		while (spawnKey.consumeClick()) {
+			cfg.spawnSpots = !cfg.spawnSpots;
+			MobCounterConfig.save();
+			SpawnSpots.clear();
+			overlay(client, cfg.spawnSpots ? "mobcounter.msg.spawn_on" : "mobcounter.msg.spawn_off");
+		}
+		while (lagKey.consumeClick()) {
+			if (client.level != null) client.gui.setScreen(new LagFinderScreen(null));
+		}
+		while (profileKey.consumeClick()) {
+			String name = MobCounterConfig.nextProfile();
+			cfg = MobCounterConfig.get();
+			MobScanner.clear();
+			SpawnSpots.clear();
+			if (client.player != null) {
+				client.player.sendOverlayMessage(Component.translatable("mobcounter.msg.profile", name));
+			}
+		}
 		while (settingsKey.consumeClick()) {
 			client.gui.setScreen(new SettingsScreen(null));
 		}
@@ -118,7 +163,10 @@ public class MobCounterClient implements ClientModInitializer {
 			showStartupMessages(client, cfg);
 		}
 
-		if (cfg.enabled || cfg.espEnabled || client.gui.screen() instanceof HudPositionScreen) {
+		SpawnSpots.tick(client);
+		Marker.tick(client);
+
+		if (cfg.enabled || cfg.espEnabled || cfg.hasAlerts() || client.gui.screen() instanceof HudPositionScreen) {
 			MobScanner.tick(client);
 		} else {
 			MobEsp.clear();

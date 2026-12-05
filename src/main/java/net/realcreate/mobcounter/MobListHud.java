@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -41,8 +42,19 @@ public final class MobListHud {
 		draw(graphics, client.font, layout, delta.getGameTimeDeltaPartialTick(false));
 	}
 
-	/** Everything needed to draw the box at a given place. */
-	record Layout(int x, int y, int width, int height, List<MobScanner.Group> rows, int total, int hiddenTypes) {}
+	/**
+	 * Everything needed to draw the box at a given place. {@code chunkLine} is the optional "This chunk: ..."
+	 * line; {@code kindCounts} is set in compact mode (count per mob type, in {@link MobKind} order).
+	 */
+	record Layout(int x, int y, int width, int height, List<MobScanner.Group> rows, int total, int hiddenTypes,
+			@Nullable Component chunkLine, int @Nullable [] kindCounts) {
+		Layout at(int newX, int newY) {
+			return new Layout(newX, newY, width, height, rows, total, hiddenTypes, chunkLine, kindCounts);
+		}
+	}
+
+	/** Size of the coloured square before each count in compact mode. */
+	private static final int CHIP = 7;
 
 	static int rowHeight(Font font) {
 		return Math.max(MobCounterConfig.get().showHeads ? ICON : 0, font.lineHeight) + ROW_GAP;
@@ -51,8 +63,13 @@ public final class MobListHud {
 	/** Works out the box size and position for the current settings and screen size. */
 	static Layout layout(Font font, int screenW, int screenH, List<MobScanner.Group> groups, int total) {
 		MobCounterConfig cfg = MobCounterConfig.get();
+		Component chunkLine = cfg.showChunkCount
+				? Component.translatable("mobcounter.hud.chunk", MobScanner.chunkMobs(), MobScanner.chunkEntities()) : null;
+		if (cfg.compact) return compactLayout(font, screenW, screenH, groups, total, chunkLine);
+
 		int rowH = rowHeight(font);
 		int titleH = font.lineHeight + ROW_GAP + 1;
+		if (chunkLine != null) titleH += font.lineHeight + ROW_GAP;
 
 		int maxRows = Math.max(1, (screenH - 2 * PADDING - titleH) / rowH);
 		List<MobScanner.Group> rows = groups;
@@ -69,6 +86,7 @@ public final class MobListHud {
 		}
 		int rowW = (cfg.showHeads ? ICON + 4 : 0) + countW + (cfg.showNames ? 6 + nameW : 0);
 		int width = Math.max(font.width(title(total)), rowW);
+		if (chunkLine != null) width = Math.max(width, font.width(chunkLine));
 		if (hidden > 0) width = Math.max(width, font.width(more(hidden)));
 		if (rows.isEmpty()) width = Math.max(width, font.width(none()));
 		width += 2 * PADDING;
@@ -78,7 +96,33 @@ public final class MobListHud {
 
 		int x = Math.round(cfg.hudX * Math.max(0, screenW - width));
 		int y = Math.round(cfg.hudY * Math.max(0, screenH - height));
-		return new Layout(x, y, width, height, rows, total, hidden);
+		return new Layout(x, y, width, height, rows, total, hidden, chunkLine, null);
+	}
+
+	/** Compact mode: "Mobs 26  ■12 ■8 ■3" on one line (plus the chunk line if it is on). */
+	private static Layout compactLayout(Font font, int screenW, int screenH, List<MobScanner.Group> groups, int total,
+			@Nullable Component chunkLine) {
+		int[] counts = new int[MobKind.values().length];
+		for (MobScanner.Group g : groups) counts[g.kind().ordinal()] += g.count();
+		int width = font.width(compactTitle(total));
+		for (int c : counts) {
+			if (c > 0) width += 6 + CHIP + 2 + font.width(String.valueOf(c));
+		}
+		int height = font.lineHeight;
+		if (chunkLine != null) {
+			width = Math.max(width, font.width(chunkLine));
+			height += ROW_GAP + font.lineHeight;
+		}
+		width += 2 * PADDING;
+		height += 2 * PADDING;
+		MobCounterConfig cfg = MobCounterConfig.get();
+		int x = Math.round(cfg.hudX * Math.max(0, screenW - width));
+		int y = Math.round(cfg.hudY * Math.max(0, screenH - height));
+		return new Layout(x, y, width, height, groups, total, 0, chunkLine, counts);
+	}
+
+	private static Component compactTitle(int total) {
+		return Component.translatable("mobcounter.hud.compact", total);
 	}
 
 	static void draw(GuiGraphicsExtractor graphics, Font font, Layout l, float partialTick) {
@@ -89,8 +133,16 @@ public final class MobListHud {
 
 		int tx = l.x() + PADDING;
 		int ty = l.y() + PADDING;
+		if (l.kindCounts() != null) {
+			drawCompact(graphics, font, l, tx, ty);
+			return;
+		}
 		graphics.text(font, title(l.total()), tx, ty, cfg.titleColor(), true);
 		ty += font.lineHeight + ROW_GAP + 1;
+		if (l.chunkLine() != null) {
+			graphics.text(font, l.chunkLine(), tx, ty, GRAY, true);
+			ty += font.lineHeight + ROW_GAP;
+		}
 
 		int rowH = rowHeight(font);
 		if (l.rows().isEmpty()) {
@@ -186,6 +238,27 @@ public final class MobListHud {
 		} catch (RuntimeException e) {
 			// Some modded mobs may not render outside the world; fall back to a plain square.
 			graphics.fill(x + 2, y + 2, x + size - 2, y + size - 2, MobCounterConfig.get().color(MobKind.of(mob.getType().getCategory())));
+		}
+	}
+
+	private static void drawCompact(GuiGraphicsExtractor graphics, Font font, Layout l, int x, int y) {
+		MobCounterConfig cfg = MobCounterConfig.get();
+		Component title = compactTitle(l.total());
+		graphics.text(font, title, x, y, cfg.titleColor(), true);
+		x += font.width(title);
+		MobKind[] kinds = MobKind.values();
+		for (int i = 0; i < kinds.length; i++) {
+			int c = l.kindCounts()[i];
+			if (c == 0) continue;
+			x += 6;
+			int color = cfg.color(kinds[i]);
+			graphics.fill(x, y, x + CHIP, y + CHIP, color);
+			x += CHIP + 2;
+			graphics.text(font, String.valueOf(c), x, y, color, true);
+			x += font.width(String.valueOf(c));
+		}
+		if (l.chunkLine() != null) {
+			graphics.text(font, l.chunkLine(), l.x() + PADDING, y + font.lineHeight + ROW_GAP, GRAY, true);
 		}
 	}
 
