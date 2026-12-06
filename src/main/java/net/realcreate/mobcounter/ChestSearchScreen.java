@@ -13,30 +13,43 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Chest tracker: type to search the remembered containers for an item, click a result to highlight where it
- * is (boxes, a tracer line, Xaero waypoints). With an empty search box it lists the nearest containers.
+ * Chest tracker screen, with tabs down the left side (like the Chest Tracker mod):
+ * <ul>
+ * <li>Items: every item in all the remembered containers of this dimension, as a grid of icons with the total
+ * count. Type to filter it; click an item (or press Enter for the first one) to highlight the containers that
+ * hold it (boxes, a tracer line, Xaero waypoints).</li>
+ * <li>Containers: the remembered containers, nearest first (filtered by the search too).</li>
+ * <li>Settings: tracking on/off, how long highlights last, Xaero waypoints, the key, forget all.</li>
+ * </ul>
  */
 public class ChestSearchScreen extends Screen {
+	private static final int TAB_ITEMS = 0, TAB_CONTAINERS = 1, TAB_SETTINGS = 2;
+	private static final int TAB_SIZE = 22;
 	private static final int ROW_H = 20;
-	private static final int MAX_W = 440;
+	private static final int CELL = 18;
+	private static final int MAX_W = 460;
 	private static String lastQuery = "";
+	private static int tab = TAB_ITEMS;
 
 	private final @Nullable Screen parent;
 	private final KeyBinder keys = new KeyBinder();
-	private EditBox search;
-	private int left, panelW, listTop, listBottom, scroll;
+	private @Nullable EditBox search;
+	/** The whole panel, and the part right of the tabs. */
+	private int left, panelW, contentLeft, contentW, listTop, listBottom, scroll;
 	private List<ChestTracker.ItemHit> hits = List.of();
-	private List<ChestTracker.Record> nearest = List.of();
+	private List<ChestTracker.Record> containers = List.of();
 	private int remembered;
+	private long totalItems;
 
 	public ChestSearchScreen(@Nullable Screen parent) {
 		super(Component.translatable("mobcounter.chests.title"));
@@ -46,118 +59,240 @@ public class ChestSearchScreen extends Screen {
 	@Override
 	protected void init() {
 		keys.clear();
-		MobCounterConfig cfg = MobCounterConfig.get();
+		search = null;
 		panelW = Math.min(MAX_W, this.width - 16);
 		left = this.width / 2 - panelW / 2;
-
-		search = new EditBox(this.font, left, 30, panelW - 64, 18, Component.translatable("mobcounter.chests.search"));
-		search.setHint(Component.translatable("mobcounter.chests.search_hint"));
-		search.setMaxLength(50);
-		search.setValue(lastQuery);
-		search.setResponder(v -> {
-			lastQuery = v;
-			scroll = 0;
-			refresh();
-		});
-		addRenderableWidget(search);
-		Button clear = addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.clear"), b -> {
-					ChestHighlights.clear();
-					b.active = false;
-				}).tooltip(Tooltip.create(Component.translatable("mobcounter.chests.clear.tip")))
-				.bounds(left + panelW - 60, 29, 60, 20).build());
-		clear.active = !ChestHighlights.entries().isEmpty();
-
+		contentLeft = left + TAB_SIZE + 6;
+		contentW = panelW - (contentLeft - left);
 		int bh = 20;
-		int row2 = this.height - bh - 4;
-		int row1 = row2 - bh - 4;
-		listTop = 64;
-		listBottom = row1 - 6;
-		int bw = (panelW - 8) / 3;
+		int bottom = this.height - bh - 4;
+		listTop = 62;
+		listBottom = bottom - 14;
+
+		if (tab != TAB_SETTINGS) {
+			search = new EditBox(this.font, contentLeft, 30, contentW - 64, 18, Component.translatable("mobcounter.chests.search"));
+			search.setHint(Component.translatable("mobcounter.chests.search_hint"));
+			search.setMaxLength(50);
+			search.setValue(lastQuery);
+			search.setResponder(v -> {
+				lastQuery = v;
+				scroll = 0;
+				refresh();
+			});
+			addRenderableWidget(search);
+			Button clear = addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.clear"), b -> {
+						ChestHighlights.clear();
+						b.active = false;
+					}).tooltip(Tooltip.create(Component.translatable("mobcounter.chests.clear.tip")))
+					.bounds(contentLeft + contentW - 60, 29, 60, 20).build());
+			clear.active = !ChestHighlights.entries().isEmpty();
+			setInitialFocus(search);
+		} else {
+			initSettings();
+		}
+		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
+				.bounds(contentLeft + contentW - Ui.BOTTOM_BUTTON_W, bottom, Ui.BOTTOM_BUTTON_W, bh).build());
+		keys.refresh();
+		refresh();
+	}
+
+	/** The Settings tab: one column of buttons. */
+	private void initSettings() {
+		MobCounterConfig cfg = MobCounterConfig.get();
+		int w = Math.min(260, contentW);
+		int x = contentLeft + (contentW - w) / 2;
+		int y = 36;
+		int bh = 20, gap = 24;
 		addRenderableWidget(CycleButton.onOffBuilder(cfg.chestTracker)
 				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.chests.tracking.tip")))
-				.create(left, row1, bw, bh, Component.translatable("mobcounter.chests.tracking"), (b, v) -> {
+				.create(x, y, w, bh, Component.translatable("mobcounter.chests.tracking"), (b, v) -> {
 					cfg.chestTracker = v;
 					MobCounterConfig.save();
 				}));
-		addRenderableWidget(CycleButton.<Integer>builder(s -> Component.translatable("mobcounter.chests.seconds", s), cfg.chestHighlightSeconds)
-				.withValues(Arrays.stream(MobCounterConfig.HIGHLIGHT_SECONDS).boxed().toArray(Integer[]::new))
-				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.chests.highlight.tip")))
-				.create(left + bw + 4, row1, bw, bh, Component.translatable("mobcounter.chests.highlight"), (b, v) -> {
-					cfg.chestHighlightSeconds = v;
-					MobCounterConfig.save();
-				}));
+		y += gap;
+		HighlightSlider slider = addRenderableWidget(new HighlightSlider(x, y, w, bh));
+		slider.setTooltip(Tooltip.create(Component.translatable("mobcounter.chests.highlight.tip")));
+		y += gap;
 		CycleButton<Integer> xaero = addRenderableWidget(CycleButton.<Integer>builder(
 						v -> Component.translatable("mobcounter.chests.xaero." + v), cfg.chestXaero)
 				.withValues(MobCounterConfig.XAERO_OFF, MobCounterConfig.XAERO_FOUND, MobCounterConfig.XAERO_ALL)
 				.withTooltip(v -> Tooltip.create(Component.translatable(XaeroBridge.PRESENT
 						? "mobcounter.chests.xaero.tip" : "mobcounter.chests.xaero.missing")))
-				.create(left + 2 * (bw + 4), row1, panelW - 2 * (bw + 4), bh, Component.translatable("mobcounter.chests.xaero"), (b, v) -> {
+				.create(x, y, w, bh, Component.translatable("mobcounter.chests.xaero"), (b, v) -> {
 					cfg.chestXaero = v;
 					MobCounterConfig.save();
 					XaeroBridge.showFound(ChestHighlights.entries());
 				}));
 		xaero.active = XaeroBridge.PRESENT;
-
-		addRenderableWidget(keys.button(left, row2, bw, bh, MobCounterClient.chestKey, "mobcounter.chests.key"));
+		y += gap;
+		addRenderableWidget(keys.button(x, y, w, bh, MobCounterClient.chestKey, "mobcounter.chests.key"));
+		y += gap;
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.forget"), b -> confirmForget())
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.forget.tip")))
-				.bounds(left + bw + 4, row2, bw, bh).build());
-		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
-				.bounds(left + 2 * (bw + 4), row2, panelW - 2 * (bw + 4), bh).build());
-		keys.refresh();
+				.bounds(x, y, w, bh).build());
+	}
 
-		setInitialFocus(search);
-		refresh();
+	private String query() {
+		return search == null ? "" : search.getValue();
 	}
 
 	private void refresh() {
 		if (this.minecraft.level == null || this.minecraft.player == null) {
 			hits = List.of();
-			nearest = List.of();
+			containers = List.of();
 			return;
 		}
 		var records = ChestTracker.records(this.minecraft.level);
 		remembered = records.size();
-		hits = ChestTracker.search(this.minecraft, search.getValue());
+		hits = ChestTracker.search(this.minecraft, query());
+		totalItems = 0;
+		for (ChestTracker.ItemHit h : hits) totalItems += h.total();
 		Vec3 me = this.minecraft.player.position();
-		nearest = new ArrayList<>(records);
-		nearest.sort(Comparator.comparingDouble(r -> r.center().distanceToSqr(me)));
-	}
-
-	private boolean searching() {
-		return !search.getValue().isBlank();
-	}
-
-	private int rowCount() {
-		return searching() ? hits.size() : nearest.size();
-	}
-
-	private int visibleRows() {
-		return Math.max(0, (listBottom - listTop) / ROW_H);
-	}
-
-	/** Highlights the containers for a row and closes the screen so you can go there. */
-	private void pick(int index) {
-		List<ChestHighlights.Entry> entries = new ArrayList<>();
-		if (searching()) {
-			ChestTracker.ItemHit hit = hits.get(index);
-			String name = hit.item().getHoverName().getString();
-			for (ChestTracker.Record r : hit.chests()) {
-				int n = r.count(hit.item());
-				entries.add(new ChestHighlights.Entry(r, (n > 0 ? n + "× " : "") + name));
-			}
+		String q = query().trim().toLowerCase(Locale.ROOT);
+		List<ChestTracker.Record> list = new ArrayList<>();
+		if (q.isEmpty()) {
+			list.addAll(records);
 		} else {
-			ChestTracker.Record r = nearest.get(index);
-			entries.add(new ChestHighlights.Entry(r, r.title().isEmpty() ? "Container" : r.title()));
+			// Containers whose name matches, or that hold a matching item.
+			java.util.Set<ChestTracker.Record> holding = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+			for (ChestTracker.ItemHit h : hits) holding.addAll(h.chests());
+			for (ChestTracker.Record r : records) {
+				if (holding.contains(r) || r.title().toLowerCase(Locale.ROOT).contains(q)) list.add(r);
+			}
+		}
+		list.sort(Comparator.comparingDouble(r -> r.center().distanceToSqr(me)));
+		containers = list;
+	}
+
+	// ---------------------------------------------------------------- tabs
+
+	private static ItemStack tabIcon(int t) {
+		return new ItemStack(switch (t) {
+			case TAB_ITEMS -> Items.CHEST;
+			case TAB_CONTAINERS -> Items.BARREL;
+			default -> Items.COMPARATOR;
+		});
+	}
+
+	private static Component tabName(int t) {
+		return Component.translatable(switch (t) {
+			case TAB_ITEMS -> "mobcounter.chests.tab.items";
+			case TAB_CONTAINERS -> "mobcounter.chests.tab.containers";
+			default -> "mobcounter.chests.tab.settings";
+		});
+	}
+
+	private int tabY(int t) {
+		return 30 + t * (TAB_SIZE + 2);
+	}
+
+	private int tabAt(double x, double y) {
+		if (x < left || x >= left + TAB_SIZE) return -1;
+		for (int t = 0; t < 3; t++) {
+			if (y >= tabY(t) && y < tabY(t) + TAB_SIZE) return t;
+		}
+		return -1;
+	}
+
+	private void setTab(int t) {
+		if (t == tab) return;
+		tab = t;
+		scroll = 0;
+		rebuildWidgets();
+	}
+
+	// ---------------------------------------------------------------- grid and list geometry
+
+	private int columns() {
+		return Math.max(1, (contentW - 6) / CELL);
+	}
+
+	private int gridLeft() {
+		return contentLeft + (contentW - columns() * CELL) / 2;
+	}
+
+	private int visibleLines() {
+		return Math.max(1, (listBottom - listTop) / (tab == TAB_ITEMS ? CELL : ROW_H));
+	}
+
+	/** Grid rows (items tab) or list rows (containers tab). */
+	private int lineCount() {
+		if (tab == TAB_ITEMS) return (hits.size() + columns() - 1) / columns();
+		if (tab == TAB_CONTAINERS) return containers.size();
+		return 0;
+	}
+
+	private int maxScroll() {
+		return Math.max(0, lineCount() - visibleLines());
+	}
+
+	/** Index of the item (items tab) or container (containers tab) under the mouse, or -1. */
+	private int indexAt(double x, double y) {
+		if (y < listTop || y >= listTop + visibleLines() * (tab == TAB_ITEMS ? CELL : ROW_H)) return -1;
+		if (tab == TAB_ITEMS) {
+			int gx = gridLeft();
+			if (x < gx || x >= gx + columns() * CELL) return -1;
+			int i = (scroll + (int) ((y - listTop) / CELL)) * columns() + (int) ((x - gx) / CELL);
+			return i < hits.size() ? i : -1;
+		}
+		if (tab == TAB_CONTAINERS) {
+			if (x < contentLeft || x > contentLeft + contentW) return -1;
+			int i = scroll + (int) ((y - listTop) / ROW_H);
+			return i < containers.size() ? i : -1;
+		}
+		return -1;
+	}
+
+	// ---------------------------------------------------------------- picking
+
+	/** Highlights every container holding this item and closes the screen so you can go there. */
+	private void pickItem(ChestTracker.ItemHit hit) {
+		List<ChestHighlights.Entry> entries = new ArrayList<>();
+		String name = hit.item().getHoverName().getString();
+		for (ChestTracker.Record r : hit.chests()) {
+			int n = r.count(hit.item());
+			entries.add(new ChestHighlights.Entry(r, (n > 0 ? n + "× " : "") + name));
 		}
 		ChestHighlights.show(this.minecraft, entries);
 		this.minecraft.gui.setScreen(null);
 	}
 
-	/** Search and pick the first result (used by the game test, like typing and pressing Enter). */
+	private void pickContainer(ChestTracker.Record r) {
+		ChestHighlights.show(this.minecraft, List.of(new ChestHighlights.Entry(r, r.title().isEmpty() ? "Container" : r.title())));
+		this.minecraft.gui.setScreen(null);
+	}
+
+	/** Search and pick the first item (used by the game test, like typing and pressing Enter). */
 	void searchAndPick(String query) {
-		search.setValue(query);
-		if (rowCount() > 0) pick(0);
+		if (search != null) search.setValue(query);
+		else {
+			lastQuery = query;
+			refresh();
+		}
+		if (!hits.isEmpty()) pickItem(hits.getFirst());
+	}
+
+	/** Switches tab (used by the game test for screenshots). */
+	void showTab(int t) {
+		setTab(Math.clamp(t, 0, 2));
+	}
+
+	/** Types into the search box (game test). */
+	void searchFor(String query) {
+		if (search != null) search.setValue(query);
+		lastQuery = query;
+		refresh();
+	}
+
+	/** Top-left corner of the first grid cell's item (game test, to hover over it). */
+	int[] firstCell() {
+		return new int[]{gridLeft() + 1, listTop + 1};
+	}
+
+	/** Back to the first tab and an empty search (game test). */
+	static void resetForTest() {
+		lastQuery = "";
+		tab = TAB_ITEMS;
 	}
 
 	private void confirmForget() {
@@ -167,12 +302,20 @@ public class ChestSearchScreen extends Screen {
 		}, Component.translatable("mobcounter.chests.forget.title"), Component.translatable("mobcounter.chests.forget.message")));
 	}
 
+	// ---------------------------------------------------------------- input
+
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		if (keys.keyPressed(event)) return true;
-		if (event.isConfirmation() && search.isFocused() && rowCount() > 0) {
-			pick(0);
-			return true;
+		if (event.isConfirmation() && search != null && search.isFocused()) {
+			if (tab == TAB_ITEMS && !hits.isEmpty()) {
+				pickItem(hits.getFirst());
+				return true;
+			}
+			if (tab == TAB_CONTAINERS && !containers.isEmpty()) {
+				pickContainer(containers.getFirst());
+				return true;
+			}
 		}
 		return super.keyPressed(event);
 	}
@@ -180,26 +323,30 @@ public class ChestSearchScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (keys.mouseClicked(event)) return true;
-		int row = rowAt(event.x(), event.y());
-		if (row >= 0 && event.button() == 0) {
-			pick(row);
-			return true;
+		if (Ui.isLeftClick(event)) {
+			int t = tabAt(event.x(), event.y());
+			if (t >= 0) {
+				setTab(t);
+				return true;
+			}
+			int i = indexAt(event.x(), event.y());
+			if (i >= 0) {
+				if (tab == TAB_ITEMS) pickItem(hits.get(i));
+				else pickContainer(containers.get(i));
+				return true;
+			}
 		}
 		return super.mouseClicked(event, doubleClick);
 	}
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		int max = Math.max(0, rowCount() - visibleRows());
-		scroll = Math.clamp(scroll - (int) Math.signum(scrollY), 0, max);
+		if (super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) return true;
+		scroll = Math.clamp(scroll - (int) Math.signum(scrollY), 0, maxScroll());
 		return true;
 	}
 
-	private int rowAt(double x, double y) {
-		if (x < left || x > left + panelW || y < listTop || y >= listTop + visibleRows() * ROW_H) return -1;
-		int i = scroll + (int) ((y - listTop) / ROW_H);
-		return i < rowCount() ? i : -1;
-	}
+	// ---------------------------------------------------------------- drawing
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -211,87 +358,140 @@ public class ChestSearchScreen extends Screen {
 				: Component.translatable("mobcounter.chests.summary", remembered);
 		graphics.centeredText(this.font, sub, this.width / 2, 18, Ui.GRAY);
 
-		if (rowCount() == 0) {
-			Component empty = Component.translatable(searching() ? "mobcounter.chests.no_match"
-					: remembered == 0 ? "mobcounter.chests.none" : "mobcounter.chests.none_here");
-			int y = listTop + 8;
-			for (var line : this.font.split(empty, panelW - 20)) {
-				graphics.centeredText(this.font, line, this.width / 2, y, Ui.GRAY);
-				y += this.font.lineHeight + 2;
-			}
-			return;
-		}
-		if (!searching()) graphics.text(this.font, Component.translatable("mobcounter.chests.nearest"), left, listTop - 11, Ui.HEADER, true);
-
+		drawTabs(graphics, mouseX, mouseY);
+		scroll = Math.clamp(scroll, 0, maxScroll());
 		Vec3 me = this.minecraft.player != null ? this.minecraft.player.position() : Vec3.ZERO;
-		int hovered = rowAt(mouseX, mouseY);
-		int end = Math.min(rowCount(), scroll + visibleRows());
-		for (int i = scroll; i < end; i++) {
-			int y = listTop + (i - scroll) * ROW_H;
-			if (i == hovered) graphics.fill(left - 2, y, left + panelW + 2, y + ROW_H - 1, 0x40FFFFFF);
-			else if (i % 2 == 0) graphics.fill(left - 2, y, left + panelW + 2, y + ROW_H - 1, 0x20FFFFFF);
-			if (searching()) drawHit(graphics, hits.get(i), y, me);
-			else drawRecord(graphics, nearest.get(i), y, me);
-		}
-		if (rowCount() > visibleRows()) {
-			graphics.text(this.font, Component.translatable("mobcounter.chests.more", rowCount() - end + scroll),
-					left, listTop + visibleRows() * ROW_H + 1, Ui.GRAY, false);
-		}
-		if (hovered >= 0) graphics.setComponentTooltipForNextFrame(this.font, tooltip(hovered, me), mouseX, mouseY);
+		if (tab == TAB_ITEMS) drawGrid(graphics, mouseX, mouseY, me);
+		else if (tab == TAB_CONTAINERS) drawList(graphics, mouseX, mouseY, me);
 	}
 
-	private void drawHit(GuiGraphicsExtractor graphics, ChestTracker.ItemHit hit, int y, Vec3 me) {
-		graphics.item(hit.item(), left, y + 1);
-		Component name = hit.item().getHoverName();
-		graphics.text(this.font, name, left + 20, y + 6, Ui.WHITE, true);
-		double d = Math.sqrt(hit.chests().getFirst().center().distanceToSqr(me));
-		Component right = Component.translatable(hit.chests().size() == 1 ? "mobcounter.chests.hit_one" : "mobcounter.chests.hit_many",
-				hit.total(), hit.chests().size(), Math.round(d));
-		graphics.text(this.font, right, left + panelW - this.font.width(right), y + 6, Ui.GRAY, true);
+	private void drawTabs(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		int hovered = tabAt(mouseX, mouseY);
+		for (int t = 0; t < 3; t++) {
+			int y = tabY(t);
+			boolean on = t == tab;
+			graphics.fill(left, y, left + TAB_SIZE, y + TAB_SIZE, on ? 0xC0303030 : t == hovered ? 0xA0262626 : 0x90141414);
+			graphics.outline(left, y, TAB_SIZE, TAB_SIZE, on ? 0xFFA0A0A0 : 0xFF3A3A3A);
+			// The selected tab joins the content area.
+			if (on) graphics.fill(left + TAB_SIZE - 1, y + 1, left + TAB_SIZE + 3, y + TAB_SIZE - 1, 0xC0303030);
+			graphics.item(tabIcon(t), left + (TAB_SIZE - 16) / 2, y + (TAB_SIZE - 16) / 2);
+		}
+		if (hovered >= 0) graphics.setTooltipForNextFrame(this.font, tabName(hovered), mouseX, mouseY);
+	}
+
+	/** Message for an empty grid or list, or null if there is something to show. */
+	private @Nullable Component emptyMessage(boolean empty) {
+		if (!empty) return null;
+		if (!query().isBlank()) return Component.translatable("mobcounter.chests.no_match");
+		return Component.translatable(remembered == 0 ? "mobcounter.chests.none" : "mobcounter.chests.none_here");
+	}
+
+	private void drawEmpty(GuiGraphicsExtractor graphics, Component message) {
+		int y = listTop + 8;
+		for (var line : this.font.split(message, contentW - 20)) {
+			graphics.centeredText(this.font, line, contentLeft + contentW / 2, y, Ui.GRAY);
+			y += this.font.lineHeight + 2;
+		}
+	}
+
+	private void drawGrid(GuiGraphicsExtractor graphics, int mouseX, int mouseY, Vec3 me) {
+		Component empty = emptyMessage(hits.isEmpty());
+		if (empty != null) {
+			drawEmpty(graphics, empty);
+			return;
+		}
+		int cols = columns();
+		int gx = gridLeft();
+		int rows = visibleLines();
+		int shownRows = Math.min(rows, lineCount() - scroll);
+		// Dark panel with a slot per item.
+		graphics.fill(gx - 3, listTop - 3, gx + cols * CELL + 3, listTop + rows * CELL + 3, 0xB0101010);
+		graphics.outline(gx - 3, listTop - 3, cols * CELL + 6, rows * CELL + 6, 0xFF383838);
+		int hovered = indexAt(mouseX, mouseY);
+		for (int r = 0; r < rows; r++) {
+			for (int c = 0; c < cols; c++) {
+				int x = gx + c * CELL, y = listTop + r * CELL;
+				int i = (scroll + r) * cols + c;
+				graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, i == hovered ? 0x60FFFFFF : 0x30FFFFFF);
+			}
+		}
+		for (int r = 0; r < shownRows; r++) {
+			for (int c = 0; c < cols; c++) {
+				int i = (scroll + r) * cols + c;
+				if (i >= hits.size()) break;
+				int x = gx + c * CELL + 1, y = listTop + r * CELL + 1;
+				ChestTracker.ItemHit hit = hits.get(i);
+				graphics.item(hit.item(), x, y);
+				Ui.itemCount(graphics, this.font, Ui.shortCount(hit.total()), x, y, Ui.WHITE);
+			}
+		}
+		drawScrollbar(graphics, gx + cols * CELL + 5, rows * CELL);
+		Component footer = Component.translatable("mobcounter.chests.overview", hits.size(), Ui.shortCount(totalItems), remembered);
+		graphics.text(this.font, footer, gx - 2, listTop + rows * CELL + 5, Ui.GRAY, true);
+		if (hovered >= 0) graphics.setComponentTooltipForNextFrame(this.font, itemTooltip(hits.get(hovered), me), mouseX, mouseY);
+	}
+
+	private void drawScrollbar(GuiGraphicsExtractor graphics, int x, int h) {
+		if (maxScroll() <= 0) return;
+		int total = lineCount(), visible = visibleLines();
+		int barH = Math.max(8, h * visible / total);
+		int barY = listTop + (h - barH) * scroll / maxScroll();
+		graphics.fill(x, listTop, x + 3, listTop + h, 0x40FFFFFF);
+		graphics.fill(x, barY, x + 3, barY + barH, 0xFFA0A0A0);
+	}
+
+	private void drawList(GuiGraphicsExtractor graphics, int mouseX, int mouseY, Vec3 me) {
+		Component empty = emptyMessage(containers.isEmpty());
+		if (empty != null) {
+			drawEmpty(graphics, empty);
+			return;
+		}
+		graphics.text(this.font, Component.translatable("mobcounter.chests.nearest"), contentLeft, listTop - 10, Ui.HEADER, true);
+		int hovered = indexAt(mouseX, mouseY);
+		int end = Math.min(containers.size(), scroll + visibleLines());
+		for (int i = scroll; i < end; i++) {
+			int y = listTop + (i - scroll) * ROW_H;
+			if (i == hovered) graphics.fill(contentLeft - 2, y, contentLeft + contentW + 2, y + ROW_H - 1, 0x40FFFFFF);
+			else if (i % 2 == 0) graphics.fill(contentLeft - 2, y, contentLeft + contentW + 2, y + ROW_H - 1, 0x20FFFFFF);
+			drawRecord(graphics, containers.get(i), y, me);
+		}
+		drawScrollbar(graphics, contentLeft + contentW + 4, visibleLines() * ROW_H);
+		if (hovered >= 0) graphics.setComponentTooltipForNextFrame(this.font, containerTooltip(containers.get(hovered)), mouseX, mouseY);
 	}
 
 	private void drawRecord(GuiGraphicsExtractor graphics, ChestTracker.Record r, int y, Vec3 me) {
-		graphics.item(r.icon(), left, y + 1);
+		graphics.item(r.icon(), contentLeft, y + 1);
 		String title = r.title().isEmpty() ? "Container" : r.title();
-		BlockPosText pos = new BlockPosText(r.pos().getX(), r.pos().getY(), r.pos().getZ());
+		String pos = r.pos().getX() + " " + r.pos().getY() + " " + r.pos().getZ();
 		graphics.text(this.font, Component.literal(title).append(Component.literal("  " + pos).withStyle(ChatFormatting.DARK_GRAY)),
-				left + 20, y + 6, Ui.WHITE, true);
+				contentLeft + 20, y + 6, Ui.WHITE, true);
 		double d = Math.sqrt(r.center().distanceToSqr(me));
 		Component right = Component.translatable("mobcounter.chests.record", r.merged().size(), Math.round(d), ChestTracker.ago(r.updated()));
-		graphics.text(this.font, right, left + panelW - this.font.width(right), y + 6, Ui.GRAY, true);
+		graphics.text(this.font, right, contentLeft + contentW - this.font.width(right), y + 6, Ui.GRAY, true);
 	}
 
-	private record BlockPosText(int x, int y, int z) {
-		@Override
-		public String toString() {
-			return x + " " + y + " " + z;
-		}
-	}
-
-	private List<Component> tooltip(int row, Vec3 me) {
+	private List<Component> itemTooltip(ChestTracker.ItemHit hit, Vec3 me) {
 		List<Component> lines = new ArrayList<>();
-		if (searching()) {
-			ChestTracker.ItemHit hit = hits.get(row);
-			lines.add(hit.item().getHoverName().copy().withStyle(ChatFormatting.WHITE));
-			if (hit.insideShulker()) lines.add(Component.translatable("mobcounter.chests.in_shulker").withStyle(ChatFormatting.LIGHT_PURPLE));
-			for (int i = 0; i < Math.min(8, hit.chests().size()); i++) {
-				ChestTracker.Record r = hit.chests().get(i);
-				lines.add(Component.literal(r.count(hit.item()) + "× · " + r.pos().getX() + " " + r.pos().getY() + " " + r.pos().getZ()
-						+ " · " + Math.round(Math.sqrt(r.center().distanceToSqr(me))) + "m · " + ChestTracker.ago(r.updated()))
-						.withStyle(ChatFormatting.GRAY));
-			}
-			if (hit.chests().size() > 8) lines.add(Component.literal("+" + (hit.chests().size() - 8) + "...").withStyle(ChatFormatting.GRAY));
-		} else {
-			ChestTracker.Record r = nearest.get(row);
-			lines.add(Component.literal(r.title().isEmpty() ? "Container" : r.title()).withStyle(ChatFormatting.WHITE));
-			List<ItemStack> items = r.merged();
-			if (items.isEmpty()) lines.add(Component.translatable("mobcounter.chests.empty").withStyle(ChatFormatting.GRAY));
-			for (int i = 0; i < Math.min(10, items.size()); i++) {
-				ItemStack s = items.get(i);
-				lines.add(Component.literal(s.getCount() + "× ").append(s.getHoverName()).withStyle(ChatFormatting.GRAY));
-			}
-			if (items.size() > 10) lines.add(Component.literal("+" + (items.size() - 10) + "...").withStyle(ChatFormatting.GRAY));
+		lines.add(hit.item().getHoverName().copy().withStyle(ChatFormatting.WHITE));
+		lines.add(Component.translatable("mobcounter.chests.total", String.format(Locale.ROOT, "%,d", hit.total())).withStyle(ChatFormatting.GRAY));
+		double d = Math.sqrt(hit.chests().getFirst().center().distanceToSqr(me));
+		lines.add(Component.translatable(hit.chests().size() == 1 ? "mobcounter.chests.in_one" : "mobcounter.chests.in_many",
+				hit.chests().size(), Math.round(d)).withStyle(ChatFormatting.GRAY));
+		if (hit.insideShulker()) lines.add(Component.translatable("mobcounter.chests.in_shulker").withStyle(ChatFormatting.LIGHT_PURPLE));
+		lines.add(Component.translatable("mobcounter.chests.click").withStyle(ChatFormatting.GREEN));
+		return lines;
+	}
+
+	private List<Component> containerTooltip(ChestTracker.Record r) {
+		List<Component> lines = new ArrayList<>();
+		lines.add(Component.literal(r.title().isEmpty() ? "Container" : r.title()).withStyle(ChatFormatting.WHITE));
+		List<ItemStack> items = r.merged();
+		if (items.isEmpty()) lines.add(Component.translatable("mobcounter.chests.empty").withStyle(ChatFormatting.GRAY));
+		for (int i = 0; i < Math.min(10, items.size()); i++) {
+			ItemStack s = items.get(i);
+			lines.add(Component.literal(s.getCount() + "× ").append(s.getHoverName()).withStyle(ChatFormatting.GRAY));
 		}
+		if (items.size() > 10) lines.add(Component.literal("+" + (items.size() - 10) + "...").withStyle(ChatFormatting.GRAY));
 		lines.add(Component.translatable("mobcounter.chests.click").withStyle(ChatFormatting.GREEN));
 		return lines;
 	}

@@ -328,53 +328,72 @@ public final class ChestTracker {
 
 	/**
 	 * Items matching the text (by name or id, also inside shulker boxes and bundles), in containers of the
-	 * current dimension. Exact name matches first, then the most common.
+	 * current dimension. Exact name matches first, then the most common. An empty text gives every remembered
+	 * item (the overview grid).
 	 */
 	public static List<ItemHit> search(Minecraft client, String query) {
 		String q = query.trim().toLowerCase(Locale.ROOT);
-		if (q.isEmpty() || client.level == null || client.player == null) return List.of();
+		if (client.level == null || client.player == null) return List.of();
 		Vec3 me = client.player.position();
-		List<ItemHit> hits = new ArrayList<>();
+		// Grouped by item kind (same item and same name/enchantments), found quickly through a hash.
+		Map<Integer, List<HitBuilder>> byHash = new HashMap<>();
+		List<HitBuilder> found = new ArrayList<>();
 		for (Record r : records(client.level)) {
 			for (ItemStack s : r.items) {
-				if (matches(s, q)) add(hits, s, s.getCount(), r, false);
+				if (matches(s, q)) add(byHash, found, s, r, false);
 				ItemContainerContents inner = s.get(DataComponents.CONTAINER);
 				if (inner != null) {
 					inner.nonEmptyItemCopyStream().forEach(i -> {
-						if (matches(i, q)) add(hits, i, i.getCount(), r, true);
+						if (matches(i, q)) add(byHash, found, i, r, true);
 					});
 				}
 			}
 		}
 		List<ItemHit> sorted = new ArrayList<>();
-		for (ItemHit h : hits) {
-			List<Record> chests = new ArrayList<>(h.chests());
+		for (HitBuilder h : found) {
+			List<Record> chests = new ArrayList<>(h.chests);
 			chests.sort(Comparator.comparingDouble(r -> r.center().distanceToSqr(me)));
-			sorted.add(new ItemHit(h.item(), h.total(), chests, h.insideShulker()));
+			sorted.add(new ItemHit(h.item, (int) Math.min(Integer.MAX_VALUE, h.total), chests, h.insideShulker));
 		}
-		sorted.sort(Comparator.<ItemHit>comparingInt(h -> h.item().getHoverName().getString().toLowerCase(Locale.ROOT).equals(q) ? 0 : 1)
-				.thenComparing(Comparator.comparingInt(ItemHit::total).reversed()));
+		sorted.sort(Comparator.<ItemHit>comparingInt(h -> !q.isEmpty() && h.item().getHoverName().getString().toLowerCase(Locale.ROOT).equals(q) ? 0 : 1)
+				.thenComparing(Comparator.comparingInt(ItemHit::total).reversed())
+				.thenComparing(h -> h.item().getHoverName().getString()));
 		return sorted;
 	}
 
 	private static boolean matches(ItemStack s, String q) {
-		return s.getHoverName().getString().toLowerCase(Locale.ROOT).contains(q)
+		return q.isEmpty() || s.getHoverName().getString().toLowerCase(Locale.ROOT).contains(q)
 				|| BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().contains(q.replace(' ', '_'));
 	}
 
-	private static void add(List<ItemHit> hits, ItemStack s, int count, Record r, boolean inner) {
-		for (int i = 0; i < hits.size(); i++) {
-			ItemHit h = hits.get(i);
-			if (ItemStack.isSameItemSameComponents(h.item(), s)) {
-				List<Record> chests = h.chests();
-				if (!chests.contains(r)) chests.add(r);
-				hits.set(i, new ItemHit(h.item(), h.total() + count, chests, h.insideShulker() || inner));
-				return;
+	private static final class HitBuilder {
+		final ItemStack item;
+		long total;
+		final java.util.LinkedHashSet<Record> chests = new java.util.LinkedHashSet<>();
+		boolean insideShulker;
+
+		HitBuilder(ItemStack item) {
+			this.item = item;
+		}
+	}
+
+	private static void add(Map<Integer, List<HitBuilder>> byHash, List<HitBuilder> found, ItemStack s, Record r, boolean inner) {
+		List<HitBuilder> same = byHash.computeIfAbsent(ItemStack.hashItemAndComponents(s), k -> new ArrayList<>(1));
+		HitBuilder hit = null;
+		for (HitBuilder h : same) {
+			if (ItemStack.isSameItemSameComponents(h.item, s)) {
+				hit = h;
+				break;
 			}
 		}
-		List<Record> chests = new ArrayList<>();
-		chests.add(r);
-		hits.add(new ItemHit(s.copyWithCount(1), count, chests, inner));
+		if (hit == null) {
+			hit = new HitBuilder(s.copyWithCount(1));
+			same.add(hit);
+			found.add(hit);
+		}
+		hit.total += s.getCount();
+		hit.chests.add(r);
+		hit.insideShulker |= inner;
 	}
 
 	// ---------------------------------------------------------------- saving and loading

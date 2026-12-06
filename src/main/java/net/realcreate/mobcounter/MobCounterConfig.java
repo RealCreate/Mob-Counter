@@ -44,7 +44,8 @@ public final class MobCounterConfig {
 	public static final int[] ESP_RANGES = {16, 32, 64, 96, 128, 192, 256};
 	public static final int[] ALERT_RANGES = {16, 24, 32, 48, 64, 96, 128};
 	public static final int[] SPAWN_RANGES = {8, 16, 24, 32};
-	public static final int[] HIGHLIGHT_SECONDS = {30, 60, 120, 300};
+	/** Highlight time: 5 s to 10 min in 5 s steps, or {@link #HIGHLIGHT_FOREVER} (until opened or cleared). */
+	public static final int HIGHLIGHT_STEP = 5, HIGHLIGHT_MIN = 5, HIGHLIGHT_MAX = 600, HIGHLIGHT_FOREVER = 0;
 	/** chestXaero values: no waypoints, waypoints for found containers, and also all containers on the world map. */
 	public static final int XAERO_OFF = 0, XAERO_FOUND = 1, XAERO_ALL = 2;
 	/** The profile every config starts with. */
@@ -98,7 +99,7 @@ public final class MobCounterConfig {
 	// --- Chest tracker ---
 	/** Remember what is in the containers you open, to search them later. */
 	public boolean chestTracker = true;
-	/** How long found containers stay highlighted. */
+	/** How long found containers stay highlighted, in seconds (0 = until opened or cleared). */
 	public int chestHighlightSeconds = 60;
 	/** Xaero's Minimap/World Map waypoints: {@link #XAERO_OFF}, {@link #XAERO_FOUND} or {@link #XAERO_ALL}. */
 	public int chestXaero = XAERO_FOUND;
@@ -306,7 +307,10 @@ public final class MobCounterConfig {
 		hudY = Math.clamp(hudY, 0f, 1f);
 		if (!contains(ALERT_RANGES, alertRange)) alertRange = 32;
 		if (!contains(SPAWN_RANGES, spawnRange)) spawnRange = 16;
-		if (!contains(HIGHLIGHT_SECONDS, chestHighlightSeconds)) chestHighlightSeconds = 60;
+		if (chestHighlightSeconds != HIGHLIGHT_FOREVER) {
+			int snapped = Math.round(chestHighlightSeconds / (float) HIGHLIGHT_STEP) * HIGHLIGHT_STEP;
+			chestHighlightSeconds = Math.clamp(snapped, HIGHLIGHT_MIN, HIGHLIGHT_MAX);
+		}
 		if (chestXaero < XAERO_OFF || chestXaero > XAERO_ALL) chestXaero = XAERO_FOUND;
 
 		if (profiles == null) profiles = new LinkedHashMap<>();

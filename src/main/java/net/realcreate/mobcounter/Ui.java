@@ -3,8 +3,11 @@ package net.realcreate.mobcounter;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -49,6 +52,74 @@ final class Ui {
 		return names;
 	}
 
+	/**
+	 * Short counts that fit under an item: 999, 1.2k, 12k, 123k, 1.2M. Large counts like 7096 would otherwise
+	 * spill over the next item.
+	 */
+	static String shortCount(long n) {
+		if (n < 1000) return String.valueOf(n);
+		String[] units = {"k", "M", "G"};
+		double v = n;
+		int u = -1;
+		while (v >= 1000 && u < units.length - 1) {
+			v /= 1000;
+			u++;
+		}
+		// One decimal below 10 (7096 -> 7.1k), whole numbers above (12345 -> 12k).
+		String num = v < 9.95 ? String.format(java.util.Locale.ROOT, "%.1f", v) : String.valueOf(Math.round(v));
+		if (num.endsWith(".0")) num = num.substring(0, num.length() - 2);
+		return num + units[u];
+	}
+
+	/**
+	 * Draws a count in the bottom-right corner of an item at (x, y), like the stack size in the inventory.
+	 * Shrunk if it is wider than the item, so it never covers the next one.
+	 */
+	static void itemCount(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
+		int w = font.width(text);
+		float scale = w <= 16 ? 1f : Math.max(0.5f, 16f / w);
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(x + 17, y + 17);
+		graphics.pose().scale(scale);
+		graphics.text(font, text, -w, -font.lineHeight + 1, color, true);
+		graphics.pose().popMatrix();
+	}
+
+	private static java.lang.reflect.@Nullable Method blitSprite;
+	private static @Nullable Object guiTextured;
+	private static boolean spriteLookupDone;
+
+	/**
+	 * Draws a GUI sprite (e.g. "hud/heart/full"). Found by reflection because the drawing pipeline class moved
+	 * package between 26.2 and 26.3, and one jar runs on both. Returns false if it couldn't draw.
+	 */
+	static boolean sprite(GuiGraphicsExtractor graphics, Identifier id, int x, int y, int w, int h, float alpha) {
+		if (!spriteLookupDone) {
+			spriteLookupDone = true;
+			try {
+				Class<?> pipelines = Class.forName("net.minecraft.client.renderer.RenderPipelines");
+				guiTextured = pipelines.getField("GUI_TEXTURED").get(null);
+				for (java.lang.reflect.Method m : GuiGraphicsExtractor.class.getMethods()) {
+					Class<?>[] p = m.getParameterTypes();
+					if (m.getName().equals("blitSprite") && p.length == 7 && p[0].isInstance(guiTextured)
+							&& p[1] == Identifier.class && p[6] == float.class) {
+						blitSprite = m;
+					}
+				}
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				MobCounterClient.LOGGER.warn("Can't draw GUI sprites, using text instead", e);
+			}
+		}
+		if (blitSprite == null) return false;
+		try {
+			blitSprite.invoke(graphics, guiTextured, id, x, y, w, h, alpha);
+			return true;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			blitSprite = null;
+			return false;
+		}
+	}
+
 	private static final Map<EntityType<?>, Optional<ItemStack>> EGGS = new IdentityHashMap<>();
 
 	/**
@@ -86,13 +157,25 @@ final class Ui {
 		Mob sample = null;
 		if (mc.level != null) {
 			try {
-				sample = type.create(mc.level, EntitySpawnReason.LOAD);
+				sample = previewMob(type, mc.level);
 				if (sample != null && baby) sample.setBaby(true);
 			} catch (RuntimeException ignored) {
 			}
 		}
 		Component name = baby ? Component.translatable("mobcounter.hud.baby", type.getDescription()) : type.getDescription();
 		groups.add(new MobScanner.Group(type, name, MobKind.of(type.getCategory()), count, sample, baby));
+	}
+
+	private static int nextPreviewId = -1_000_000;
+
+	/**
+	 * A mob made only to be drawn (not added to the world). It gets a made-up negative id: drawing a mob
+	 * that has no id yet fails ("Tried to access entity ID before ID assignment").
+	 */
+	static <T extends Mob> @Nullable T previewMob(EntityType<T> type, net.minecraft.world.level.Level level) {
+		T mob = type.create(level, EntitySpawnReason.LOAD);
+		if (mob != null) mob.setId(nextPreviewId--);
+		return mob;
 	}
 
 	/** Real counter rows if the counter is on and has mobs, otherwise sample rows. */

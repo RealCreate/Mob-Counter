@@ -10,12 +10,16 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Draws the mob counter box: a total, then one row per mob type with its head and count. */
@@ -26,6 +30,8 @@ public final class MobListHud {
 	private static final int BACKGROUND = 0x90000000;
 	private static final int WHITE = Ui.WHITE;
 	private static final int GRAY = Ui.GRAY;
+
+	private static boolean headWarned;
 
 	private MobListHud() {}
 
@@ -201,10 +207,84 @@ public final class MobListHud {
 	}
 
 	/**
+	 * Hand-tuned framing for mobs whose head doesn't look right with the automatic zoom (checked one by one with
+	 * the head gallery game test). {@code zoom} > 1 zooms in, {@code dy} moves the view up (in blocks, at full
+	 * size), {@code headYaw} turns the head to show its side. {@code icon}: draw this item instead (a mob that
+	 * can't look good as a head: fish seen from the front are a thin line, a phantom is a flat wing...).
+	 */
+	private record HeadTweak(float zoom, float dy, float headYaw, @Nullable Item icon) {
+		static HeadTweak zoom(float zoom, float dy) {
+			return new HeadTweak(zoom, dy, 0, null);
+		}
+	}
+
+	/** Marker for "use the spawn egg". */
+	private static final Item EGG = Items.EGG;
+
+	private static final Map<String, HeadTweak> TWEAKS = Map.ofEntries(
+			Map.entry("iron_golem", HeadTweak.zoom(1.7f, 0.05f)),
+			Map.entry("cat", HeadTweak.zoom(1.8f, 0.08f)),
+			Map.entry("parrot", new HeadTweak(1.6f, 0.05f, 45f, null)),
+			Map.entry("pufferfish", HeadTweak.zoom(1.6f, 0f)),
+			Map.entry("rabbit", HeadTweak.zoom(1.3f, 0.02f)),
+			Map.entry("strider", HeadTweak.zoom(0.55f, -0.35f)),
+			Map.entry("ravager", HeadTweak.zoom(1.0f, -0.75f)),
+			Map.entry("horse", new HeadTweak(1.15f, 0f, 40f, null)),
+			Map.entry("donkey", new HeadTweak(1.15f, 0f, 40f, null)),
+			Map.entry("mule", new HeadTweak(1.15f, 0f, 40f, null)),
+			Map.entry("skeleton_horse", new HeadTweak(1.15f, 0f, 40f, null)),
+			Map.entry("zombie_horse", new HeadTweak(1.15f, 0f, 40f, null)),
+			Map.entry("ender_dragon", new HeadTweak(1, 0, 0, Items.DRAGON_HEAD)),
+			Map.entry("cod", new HeadTweak(1, 0, 0, EGG)),
+			Map.entry("salmon", new HeadTweak(1, 0, 0, EGG)),
+			Map.entry("tropical_fish", new HeadTweak(1, 0, 0, EGG)),
+			Map.entry("tadpole", new HeadTweak(1, 0, 0, EGG)),
+			Map.entry("dolphin", new HeadTweak(1, 0, 0, EGG)),
+			Map.entry("phantom", new HeadTweak(1, 0, 0, EGG)),
+			Map.entry("endermite", new HeadTweak(1, 0, 0, EGG)),
+			// Babies have big heads for their size: the automatic zoom goes too close for these.
+			Map.entry("baby:llama", HeadTweak.zoom(0.6f, 0.1f)),
+			Map.entry("baby:trader_llama", HeadTweak.zoom(0.6f, 0.1f)),
+			Map.entry("baby:camel", HeadTweak.zoom(0.9f, 0.1f)),
+			Map.entry("baby:horse", new HeadTweak(0.8f, 0.05f, 40f, null)),
+			Map.entry("baby:donkey", new HeadTweak(0.65f, 0.1f, 25f, null)),
+			Map.entry("baby:mule", new HeadTweak(0.65f, 0.1f, 25f, null)),
+			Map.entry("baby:skeleton_horse", new HeadTweak(0.8f, 0.05f, 40f, null)),
+			Map.entry("baby:zombie_horse", new HeadTweak(0.7f, 0.1f, 30f, null)),
+			Map.entry("baby:turtle", new HeadTweak(1, 0, 0, EGG)),
+			Map.entry("baby:strider", HeadTweak.zoom(0.9f, -0.35f)),
+			Map.entry("baby:cat", HeadTweak.zoom(1.4f, 0.1f)));
+
+	private static @Nullable HeadTweak tweak(Mob mob) {
+		Identifier id = EntityType.getKey(mob.getType());
+		if (!"minecraft".equals(id.getNamespace())) return null;
+		HeadTweak baby = mob.isBaby() ? TWEAKS.get("baby:" + id.getPath()) : null;
+		return baby != null ? baby : TWEAKS.get(id.getPath());
+	}
+
+	/** Draws an item (spawn egg, dragon head) filling a square of {@code size}. */
+	private static boolean drawItemIcon(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y, int size) {
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(x - 1, y - 1);
+		graphics.pose().scale((size + 2) / 16.0f);
+		graphics.item(stack, 0, 0);
+		graphics.pose().popMatrix();
+		return true;
+	}
+
+	/**
 	 * Draws a mob zoomed in on its head, facing the viewer. Uses the same picture-in-picture
 	 * entity renderer as the player model in the inventory, clipped to a small square.
 	 */
 	static void drawHead(GuiGraphicsExtractor graphics, Mob mob, int x, int y, int size, float partialTick) {
+		HeadTweak tweak = tweak(mob);
+		if (tweak != null && tweak.icon() != null) {
+			Optional<ItemStack> egg = tweak.icon() == EGG ? Ui.spawnEgg(mob.getType()) : Optional.of(new ItemStack(tweak.icon()));
+			if (egg != null && egg.isPresent()) {
+				drawItemIcon(graphics, egg.get(), x, y, size);
+				return;
+			}
+		}
 		try {
 			Minecraft client = Minecraft.getInstance();
 			@SuppressWarnings("unchecked")
@@ -218,9 +298,15 @@ public final class MobListHud {
 			if (state instanceof LivingEntityRenderState living) {
 				modelScale = living.scale;
 				living.bodyRot = 180.0f;
-				living.yRot = 0.0f;
+				living.yRot = tweak != null ? tweak.headYaw() : 0.0f;
 				living.xRot = 0.0f;
 				living.scale = 1.0f;
+				// A still pose: no swinging legs, no red hurt flash, not falling over, not upside down.
+				living.walkAnimationSpeed = 0.0f;
+				living.walkAnimationPos = 0.0f;
+				living.deathTime = 0.0f;
+				living.hasRedOverlay = false;
+				living.isUpsideDown = false;
 				living.boundingBoxWidth /= modelScale;
 				living.boundingBoxHeight /= modelScale;
 				living.eyeHeight /= modelScale;
@@ -230,14 +316,26 @@ public final class MobListHud {
 			float headSize = Math.max(0.4f, Math.max(
 					2.0f * (state.boundingBoxHeight - state.eyeHeight),
 					Math.min(state.boundingBoxWidth, 1.2f) * 0.85f));
+			float dy = 0;
+			if (tweak != null) {
+				headSize /= tweak.zoom();
+				// Babies are drawn smaller, so the offset shrinks with them.
+				dy = tweak.dy() * (state.boundingBoxHeight / Math.max(0.01f, mob.getType().getDimensions().height()));
+			}
 			float pixelsPerBlock = size / headSize;
 
 			Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
-			Vector3f translation = new Vector3f(0.0f, state.eyeHeight, 0.0f);
+			Vector3f translation = new Vector3f(0.0f, state.eyeHeight + dy, 0.0f);
 			graphics.entity(state, pixelsPerBlock, translation, rotation, new Quaternionf(), x, y, x + size, y + size);
 		} catch (RuntimeException e) {
-			// Some modded mobs may not render outside the world; fall back to a plain square.
-			graphics.fill(x + 2, y + 2, x + size - 2, y + size - 2, MobCounterConfig.get().color(MobKind.of(mob.getType().getCategory())));
+			// Some modded mobs may not render outside the world; fall back to the spawn egg or a plain square.
+			if (!headWarned) {
+				headWarned = true;
+				MobCounterClient.LOGGER.warn("Couldn't draw the head of {}", mob.getType(), e);
+			}
+			Optional<ItemStack> egg = Ui.spawnEgg(mob.getType());
+			if (egg != null && egg.isPresent()) drawItemIcon(graphics, egg.get(), x, y, size);
+			else graphics.fill(x + 2, y + 2, x + size - 2, y + size - 2, MobCounterConfig.get().color(MobKind.of(mob.getType().getCategory())));
 		}
 	}
 

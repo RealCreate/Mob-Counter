@@ -10,6 +10,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
 import net.realcreate.mobcounter.ColourPickerScreen;
 import net.realcreate.mobcounter.EspSettingsScreen;
+import net.realcreate.mobcounter.HeadGalleryScreen;
 import net.realcreate.mobcounter.HudPositionScreen;
 import net.realcreate.mobcounter.MobCounterConfig;
 import net.realcreate.mobcounter.MobKind;
@@ -40,6 +41,8 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getConnection().waitForChunksRender();
+			headGallery(context);
+			net.realcreate.mobcounter.PanelShots.run(context, sp);
 			sp.getServer().runCommand("difficulty normal");
 			sp.getServer().runCommand("time set 18000");
 			sp.getServer().runCommand("gamerule spawn_mobs false");
@@ -235,6 +238,25 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		context.takeScreenshot("12-esp-settings-1080p");
 		context.setScreen(() -> null);
+		context.getInput().resizeWindow(854, 480);
+		context.waitTicks(5);
+	}
+
+	/** Screenshots of every vanilla mob's head icon, big and at the real size, to spot ones that look wrong. */
+	private static void headGallery(ClientGameTestContext context) {
+		context.getInput().resizeWindow(1920, 1080);
+		context.runOnClient(mc -> mc.options.guiScale().set(2));
+		context.waitTicks(5);
+		for (int page = 0; page < 4; page++) {
+			int p = page;
+			context.setScreen(() -> new HeadGalleryScreen(p));
+			context.waitTicks(5);
+			boolean more = context.computeOnClient(mc -> mc.gui.screen() instanceof HeadGalleryScreen g && p * g.perPage() < g.count());
+			if (!more) break;
+			context.takeScreenshot("heads-" + (page + 1));
+		}
+		context.setScreen(() -> null);
+		context.runOnClient(mc -> mc.options.guiScale().set(0));
 		context.getInput().resizeWindow(854, 480);
 		context.waitTicks(5);
 	}

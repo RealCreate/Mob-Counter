@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
@@ -20,7 +21,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.Llama;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerData;
@@ -54,24 +57,37 @@ import java.util.Optional;
 final class InfoPanel {
 	private static final int PADDING = 4;
 	private static final int ICON = 16;
-	private static final int BAR_W = 80;
-	private static final int BAR_H = 5;
-	private static final int BACKGROUND = 0xE0100010;
-	private static final int BORDER_TOP = 0x805000FF;
-	private static final int BORDER_BOTTOM = 0x8028007F;
+	/** Jade's dark theme: near-black background, a 1px border fading from grey at the top to darker grey. */
+	private static final int BACKGROUND = 0xF0131313;
+	private static final int BORDER_TOP = 0xFF383838;
+	private static final int BORDER_BOTTOM = 0xFF242424;
 
-	/** One line of the panel: text, or a bar (health) with a label after it. */
-	private sealed interface Line permits Text, Bar, Tool {}
+	/** One line of the panel. */
+	private sealed interface Line permits Text, Hearts, Contents, Tool {}
 
 	private record Text(Component text) implements Line {}
 
-	private record Bar(float value, float max, float extra, int color, Component label) implements Line {}
+	/** Health as hearts (and the numbers, small). {@code label} is the plain text version ("❤ 10 / 20"). */
+	private record Hearts(float health, float max, float absorption, Component label) implements Line {}
 
-	/** The weakest tool that harvests the block, as an icon, with ✔/✖ for the tool in your hand (null = no check). */
+	/** What a remembered container holds, as item icons with counts; {@code more} = kinds not shown. */
+	private record Contents(List<ItemStack> items, int more, Component label) implements Line {}
+
+	/**
+	 * The weakest tool that harvests the block, drawn as an icon at the right end of the name line, with ✔/✖
+	 * for the tool in your hand (null = no check: any tool works, this one is just fastest).
+	 */
 	private record Tool(ItemStack tool, @Nullable Boolean ok, Component label) implements Line {}
 
-	/** Size of the tool icon (items are 16 px; drawn smaller to fit a text line). */
+	/** Size of the tool icon next to the name. */
 	private static final int TOOL_ICON = 12;
+	/** Container contents: icons per row, rows, and the size of one cell. */
+	private static final int ITEMS_PER_ROW = 8;
+	private static final int ITEM_ROWS = 2;
+	private static final int CELL = 17;
+	/** Above this many hearts, show one heart and the numbers instead of a row of hearts. */
+	private static final int MAX_HEARTS = 20;
+	private static final int HEARTS_PER_ROW = 10;
 
 	/** Tool tiers from weakest to strongest (golden mines like wooden, so it is left out). */
 	private static final Item[][] TIERS = {
@@ -94,15 +110,49 @@ final class InfoPanel {
 
 	private InfoPanel() {}
 
+	// ---------------------------------------------------------------- animation (like Jade)
+
+	/** What is being shown (kept for a moment after you look away, so it can fade out). */
+	private static @Nullable Info shown;
+	private static long lastSeenNanos;
+	private static long lastFrameNanos;
+	/** 0 = invisible, 1 = fully shown. */
+	private static float alpha;
+	/** The box size right now, moving smoothly towards the size the contents need. */
+	private static float boxW, boxH;
+	private static final long HOLD_NANOS = 150_000_000L;
+	private static final float FADE_IN_SECONDS = 0.10f;
+	private static final float FADE_OUT_SECONDS = 0.15f;
+
 	/** HUD callback. */
 	static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		Minecraft client = Minecraft.getInstance();
+		long now = System.nanoTime();
+		float dt = lastFrameNanos == 0 ? 0f : Math.min(0.1f, (now - lastFrameNanos) / 1e9f);
+		lastFrameNanos = now;
 		if (!MobCounterConfig.get().infoPanel || client.player == null || client.level == null || client.gui.hud.isHidden()) {
+			shown = null;
+			alpha = 0;
 			return;
 		}
-		Info info = describe(client, pick(client, delta.getGameTimeDeltaPartialTick(false)));
-		if (info == null) return;
-		draw(graphics, client.font, info, delta.getGameTimeDeltaPartialTick(false));
+		float partialTick = delta.getGameTimeDeltaPartialTick(false);
+		Info info = describe(client, pick(client, partialTick));
+		boolean appearing = false;
+		if (info != null) {
+			appearing = shown == null || alpha <= 0;
+			shown = info;
+			lastSeenNanos = now;
+			alpha = Math.min(1f, alpha + dt / FADE_IN_SECONDS);
+		} else if (shown != null && now - lastSeenNanos > HOLD_NANOS) {
+			alpha = Math.max(0f, alpha - dt / FADE_OUT_SECONDS);
+		}
+		if (shown == null) return;
+		if (alpha <= 0 && info == null) {
+			shown = null;
+			return;
+		}
+		// The very first frame of a fade-in still draws a little, so it never skips a frame.
+		draw(graphics, client.font, shown, partialTick, appearing, Math.max(alpha, 0.05f), dt);
 	}
 
 	/** How far the panel looks (further than you can reach, like WTHIT). */
@@ -135,7 +185,8 @@ final class InfoPanel {
 		for (Line l : info.lines()) {
 			out.add(switch (l) {
 				case Text t -> t.text().getString();
-				case Bar b -> b.label().getString();
+				case Hearts h -> h.label().getString();
+				case Contents i -> i.label().getString();
 				case Tool t -> t.label().getString();
 			});
 		}
@@ -182,7 +233,7 @@ final class InfoPanel {
 		}
 
 		if (entity instanceof LivingEntity living) {
-			lines.add(new Bar(living.getHealth(), living.getMaxHealth(), living.getAbsorptionAmount(), 0xFFE03030,
+			lines.add(new Hearts(living.getHealth(), living.getMaxHealth(), living.getAbsorptionAmount(),
 					Component.literal("❤ " + number(living.getHealth()) + " / " + number(living.getMaxHealth())
 							+ (living.getAbsorptionAmount() > 0 ? " +" + number(living.getAbsorptionAmount()) : ""))));
 			if (living.getArmorValue() > 0) {
@@ -207,16 +258,39 @@ final class InfoPanel {
 			}
 		}
 
-		if (entity instanceof AbstractHorse horse) {
-			double speed = horse.getAttributeValue(Attributes.MOVEMENT_SPEED) * 42.157;
-			double j = horse.getAttributeValue(Attributes.JUMP_STRENGTH);
-			double jump = -0.1817584952 * j * j * j + 3.689713992 * j * j + 2.128599134 * j - 0.343930367;
+		// Llamas and camels are AbstractHorses too, but you can't steer a llama and camels dash instead of jumping.
+		if (entity instanceof AbstractHorse horse && !(horse instanceof Llama) && !(horse instanceof Camel)) {
+			double speed = horse.getAttributeValue(Attributes.MOVEMENT_SPEED) * SPEED_TO_MPS;
+			double jump = jumpHeight(horse.getAttributeValue(Attributes.JUMP_STRENGTH));
 			lines.add(new Text(Component.translatable("mobcounter.info.horse",
-					String.format("%.1f", speed), String.format("%.1f", Math.max(0, jump))).withStyle(ChatFormatting.AQUA)));
+					tiered(String.format("%.1f", speed), speed, SPEED_MIN, SPEED_MAX),
+					tiered(String.format("%.1f", jump), jump, JUMP_MIN, JUMP_MAX)).withStyle(ChatFormatting.GRAY)));
 		}
 
 		addMod(lines, EntityType.getKey(entity.getType()).getNamespace());
 		return new Info(icon, lines);
+	}
+
+	/** Horse movement speed attribute to metres (blocks) per second. */
+	private static final double SPEED_TO_MPS = 42.157;
+	/** Range of a random horse: speed attribute 0.1125-0.3375, jump strength 0.4-1.0. */
+	private static final double SPEED_MIN = 0.1125 * SPEED_TO_MPS, SPEED_MAX = 0.3375 * SPEED_TO_MPS;
+	private static final double JUMP_MIN = jumpHeight(0.4), JUMP_MAX = jumpHeight(1.0);
+	/** Worst to best: red, orange, yellow, green, aqua. */
+	private static final ChatFormatting[] TIERS_COLOURS = {
+			ChatFormatting.RED, ChatFormatting.GOLD, ChatFormatting.YELLOW, ChatFormatting.GREEN, ChatFormatting.AQUA};
+
+	/** How high (in blocks) a horse with this jump strength jumps. */
+	static double jumpHeight(double strength) {
+		double j = strength;
+		return Math.max(0, -0.1817584952 * j * j * j + 3.689713992 * j * j + 2.128599134 * j - 0.343930367);
+	}
+
+	/** The value coloured by where it lies between the worst and best horse (five equal steps). */
+	static Component tiered(String text, double value, double min, double max) {
+		double f = (value - min) / (max - min);
+		int tier = (int) Math.clamp(Math.floor(f * TIERS_COLOURS.length), 0, TIERS_COLOURS.length - 1);
+		return Component.literal(text).withStyle(TIERS_COLOURS[tier]);
 	}
 
 	private static @Nullable String ownerName(Minecraft client, OwnableEntity ownable) {
@@ -267,6 +341,7 @@ final class InfoPanel {
 		ChestTracker.Record remembered = MobCounterConfig.get().chestTracker ? ChestTracker.find(client.level, pos) : null;
 		if (remembered != null) {
 			List<ItemStack> items = remembered.merged();
+			// Plain text version, for the game test and screen readers: "Has: 32× Iron Ingot, 5× Bread +1 more".
 			MutableComponent has = Component.translatable("mobcounter.info.chest_has");
 			if (items.isEmpty()) has.append(Component.translatable("mobcounter.chests.empty"));
 			for (int i = 0; i < Math.min(3, items.size()); i++) {
@@ -274,7 +349,13 @@ final class InfoPanel {
 				has.append(items.get(i).getCount() + "× ").append(items.get(i).getHoverName());
 			}
 			if (items.size() > 3) has.append(Component.translatable("mobcounter.info.chest_more", items.size() - 3));
-			lines.add(new Text(has.withStyle(ChatFormatting.GOLD)));
+			if (items.isEmpty()) {
+				lines.add(new Text(Component.translatable("mobcounter.info.chest_empty").withStyle(ChatFormatting.GRAY)));
+			} else {
+				int max = ITEMS_PER_ROW * ITEM_ROWS;
+				List<ItemStack> showList = items.size() <= max ? items : items.subList(0, max);
+				lines.add(new Contents(showList, items.size() - showList.size(), has));
+			}
 			lines.add(new Text(Component.translatable("mobcounter.info.chest_checked", ChestTracker.ago(remembered.updated()))
 					.withStyle(ChatFormatting.DARK_GRAY)));
 		}
@@ -365,76 +446,222 @@ final class InfoPanel {
 
 	// ---------------------------------------------------------------- drawing
 
+	private static @Nullable Tool toolOf(Info info) {
+		for (Line l : info.lines()) if (l instanceof Tool t) return t;
+		return null;
+	}
+
+	private static int heartsShown(Hearts h) {
+		return (int) Math.ceil(Math.max(1f, h.max()) / 2f);
+	}
+
+	private static boolean heartsCompact(Hearts h) {
+		return heartsShown(h) + (int) Math.ceil(h.absorption() / 2f) > MAX_HEARTS;
+	}
+
+	private static String heartsNumbers(Hearts h) {
+		return number(h.health()) + "/" + number(h.max()) + (h.absorption() > 0 ? " +" + number(h.absorption()) : "");
+	}
+
 	private static int lineWidth(Font font, Line line) {
 		return switch (line) {
 			case Text t -> font.width(t.text());
-			case Bar b -> BAR_W + 4 + font.width(b.label());
-			case Tool t -> TOOL_ICON + 7 + font.width(t.label());
+			case Hearts h -> {
+				if (heartsCompact(h)) yield 9 + 2 + font.width(heartsNumbers(h));
+				int n = Math.min(HEARTS_PER_ROW, heartsShown(h) + (int) Math.ceil(h.absorption() / 2f));
+				yield n * 8 + 1 + 3 + font.width(heartsNumbers(h));
+			}
+			case Contents i -> Math.max(Math.min(ITEMS_PER_ROW, i.items().size()) * CELL,
+					i.more() > 0 ? font.width(more(i.more())) : 0);
+			case Tool t -> 0; // drawn at the end of the first line
 		};
 	}
 
-	private static int lineHeight(Font font, Line line) {
-		return line instanceof Tool ? TOOL_ICON + 1 : font.lineHeight + 1;
+	private static int heartRows(Hearts h) {
+		if (heartsCompact(h)) return 1;
+		int n = heartsShown(h) + (int) Math.ceil(h.absorption() / 2f);
+		return (n + HEARTS_PER_ROW - 1) / HEARTS_PER_ROW;
 	}
 
-	private static void draw(GuiGraphicsExtractor graphics, Font font, Info info, float partialTick) {
-		int textX = info.icon() == Icon.NONE ? 0 : ICON + 5;
-		int width = 0;
-		for (Line l : info.lines()) width = Math.max(width, lineWidth(font, l));
-		int linesH = -1;
-		for (Line l : info.lines()) linesH += lineHeight(font, l);
-		int height = Math.max(info.icon() == Icon.NONE ? 0 : ICON, linesH);
-		width += textX + 2 * PADDING;
-		height += 2 * PADDING;
+	private static int lineHeight(Font font, Line line, boolean first, @Nullable Tool tool) {
+		return switch (line) {
+			case Text t -> first && tool != null ? Math.max(font.lineHeight + 1, TOOL_ICON + 1) : font.lineHeight + 1;
+			case Hearts h -> heartRows(h) * 10;
+			case Contents i -> {
+				int rows = (i.items().size() + ITEMS_PER_ROW - 1) / ITEMS_PER_ROW;
+				yield rows * CELL + 1 + (i.more() > 0 ? font.lineHeight + 1 : 0);
+			}
+			case Tool t -> 0;
+		};
+	}
 
+	private static Component more(int n) {
+		return Component.translatable("mobcounter.info.items_more", n);
+	}
+
+	/** Colour with its alpha multiplied (for fading). */
+	private static int fade(int argb, float alpha) {
+		int a = Math.round(((argb >>> 24) & 0xFF) * alpha);
+		return (Math.max(a, 4) << 24) | (argb & 0xFFFFFF);
+	}
+
+	private static void draw(GuiGraphicsExtractor graphics, Font font, Info info, float partialTick, boolean appearing,
+			float alpha, float dt) {
+		Tool tool = toolOf(info);
+		boolean hasIcon = info.icon() != Icon.NONE;
+		int textX = hasIcon ? ICON + 6 : 0;
+		int contentW = 0, contentH = -1;
+		for (int i = 0; i < info.lines().size(); i++) {
+			Line l = info.lines().get(i);
+			int w = lineWidth(font, l);
+			if (i == 0 && tool != null) w += 6 + TOOL_ICON + 2;
+			contentW = Math.max(contentW, w);
+			contentH += lineHeight(font, l, i == 0, tool);
+		}
+		int targetW = contentW + textX + 2 * PADDING;
+		int targetH = Math.max(hasIcon ? ICON : 0, contentH) + 2 * PADDING;
+
+		// The box slides smoothly to its new size when you look at something else.
+		if (appearing || boxW <= 0) {
+			boxW = targetW;
+			boxH = targetH;
+		} else {
+			float k = 1f - (float) Math.exp(-dt * 20f);
+			boxW += (targetW - boxW) * k;
+			boxH += (targetH - boxH) * k;
+			if (Math.abs(targetW - boxW) < 0.5f) boxW = targetW;
+			if (Math.abs(targetH - boxH) < 0.5f) boxH = targetH;
+		}
+		int width = Math.round(boxW), height = Math.round(boxH);
 		int x = (graphics.guiWidth() - width) / 2;
 		int y = 3;
-		graphics.fill(x + 1, y, x + width - 1, y + height, BACKGROUND);
-		graphics.fill(x, y + 1, x + width, y + height - 1, BACKGROUND);
-		graphics.fill(x + 1, y + 1, x + width - 1, y + 2, BORDER_TOP);
-		graphics.fill(x + 1, y + height - 2, x + width - 1, y + height - 1, BORDER_BOTTOM);
-		graphics.fill(x + 1, y + 2, x + 2, y + height - 2, BORDER_TOP);
-		graphics.fill(x + width - 2, y + 2, x + width - 1, y + height - 2, BORDER_TOP);
 
-		int ix = x + PADDING, iy = y + PADDING;
-		if (info.icon().head() != null) {
-			MobListHud.drawHead(graphics, info.icon().head(), ix, iy, ICON, partialTick);
-		} else if (info.icon().item() != null) {
-			graphics.item(info.icon().item(), ix, iy);
+		// Grows a little while it fades in or out (from the top middle).
+		float eased = 1f - (1f - alpha) * (1f - alpha);
+		float scale = 0.92f + 0.08f * eased;
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(graphics.guiWidth() / 2f, y);
+		graphics.pose().scale(scale);
+		graphics.pose().translate(-graphics.guiWidth() / 2f, -y);
+
+		// Background with cut corners, and a border fading from the top colour to the bottom colour.
+		graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, fade(BACKGROUND, alpha));
+		graphics.fill(x + 1, y, x + width - 1, y + 1, fade(BORDER_TOP, alpha));
+		graphics.fill(x + 1, y + height - 1, x + width - 1, y + height, fade(BORDER_BOTTOM, alpha));
+		graphics.fillGradient(x, y + 1, x + 1, y + height - 1, fade(BORDER_TOP, alpha), fade(BORDER_BOTTOM, alpha));
+		graphics.fillGradient(x + width - 1, y + 1, x + width, y + height - 1, fade(BORDER_TOP, alpha), fade(BORDER_BOTTOM, alpha));
+
+		// While the box is still resizing, the new contents may be bigger than it: cut them off at the edge.
+		graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
+		// Items and mob heads can't be see-through, so they only appear once the box is mostly faded in.
+		boolean solid = alpha >= 0.5f;
+		int contentTop = y + PADDING;
+		int inner = height - 2 * PADDING;
+		if (hasIcon && solid) {
+			int ix = x + PADDING, iy = contentTop + Math.max(0, (inner - ICON) / 2);
+			if (info.icon().head() != null) {
+				MobListHud.drawHead(graphics, info.icon().head(), ix, iy, ICON, partialTick);
+			} else if (info.icon().item() != null) {
+				graphics.item(info.icon().item(), ix, iy);
+			}
 		}
 
-		int ty = y + PADDING;
+		int ty = contentTop;
 		int tx = x + PADDING + textX;
-		for (Line l : info.lines()) {
-			if (l instanceof Text t) {
-				graphics.text(font, t.text(), tx, ty, Ui.WHITE, true);
-			} else if (l instanceof Bar b) {
-				int by = ty + (font.lineHeight - BAR_H) / 2;
-				graphics.fill(tx, by, tx + BAR_W, by + BAR_H, 0xFF300808);
-				float max = Math.max(1f, b.max());
-				int filled = Math.round(BAR_W * Math.clamp(b.value() / max, 0f, 1f));
-				graphics.fill(tx, by, tx + filled, by + BAR_H, b.color());
-				if (b.extra() > 0) {
-					int extra = Math.round(BAR_W * Math.clamp(b.extra() / max, 0f, 1f));
-					graphics.fill(tx, by + BAR_H - 2, tx + extra, by + BAR_H, 0xFFFFD040);
+		int right = x + width - PADDING;
+		for (int i = 0; i < info.lines().size(); i++) {
+			Line l = info.lines().get(i);
+			int lh = lineHeight(font, l, i == 0, tool);
+			switch (l) {
+				case Text t -> {
+					int textY = ty + (lh - 1 - font.lineHeight) / 2 + 1;
+					graphics.text(font, t.text(), tx, textY, fade(Ui.WHITE, alpha), true);
+					if (i == 0 && tool != null) drawTool(graphics, font, tool, right - TOOL_ICON, ty, solid, alpha);
 				}
-				graphics.outline(tx - 1, by - 1, BAR_W + 2, BAR_H + 2, 0xFF000000);
-				graphics.text(font, b.label(), tx + BAR_W + 4, ty, 0xFFFF6060, true);
-			} else if (l instanceof Tool t) {
-				graphics.pose().pushMatrix();
-				graphics.pose().translate(tx, ty);
-				graphics.pose().scale(TOOL_ICON / 16.0f);
-				graphics.item(t.tool(), 0, 0);
-				graphics.pose().popMatrix();
-				if (t.ok() != null) {
-					// Small tick or cross in the corner of the icon, like WTHIT.
-					String mark = t.ok() ? "✔" : "✖";
-					graphics.text(font, mark, tx + TOOL_ICON - font.width(mark) + 1, ty + TOOL_ICON - font.lineHeight + 2,
-							t.ok() ? 0xFF55FF55 : 0xFFFF5555, true);
+				case Hearts h -> drawHearts(graphics, font, h, tx, ty, alpha);
+				case Contents it -> {
+					if (solid) {
+						for (int k = 0; k < it.items().size(); k++) {
+							int cx = tx + (k % ITEMS_PER_ROW) * CELL, cy = ty + (k / ITEMS_PER_ROW) * CELL;
+							ItemStack stack = it.items().get(k);
+							graphics.item(stack, cx, cy);
+							Ui.itemCount(graphics, font, Ui.shortCount(stack.getCount()), cx, cy, Ui.WHITE);
+						}
+					}
+					if (it.more() > 0) {
+						int rows = (it.items().size() + ITEMS_PER_ROW - 1) / ITEMS_PER_ROW;
+						graphics.text(font, more(it.more()), tx, ty + rows * CELL + 1, fade(Ui.GRAY, alpha), true);
+					}
 				}
-				graphics.text(font, t.label(), tx + TOOL_ICON + 7, ty + (TOOL_ICON - font.lineHeight) / 2 + 1, Ui.WHITE, true);
+				case Tool t -> {}
 			}
-			ty += lineHeight(font, l);
+			ty += lh;
+		}
+		graphics.disableScissor();
+		graphics.pose().popMatrix();
+	}
+
+	private static void drawTool(GuiGraphicsExtractor graphics, Font font, Tool t, int x, int y, boolean solid, float alpha) {
+		if (!solid) return;
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(x, y);
+		graphics.pose().scale(TOOL_ICON / 16.0f);
+		graphics.item(t.tool(), 0, 0);
+		graphics.pose().popMatrix();
+		if (t.ok() != null) {
+			// Small tick or cross in the bottom-right corner of the icon, like WTHIT/Jade.
+			String mark = t.ok() ? "✔" : "✖";
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(x + TOOL_ICON + 2, y + TOOL_ICON + 1);
+			graphics.pose().scale(0.75f);
+			graphics.text(font, mark, -font.width(mark), -font.lineHeight + 1, fade(t.ok() ? 0xFF55FF55 : 0xFFFF5555, alpha), true);
+			graphics.pose().popMatrix();
+		}
+	}
+
+	private static final Identifier HEART_CONTAINER = Identifier.withDefaultNamespace("hud/heart/container");
+	private static final Identifier HEART_FULL = Identifier.withDefaultNamespace("hud/heart/full");
+	private static final Identifier HEART_HALF = Identifier.withDefaultNamespace("hud/heart/half");
+	private static final Identifier GOLD_FULL = Identifier.withDefaultNamespace("hud/heart/absorbing_full");
+	private static final Identifier GOLD_HALF = Identifier.withDefaultNamespace("hud/heart/absorbing_half");
+
+	/** Hearts like the player's health bar (rows of 10), or one heart and the numbers for big mobs. */
+	private static void drawHearts(GuiGraphicsExtractor graphics, Font font, Hearts h, int x, int y, float alpha) {
+		String numbers = heartsNumbers(h);
+		if (heartsCompact(h)) {
+			heart(graphics, font, HEART_CONTAINER, x, y, alpha);
+			heart(graphics, font, HEART_FULL, x, y, alpha);
+			graphics.text(font, numbers, x + 11, y + 1, fade(0xFFFF8080, alpha), true);
+			return;
+		}
+		int containers = heartsShown(h);
+		int halves = h.health() <= 0 ? 0 : Math.max(1, (int) Math.ceil(h.health()));
+		int goldHalves = (int) Math.ceil(h.absorption());
+		int total = containers + (goldHalves + 1) / 2;
+		for (int i = 0; i < total; i++) {
+			int hx = x + (i % HEARTS_PER_ROW) * 8, hy = y + (i / HEARTS_PER_ROW) * 10;
+			heart(graphics, font, HEART_CONTAINER, hx, hy, alpha);
+			if (i < containers) {
+				int left = halves - 2 * i;
+				if (left >= 2) heart(graphics, font, HEART_FULL, hx, hy, alpha);
+				else if (left == 1) heart(graphics, font, HEART_HALF, hx, hy, alpha);
+			} else {
+				int left = goldHalves - 2 * (i - containers);
+				heart(graphics, font, left >= 2 ? GOLD_FULL : GOLD_HALF, hx, hy, alpha);
+			}
+		}
+		int lastRow = (total - 1) / HEARTS_PER_ROW;
+		int inLastRow = total - lastRow * HEARTS_PER_ROW;
+		int nx = x + (lastRow == 0 ? inLastRow : HEARTS_PER_ROW) * 8 + 4;
+		graphics.text(font, numbers, nx, y + lastRow * 10 + 1, fade(Ui.GRAY, alpha), true);
+	}
+
+	private static void heart(GuiGraphicsExtractor graphics, Font font, Identifier sprite, int x, int y, float alpha) {
+		if (Ui.sprite(graphics, sprite, x, y, 9, 9, alpha)) return;
+		// No sprites (shouldn't happen): a text heart instead.
+		if (sprite != HEART_CONTAINER) {
+			int color = sprite == GOLD_FULL || sprite == GOLD_HALF ? 0xFFFFD040 : 0xFFFF4040;
+			graphics.text(font, "❤", x, y + 1, fade(color, alpha), true);
 		}
 	}
 }

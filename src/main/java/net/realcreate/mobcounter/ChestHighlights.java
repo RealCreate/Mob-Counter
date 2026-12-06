@@ -36,7 +36,8 @@ public final class ChestHighlights {
 		if (client.level == null || client.player == null || list.isEmpty()) return;
 		entries.addAll(list);
 		dimension = ChestTracker.dimId(client.level);
-		expiresAt = client.level.getGameTime() + MobCounterConfig.get().chestHighlightSeconds * 20L;
+		int seconds = MobCounterConfig.get().chestHighlightSeconds;
+		expiresAt = seconds == MobCounterConfig.HIGHLIGHT_FOREVER ? Long.MAX_VALUE : client.level.getGameTime() + seconds * 20L;
 		pointAtNearest(client);
 		XaeroBridge.showFound(entries);
 	}
