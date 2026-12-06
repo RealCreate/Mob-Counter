@@ -112,8 +112,26 @@ public class MobCounterFeaturesGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			List<String> stone = context.computeOnClient(mc -> InfoPanel.describeText(mc, InfoPanel.pick(mc, 1f)));
 			log("info panel for stone: " + stone);
-			check(stone != null && stone.stream().anyMatch(l -> l.startsWith("✖")), "info panel says stone needs a pickaxe");
+			check(stone != null && stone.contains("Needs Wooden Pickaxe or better"), "info panel: stone needs a wooden pickaxe");
 			context.takeScreenshot("feat-06-info-panel-stone");
+			String[][] ores = {{"iron_ore", "Needs Stone Pickaxe or better"}, {"diamond_ore", "Needs Iron Pickaxe or better"},
+					{"obsidian", "Needs Diamond Pickaxe or better"}, {"oak_log", "Best tool: Axe"}};
+			for (String[] ore : ores) {
+				sp.getServer().runCommand("execute as @p at @p run setblock ~ ~ ~2 " + ore[0]);
+				context.waitTicks(5);
+				List<String> lines = context.computeOnClient(mc -> InfoPanel.describeText(mc, InfoPanel.pick(mc, 1f)));
+				check(lines != null && lines.contains(ore[1]), "info panel tool for " + ore[0] + ": " + lines);
+			}
+			sp.getServer().runCommand("item replace entity @p weapon.mainhand with iron_pickaxe");
+			sp.getServer().runCommand("execute as @p at @p run setblock ~ ~ ~2 diamond_ore");
+			context.waitTicks(5);
+			List<String> held = context.computeOnClient(mc -> InfoPanel.describeText(mc, InfoPanel.pick(mc, 1f)));
+			check(held != null && held.contains("Can harvest with what you hold"), "info panel: iron pickaxe can harvest diamond ore");
+			context.takeScreenshot("feat-06b-info-panel-diamond-ore-with-iron-pickaxe");
+			sp.getServer().runCommand("item replace entity @p weapon.mainhand with air");
+			sp.getServer().runCommand("execute as @p at @p run setblock ~ ~ ~2 obsidian");
+			context.waitTicks(5);
+			context.takeScreenshot("feat-06c-info-panel-obsidian-empty-hand");
 			sp.getServer().runCommand("execute as @p at @p run setblock ~ ~ ~2 air");
 
 			// --- Spawn spots: a dark room next to the open (night) field ---

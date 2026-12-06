@@ -131,14 +131,12 @@
 	"mobcounter.info.growth": "Growth: %s%%",
 	"mobcounter.info.power": "Redstone power: %s",
 	"mobcounter.info.honey": "Honey: %s/%s",
-	"mobcounter.info.tool": "Tool: %s",
-	"mobcounter.info.tool.right": "the right tool",
 	"mobcounter.info.tool.pickaxe": "Pickaxe",
 	"mobcounter.info.tool.axe": "Axe",
 	"mobcounter.info.tool.shovel": "Shovel",
 	"mobcounter.info.tool.hoe": "Hoe",
-	"mobcounter.info.harvest_ok": "✔ Drops with what you hold (%s)",
-	"mobcounter.info.harvest_no": "✖ Needs a better tool to drop (%s)",
+	"mobcounter.info.harvest_ok": "Can harvest with what you hold",
+	"mobcounter.info.harvest_no": "Needs %s or better",
 	"mobcounter.settings.features": "More features...",
 	"mobcounter.settings.features.tip": "Compact mode, alerts, info panel, spawn spots, lag finder, export and profiles",
 	"mobcounter.features.title": "Mob Counter: More Features",
@@ -182,5 +180,7 @@
 	"mobcounter.profile_name.title": "New profile",
 	"mobcounter.profile_name.message": "Your current settings are saved under this name",
 	"mobcounter.profile_name.hint": "e.g. Farming",
-	"mobcounter.profile_name.save": "Save"
+	"mobcounter.profile_name.save": "Save",
+	"mobcounter.info.harvest_unknown": "Needs a special tool to drop",
+	"mobcounter.info.tool_fastest": "Best tool: %s"
 }

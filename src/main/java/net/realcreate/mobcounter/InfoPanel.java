@@ -24,7 +24,9 @@ import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
@@ -59,11 +61,26 @@ final class InfoPanel {
 	private static final int BORDER_BOTTOM = 0x8028007F;
 
 	/** One line of the panel: text, or a bar (health) with a label after it. */
-	private sealed interface Line permits Text, Bar {}
+	private sealed interface Line permits Text, Bar, Tool {}
 
 	private record Text(Component text) implements Line {}
 
 	private record Bar(float value, float max, float extra, int color, Component label) implements Line {}
+
+	/** The weakest tool that harvests the block, as an icon, with ✔/✖ for the tool in your hand (null = no check). */
+	private record Tool(ItemStack tool, @Nullable Boolean ok, Component label) implements Line {}
+
+	/** Size of the tool icon (items are 16 px; drawn smaller to fit a text line). */
+	private static final int TOOL_ICON = 12;
+
+	/** Tool tiers from weakest to strongest (golden mines like wooden, so it is left out). */
+	private static final Item[][] TIERS = {
+			{Items.WOODEN_PICKAXE, Items.STONE_PICKAXE, Items.COPPER_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE},
+			{Items.WOODEN_AXE, Items.STONE_AXE, Items.COPPER_AXE, Items.IRON_AXE, Items.DIAMOND_AXE, Items.NETHERITE_AXE},
+			{Items.WOODEN_SHOVEL, Items.STONE_SHOVEL, Items.COPPER_SHOVEL, Items.IRON_SHOVEL, Items.DIAMOND_SHOVEL, Items.NETHERITE_SHOVEL},
+			{Items.WOODEN_HOE, Items.STONE_HOE, Items.COPPER_HOE, Items.IRON_HOE, Items.DIAMOND_HOE, Items.NETHERITE_HOE}};
+	private static final List<TagKey<Block>> TOOL_TAGS = List.of(
+			BlockTags.MINEABLE_WITH_PICKAXE, BlockTags.MINEABLE_WITH_AXE, BlockTags.MINEABLE_WITH_SHOVEL, BlockTags.MINEABLE_WITH_HOE);
 
 	/** What to draw as the icon: a mob's head, an item, or nothing. */
 	private record Icon(@Nullable Mob head, @Nullable ItemStack item) {
@@ -116,7 +133,11 @@ final class InfoPanel {
 		if (info == null) return null;
 		List<String> out = new ArrayList<>();
 		for (Line l : info.lines()) {
-			out.add(l instanceof Text t ? t.text().getString() : ((Bar) l).label().getString());
+			out.add(switch (l) {
+				case Text t -> t.text().getString();
+				case Bar b -> b.label().getString();
+				case Tool t -> t.label().getString();
+			});
 		}
 		return out;
 	}
@@ -242,28 +263,61 @@ final class InfoPanel {
 			}
 		}
 
-		// Which tool, and whether the one in your hand can get the drop.
-		Component tool = toolName(state);
-		if (state.requiresCorrectToolForDrops()) {
-			boolean ok = client.player.hasCorrectToolForDrops(state);
-			Component what = tool != null ? tool : Component.translatable("mobcounter.info.tool.right");
-			lines.add(new Text(ok
-					? Component.translatable("mobcounter.info.harvest_ok", what).withStyle(ChatFormatting.GREEN)
-					: Component.translatable("mobcounter.info.harvest_no", what).withStyle(ChatFormatting.RED)));
-		} else if (tool != null) {
-			lines.add(new Text(Component.translatable("mobcounter.info.tool", tool).withStyle(ChatFormatting.GRAY)));
-		}
+		// The weakest tool that gets the drop (as an icon), and whether the one in your hand does.
+		Line toolLine = toolLine(client, state);
+		if (toolLine != null) lines.add(toolLine);
 
 		addMod(lines, BuiltInRegistries.BLOCK.getKey(block).getNamespace());
 		return new Info(icon, lines);
 	}
 
-	private static @Nullable Component toolName(BlockState state) {
-		if (is(state, BlockTags.MINEABLE_WITH_PICKAXE)) return Component.translatable("mobcounter.info.tool.pickaxe");
-		if (is(state, BlockTags.MINEABLE_WITH_AXE)) return Component.translatable("mobcounter.info.tool.axe");
-		if (is(state, BlockTags.MINEABLE_WITH_SHOVEL)) return Component.translatable("mobcounter.info.tool.shovel");
-		if (is(state, BlockTags.MINEABLE_WITH_HOE)) return Component.translatable("mobcounter.info.tool.hoe");
-		return null;
+	private static @Nullable Line toolLine(Minecraft client, BlockState state) {
+		int type = -1;
+		for (int i = 0; i < TOOL_TAGS.size(); i++) {
+			if (is(state, TOOL_TAGS.get(i))) {
+				type = i;
+				break;
+			}
+		}
+		boolean needsTool = state.requiresCorrectToolForDrops();
+		if (type < 0) {
+			// Needs a special tool we don't know (modded): just say whether the one in hand works.
+			if (!needsTool) return null;
+			boolean ok = client.player.hasCorrectToolForDrops(state);
+			return new Text(Component.translatable(ok ? "mobcounter.info.harvest_ok" : "mobcounter.info.harvest_unknown")
+					.withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED));
+		}
+		if (!needsTool) {
+			// Any tool (or a hand) gets the drop; the tool type just makes it faster.
+			ItemStack icon = new ItemStack(TIERS[type][0]);
+			return new Tool(icon, null, Component.translatable("mobcounter.info.tool_fastest", toolTypeName(type)).withStyle(ChatFormatting.GRAY));
+		}
+		ItemStack weakest = null;
+		for (Item tier : TIERS[type]) {
+			ItemStack stack = new ItemStack(tier);
+			if (stack.isCorrectToolForDrops(state)) {
+				weakest = stack;
+				break;
+			}
+		}
+		boolean ok = client.player.hasCorrectToolForDrops(state);
+		if (weakest == null) {
+			// Not even netherite (modded block with a higher tier): show netherite as "at least".
+			weakest = new ItemStack(TIERS[type][TIERS[type].length - 1]);
+		}
+		Component label = ok
+				? Component.translatable("mobcounter.info.harvest_ok").withStyle(ChatFormatting.GREEN)
+				: Component.translatable("mobcounter.info.harvest_no", weakest.getHoverName()).withStyle(ChatFormatting.RED);
+		return new Tool(weakest, ok, label);
+	}
+
+	private static Component toolTypeName(int type) {
+		return Component.translatable(switch (type) {
+			case 0 -> "mobcounter.info.tool.pickaxe";
+			case 1 -> "mobcounter.info.tool.axe";
+			case 2 -> "mobcounter.info.tool.shovel";
+			default -> "mobcounter.info.tool.hoe";
+		});
 	}
 
 	private static boolean is(BlockState state, TagKey<Block> tag) {
@@ -296,15 +350,24 @@ final class InfoPanel {
 	// ---------------------------------------------------------------- drawing
 
 	private static int lineWidth(Font font, Line line) {
-		return line instanceof Text t ? font.width(t.text()) : BAR_W + 4 + font.width(((Bar) line).label());
+		return switch (line) {
+			case Text t -> font.width(t.text());
+			case Bar b -> BAR_W + 4 + font.width(b.label());
+			case Tool t -> TOOL_ICON + 4 + font.width(t.label());
+		};
+	}
+
+	private static int lineHeight(Font font, Line line) {
+		return line instanceof Tool ? TOOL_ICON + 1 : font.lineHeight + 1;
 	}
 
 	private static void draw(GuiGraphicsExtractor graphics, Font font, Info info, float partialTick) {
 		int textX = info.icon() == Icon.NONE ? 0 : ICON + 5;
 		int width = 0;
 		for (Line l : info.lines()) width = Math.max(width, lineWidth(font, l));
-		int lineH = font.lineHeight + 1;
-		int height = Math.max(info.icon() == Icon.NONE ? 0 : ICON, info.lines().size() * lineH - 1);
+		int linesH = -1;
+		for (Line l : info.lines()) linesH += lineHeight(font, l);
+		int height = Math.max(info.icon() == Icon.NONE ? 0 : ICON, linesH);
 		width += textX + 2 * PADDING;
 		height += 2 * PADDING;
 
@@ -341,8 +404,21 @@ final class InfoPanel {
 				}
 				graphics.outline(tx - 1, by - 1, BAR_W + 2, BAR_H + 2, 0xFF000000);
 				graphics.text(font, b.label(), tx + BAR_W + 4, ty, 0xFFFF6060, true);
+			} else if (l instanceof Tool t) {
+				graphics.pose().pushMatrix();
+				graphics.pose().translate(tx, ty);
+				graphics.pose().scale(TOOL_ICON / 16.0f);
+				graphics.item(t.tool(), 0, 0);
+				graphics.pose().popMatrix();
+				if (t.ok() != null) {
+					// Small tick or cross in the corner of the icon, like WTHIT.
+					String mark = t.ok() ? "✔" : "✖";
+					graphics.text(font, mark, tx + TOOL_ICON - font.width(mark) + 2, ty + TOOL_ICON - font.lineHeight + 2,
+							t.ok() ? 0xFF55FF55 : 0xFFFF5555, true);
+				}
+				graphics.text(font, t.label(), tx + TOOL_ICON + 4, ty + (TOOL_ICON - font.lineHeight) / 2 + 1, Ui.WHITE, true);
 			}
-			ty += lineH;
+			ty += lineHeight(font, l);
 		}
 	}
 }
