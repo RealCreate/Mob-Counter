@@ -109,6 +109,8 @@ This starts the real game (headless on Linux, needs `xvfb`; 26.3 also needs Vulk
 
 ## Releases
 
-Every push to `main` automatically builds the mod, runs the in-game tests (on 26.2, and the same jar on 26.3) and, if they pass, publishes a new [GitHub Release](https://github.com/RealCreate/Mob-Counter/releases) with the jar attached. The version goes up by one patch each time (1.0.0 → 1.0.1 → ...). Pushes that only change `.md` files or the license are skipped.
+Every push to `main` automatically builds the mod, runs the in-game tests (on 26.2, and the same jar on 26.3) and, if they pass, publishes a new [GitHub Release](https://github.com/RealCreate/Mob-Counter/releases) with the jar attached. The version goes up by one patch each time (1.0.0 → 1.0.1 → ...). Pushes that only change `.md` files, the license or the `.github` folder are skipped.
 
 For a bigger bump (1.0.x → 1.1.0, or → 2.0.0), put `#minor` or `#major` in the first line of the commit message, or open **Actions → Build and release → Run workflow** and pick `minor` or `major`.
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md). Write new changes under **Unreleased** (`### Added`, `### Changed`, `### Fixed`): the release uses that part as its notes and then renames it to the new version number. To copy edited older entries onto their release pages, run **Actions → Update release notes from changelog → Run workflow**.

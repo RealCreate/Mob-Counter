@@ -11,6 +11,7 @@ on:
     paths-ignore:
       - '**.md'
       - 'LICENSE'
+      - '.github/**'
   workflow_dispatch:
     inputs:
       bump:
@@ -90,12 +91,28 @@ jobs:
         timeout-minutes: 40
         run: ./gradlew runProductionClientGameTest -Ptarget=26.3 -PmodJar=$PWD/dist/mob-counter-${{ steps.version.outputs.version }}.jar -Pversion=${{ steps.version.outputs.version }}
 
+      # Release notes: the "Unreleased" part of CHANGELOG.md (what was added / changed / fixed).
+      # If it is empty, GitHub's list of commits is used instead.
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=${{ steps.version.outputs.version }}
+          python3 .github/scripts/changelog.py notes notes.md
+          if [ -s notes.md ]; then NOTES=(--notes-file notes.md); else NOTES=(--generate-notes); fi
           gh release create "v$V" dist/mob-counter-$V.jar \
             --target "$GITHUB_SHA" \
             --title "Mob Counter $V (Minecraft 26.2 / 26.3)" \
-            --generate-notes
+            "${NOTES[@]}"
+
+      # Rename "Unreleased" in CHANGELOG.md to this version. Pushing a .md change doesn't start another release.
+      - name: Stamp the changelog with the version
+        run: |
+          V=${{ steps.version.outputs.version }}
+          python3 .github/scripts/changelog.py stamp "$V"
+          if git diff --quiet CHANGELOG.md; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "Changelog: $V"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done

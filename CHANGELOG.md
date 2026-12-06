@@ -1,0 +1,156 @@
+# Changelog
+
+All changes to Mob Counter, newest first. Every release works on Minecraft 26.2 and 26.3.
+
+<!--
+How this file is used: write what's new under "Unreleased" (### Added / ### Changed / ### Fixed).
+When a push to main is released, the release workflow uses the "Unreleased" part as the GitHub release
+notes and then renames it to the new version number, with a fresh empty "Unreleased" above it.
+-->
+
+## Unreleased
+
+## 1.8.4 – 6 December 2026
+
+### Fixed
+- **Chest tracker forgot your chests.** Containers out of view were wrongly treated as missing and deleted, so walking away from your storage wiped the list. They are now only forgotten when you are near them and they are really gone.
+- On servers behind a proxy (Velocity, BungeeCord), all the servers shared one chest list and wiped each other's chests. Each server world now has its own list, recognised by the world itself instead of the address, so joining by a different address (local IP, domain) also finds the same list.
+- The mob counter and info panel no longer draw over the player list: holding Tab now covers them.
+
+### Added
+- Chest lists saved by older versions are copied into the right server world automatically when their containers are found around you. **Import old lists** in the chest tracker's Settings tab copies them all at once. Old files are never deleted.
+- Daily backups of the chest lists (the last 7 days are kept) in `config/mobcounter/chests/backups`, and an **Open folder** button.
+- A chest list file that can't be read is kept (as `.broken`) instead of being overwritten, and items another server's mods or datapacks added are kept in the file.
+
+## 1.8.3 – 6 December 2026
+
+### Added
+- **Searched items are marked inside chests:** when you open a container you searched for, the slots holding that item (or a shulker box with it inside) are marked green.
+- **The chest tracker works for your whole world:** the new **Here / All** button searches and lists the containers of every dimension. Tooltips show how many containers hold an item in the Nether, the End, etc., and picking something that is only in another dimension tells you where it is.
+
+### Changed
+- The show/hide key no longer defaults to M, because Xaero's World Map and other map mods use M. If you had M and another mod also uses it, it is unset once and a chat message tells you. Keys that clash with other mods are reported every time the game starts.
+- If Jade, WTHIT or Hwyla is installed, Mob Counter's info panel is switched off once so the two panels don't overlap (you can switch it back on).
+- A container is only forgotten when you are within 32 blocks of it and it has been gone for 3 checks in a row.
+
+### Fixed
+- The ESP outline through walls now also works with Sodium and Entity Culling installed.
+- Xaero's waypoints now update when you change dimension, and old "found" waypoints no longer stay behind.
+- The Lag Finder marker is cleared when you change dimension instead of pointing at the wrong place.
+- Copper chests stay remembered when they oxidise or get waxed.
+- Long chest names in the Containers list and long lines in the Lag Finder are shortened instead of overlapping.
+- The info panel no longer shows invisible mobs and players.
+- On very small screens the counter shows "+N more types" instead of "No mobs nearby".
+- "Container" and "5 min ago" can now be translated.
+- Less stutter: the spawn spot scan is spread out over half a second, and mob heads are no longer rebuilt every frame.
+
+## 1.8.2 – 6 December 2026
+
+### Changed
+- Tidier settings screen: display switches on the left, colours on the right, and one row of buttons for Move, Mob ESP and More features.
+- While a key button is waiting for a key, Esc now removes the key, like Minecraft's own Controls screen (Delete and Backspace still work too).
+
+## 1.8.1 – 6 December 2026
+
+### Added
+- New **Info panel** settings screen: on/off, mod name, size 50–150%, what to do with boss bars, move, and its key.
+- The move screen now moves both the mob counter and the info panel.
+
+### Changed
+- By default the info panel moves down below boss bars instead of covering them.
+
+### Fixed
+- The mob head in a resized info panel.
+- Opening the move screen from the title screen, before joining a world.
+
+## 1.8.0 – 6 December 2026
+
+### Added
+- **All items overview:** the chest tracker screen now has tabs (All items / Containers / Settings). All items shows everything in your storage as one grid of icons with totals (big numbers shortened, like 7.1k); click an item or press Enter to highlight the containers holding it.
+- The info panel shows a remembered container's contents as item icons, health as hearts, and horse speed (m/s) and jump height (m) coloured from poor to best.
+- The highlight time is a slider: 5 seconds to 10 minutes, or until cleared.
+
+### Changed
+- The info panel looks like Jade: dark theme, smooth fade in and out, and smooth resizing.
+
+### Fixed
+- Mob heads: every vanilla mob and baby was checked and the framing fixed; mobs that can't look good as a head (fish, phantoms...) show their spawn egg.
+
+## 1.7.0 – 6 December 2026
+
+### Added
+- **Chest tracker:** remembers what's in every container you open (chests, double chests, barrels, shulker boxes, hoppers...), saved per world and dimension. Search for an item, also inside shulker boxes, and the containers holding it light up through walls with a label and a line to the nearest one.
+- The info panel shows what a remembered container holds and when it was last checked.
+- **Xaero's Minimap and World Map** (optional): found containers become green waypoints, and optionally every remembered container shows as a grey dot on the world map.
+
+## 1.6.1 – 6 December 2026
+
+### Added
+- The info panel shows the weakest tool that gets a block's drop as an icon, with a tick or cross for the tool in your hand.
+
+## 1.6.0 – 5 December 2026
+
+### Added
+- New **More features** screen with:
+  - **Info panel** for the mob or block you look at: health, armour, baby, owner, villager job, horse stats, crop growth, tool needed, redstone power and the mod it's from.
+  - **Alerts:** a chat message and a sound when a mob you choose comes near.
+  - **Spawn spots:** red (any time) and yellow (night only) tiles where hostile mobs can spawn.
+  - **Lag finder:** the most crowded loaded chunks, with a marker to go there.
+  - **Export:** mob counts and crowded chunks to the clipboard and a text file.
+  - **Profiles:** named sets of settings, switched with a click or a key.
+  - **Compact mode** and a "this chunk" line for the counter.
+
+## 1.5.0 – 5 December 2026
+
+### Added
+- **Babies separately** (on by default): baby mobs get their own line, like "2× Baby Cow", below the adults.
+
+## 1.4.0 – 5 December 2026
+
+### Added
+- **Entity rendering** switch and key: hides every entity except yourself. The counter and ESP keep working.
+
+### Fixed
+- The entity rendering switch on 26.3.
+
+## 1.3.1 – 3 December 2026
+
+### Fixed
+- A crash when opening the settings from Mod Menu right after starting the game.
+
+## 1.3.0 – 3 December 2026
+
+### Added
+- A chat hint on your first world join with the toggle key, and a warning if another mod uses the same key.
+
+### Changed
+- Hostile mobs are listed first, modded and invisible mobs show their spawn egg, and dark heads get a light background.
+- The counter hides while the F3 screen is open.
+- All settings screens fit small windows. Reset asks first; the colour picker can't be saved with a wrong colour code.
+
+### Fixed
+- ESP boxes and lines stay on the mobs when the camera shakes (getting hurt, view bobbing, nausea), and mobs right next to you get a box.
+- A broken settings file no longer resets everything: only the broken settings are reset, the old file is kept as `mobcounter.json.bak`, and a chat message tells you.
+
+## 1.2.0 – 3 December 2026
+
+### Added
+- **Mob ESP:** a glowing outline through walls, lines from the crosshair to each mob, and optional boxes, in each mob's colour. Settings for style, range and line width, on/off per mob type, and a searchable list of every mob with its own switch and colour.
+- A colour picker with sliders, a colour code box and preset colours.
+
+## 1.1.0 – 3 December 2026
+
+### Added
+- One row per mob type with its head, count and name, plus a total.
+- A settings screen (Mod Menu or a key): colours per mob type, range, heads, names, background, keybinds and reset.
+- Drag the counter anywhere on screen.
+
+## 1.0.1 – 3 December 2026
+
+### Changed
+- Behind-the-scenes update to the automatic release builds.
+
+## 1.0.0 – 3 December 2026
+
+### Added
+- First release: a counter of the mobs near you that you can show and hide.
