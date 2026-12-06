@@ -102,7 +102,7 @@ final class SpawnSpots {
 		BlockPos.MutableBlockPos head = new BlockPos.MutableBlockPos();
 		for (int x = fromX; x <= toX; x++) {
 			for (int z = center.getZ() - range; z <= center.getZ() + range; z++) {
-				if (!level.hasChunk(x >> 4, z >> 4)) continue;
+				if (!level.getChunkSource().hasChunk(x >> 4, z >> 4)) continue;
 				for (int y = minY; y <= maxY; y++) {
 					pos.set(x, y, z);
 					BlockState feet = level.getBlockState(pos);

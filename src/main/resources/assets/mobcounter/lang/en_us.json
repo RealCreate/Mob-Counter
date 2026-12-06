@@ -263,5 +263,10 @@
 	"mobcounter.chests.container_in": "%s is in %s, at %s",
 	"mobcounter.dim.overworld": "Overworld",
 	"mobcounter.dim.the_nether": "The Nether",
-	"mobcounter.dim.the_end": "The End"
+	"mobcounter.dim.the_end": "The End",
+	"mobcounter.chests.import": "Import old lists (%s)",
+	"mobcounter.chests.import.done": "Imported %s",
+	"mobcounter.chests.import.tip": "Older versions saved server containers by address, which mixed up the worlds behind a proxy. Lists whose containers are found around you are copied in automatically; this copies all of them into the world you are in now. Containers that aren't really here are forgotten when you pass their spot.",
+	"mobcounter.chests.folder": "Open folder",
+	"mobcounter.chests.folder.tip": "Open the folder with the saved containers. The backups folder has a copy of each world's list from each of the last 7 days you played."
 }

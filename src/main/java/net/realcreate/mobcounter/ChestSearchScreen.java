@@ -139,6 +139,28 @@ public class ChestSearchScreen extends Screen {
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.forget"), b -> confirmForget())
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.forget.tip")))
 				.bounds(x, y, w, bh).build());
+		y += gap;
+		// Lists saved by older versions under a server address (see ChestTracker.adoptLegacy).
+		int old = this.minecraft.level != null && ChestTracker.worldKey(this.minecraft).startsWith(ChestTracker.WORLD_PREFIX)
+				? ChestTracker.legacyCount(this.minecraft.level) : 0;
+		if (old > 0) {
+			int half = (w - 4) / 2;
+			addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.import", old), b -> {
+						int added = ChestTracker.adoptLegacy(this.minecraft.level, true);
+						b.active = false;
+						b.setMessage(Component.translatable("mobcounter.chests.import.done", added));
+					}).tooltip(Tooltip.create(Component.translatable("mobcounter.chests.import.tip")))
+					.bounds(x, y, half, bh).build());
+			addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.folder"),
+							b -> Ui.openFolder(ChestTracker.folder()))
+					.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.folder.tip")))
+					.bounds(x + half + 4, y, w - half - 4, bh).build());
+		} else {
+			addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.folder"),
+							b -> Ui.openFolder(ChestTracker.folder()))
+					.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.folder.tip")))
+					.bounds(x, y, w, bh).build());
+		}
 	}
 
 	private static Component scopeLabel() {

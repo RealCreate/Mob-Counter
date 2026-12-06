@@ -120,6 +120,28 @@ final class Ui {
 		}
 	}
 
+	/**
+	 * Opens a folder in the file manager. The method moved between versions (26.2: Util.getPlatform().openPath,
+	 * 26.3: Blaze3D.openPath), so it is found at runtime.
+	 */
+	static void openFolder(java.nio.file.Path path) {
+		try {
+			java.nio.file.Files.createDirectories(path);
+		} catch (java.io.IOException ignored) {
+		}
+		try {
+			Class.forName("com.mojang.blaze3d.Blaze3D").getMethod("openPath", java.nio.file.Path.class).invoke(null, path);
+			return;
+		} catch (ReflectiveOperationException | RuntimeException ignored) {
+		}
+		try {
+			Object os = Class.forName("net.minecraft.util.Util").getMethod("getPlatform").invoke(null);
+			os.getClass().getMethod("openPath", java.nio.file.Path.class).invoke(os, path);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			MobCounterClient.LOGGER.warn("Couldn't open {}", path, e);
+		}
+	}
+
 	private static final Map<EntityType<?>, Optional<ItemStack>> EGGS = new IdentityHashMap<>();
 
 	/**

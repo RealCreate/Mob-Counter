@@ -220,6 +220,50 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 			context.waitTicks(100);
 			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, left) == null), "back near it, a container that is gone is forgotten");
 
+			// --- Lists saved by address in older versions are copied into the right server world ---
+			context.runOnClient(mc -> ChestTracker.forgetAll());
+			BlockPos base = me.offset(3, 0, -3);
+			sp.getServer().runCommand("setblock " + xyz(base) + " barrel");
+			context.waitTicks(5);
+			String world = ChestTracker.WORLD_PREFIX + "gametest";
+			java.nio.file.Path folder = ChestTracker.folder();
+			// This server's old list: the barrel here, a far-away chest, and an item from another server's mod.
+			writeFile(folder.resolve("mp_my.server.net.json"), "{\"version\":1,\"dimensions\":{\"minecraft:overworld\":["
+					+ "{\"pos\":[" + base.getX() + "," + base.getY() + "," + base.getZ() + "],\"block\":\"minecraft:barrel\",\"title\":\"\",\"updated\":1,"
+					+ "\"items\":[{\"id\":\"minecraft:diamond\",\"count\":5},{\"id\":\"othermod:widget\",\"count\":1}]},"
+					+ "{\"pos\":[9000,64,9000],\"block\":\"minecraft:chest\",\"title\":\"Far\",\"updated\":1,\"items\":[{\"id\":\"minecraft:emerald\",\"count\":9}]}]}}");
+			// Another world's list (lobby): its container isn't here, so it must not be copied in.
+			BlockPos empty = me.offset(-3, 0, -3);
+			writeFile(folder.resolve("mp_lobby.json"), "{\"version\":1,\"dimensions\":{\"minecraft:overworld\":["
+					+ "{\"pos\":[" + empty.getX() + "," + empty.getY() + "," + empty.getZ() + "],\"block\":\"minecraft:chest\",\"title\":\"\",\"updated\":1,"
+					+ "\"items\":[{\"id\":\"minecraft:cake\",\"count\":1}]}]}}");
+			context.runOnClient(mc -> ChestTracker.keyForTest = world);
+			context.waitTicks(60);
+			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, base) != null
+					&& ChestTracker.find(mc.level, new BlockPos(9000, 64, 9000)) != null), "the old list whose barrel is here is copied in, far containers too");
+			check(context.computeOnClient(mc -> ChestTracker.search(mc, "cake", true).isEmpty()), "the lobby's old list is not copied in");
+			check(context.computeOnClient(mc -> {
+				ChestTracker.saveNow();
+				try {
+					return java.nio.file.Files.readString(ChestTracker.file(world)).contains("othermod:widget");
+				} catch (java.io.IOException e) {
+					return false;
+				}
+			}), "an item this game can't read is kept in the file, not thrown away");
+			check(java.nio.file.Files.exists(folder.resolve("mp_my.server.net.json")), "the old list file is kept");
+			context.runOnClient(mc -> {
+				ChestTracker.keyForTest = null;
+				try {
+					java.nio.file.Files.deleteIfExists(folder.resolve("mp_my.server.net.json"));
+					java.nio.file.Files.deleteIfExists(folder.resolve("mp_lobby.json"));
+					java.nio.file.Files.deleteIfExists(folder.resolve("imported.json"));
+					java.nio.file.Files.deleteIfExists(ChestTracker.file(world));
+				} catch (java.io.IOException e) {
+					throw new RuntimeException(e);
+				}
+			});
+			context.waitTicks(5);
+
 			context.runOnClient(mc -> ChestHighlights.clear());
 			context.runOnClient(mc -> ChestTracker.forgetAll());
 			context.runOnClient(mc -> ChestTracker.saveNow());
@@ -232,6 +276,15 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 		int n = 0;
 		for (var slot : screen.getMenu().slots) if (ChestHighlights.slotMatches(slot)) n++;
 		return n;
+	}
+
+	private static void writeFile(java.nio.file.Path f, String text) {
+		try {
+			java.nio.file.Files.createDirectories(f.getParent());
+			java.nio.file.Files.writeString(f, text);
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
 	}
 
 	private static String xyz(BlockPos p) {

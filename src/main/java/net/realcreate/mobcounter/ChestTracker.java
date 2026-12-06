@@ -70,6 +70,8 @@ public final class ChestTracker {
 		String title;
 		long updated;
 		List<ItemStack> items;
+		/** Saved items this game can't read (kept unchanged in the file). */
+		List<JsonElement> unreadable = List.of();
 		/** How many checks in a row found the container missing (it is forgotten only after several). */
 		int missing, otherMissing;
 
@@ -239,6 +241,10 @@ public final class ChestTracker {
 
 		if (--checkCountdown <= 0) {
 			checkCountdown = CHECK_INTERVAL;
+			if (!legacyChecked || legacy == null || !legacy.isEmpty()) {
+				legacyChecked = true;
+				adoptLegacy(client.level, false);
+			}
 			forgetMissing(client.level);
 		}
 		if (dirty && --saveCountdown <= 0) saveNow();
@@ -248,6 +254,7 @@ public final class ChestTracker {
 		saveNow();
 		worlds.clear();
 		loadedKey = null;
+		legacy = null;
 		openScreen = null;
 		openPos = null;
 		lastUsed = null;
@@ -368,8 +375,16 @@ public final class ChestTracker {
 		return changed;
 	}
 
+	/**
+	 * True if the game really has this chunk. (Careful: {@code ClientLevel.hasChunk} is always true on the client,
+	 * and an unloaded spot reads as empty. Older versions trusted it and forgot every container out of view.)
+	 */
+	static boolean isLoaded(ClientLevel level, BlockPos pos) {
+		return level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+	}
+
 	private static boolean near(ClientLevel level, Vec3 me, BlockPos pos) {
-		if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) return false;
+		if (!isLoaded(level, pos)) return false;
 		double dx = pos.getX() + 0.5 - me.x, dz = pos.getZ() + 0.5 - me.z;
 		return dx * dx + dz * dz <= FORGET_DISTANCE * FORGET_DISTANCE;
 	}
@@ -496,37 +511,85 @@ public final class ChestTracker {
 
 	// ---------------------------------------------------------------- saving and loading
 
-	/** Which world/server we are in: the saves folder name in singleplayer, the address on a server. */
+	/**
+	 * Which world we are in, i.e. which database file to use.
+	 * <ul>
+	 * <li>Singleplayer: the saves folder name.</li>
+	 * <li>Server: the world's seed fingerprint (the hashed seed every server sends; it is the same each time
+	 * you join and different for each world). So the servers behind one proxy address (lobby, survival,
+	 * creative...) each get their own database, and joining the same server by different addresses (local
+	 * IP, domain name) still finds the same one.</li>
+	 * <li>A server that hides its seed (sends 0): the address, like older versions.</li>
+	 * </ul>
+	 */
 	static String worldKey(Minecraft client) {
+		if (keyForTest != null) return keyForTest;
 		String key;
 		if (client.getSingleplayerServer() != null) {
 			Path root = client.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
 			key = "sp_" + root.getFileName();
-		} else if (client.getCurrentServer() != null) {
-			key = "mp_" + client.getCurrentServer().ip.toLowerCase(Locale.ROOT);
 		} else {
-			key = "unknown";
+			long seed = seedFingerprint(client);
+			if (seed != 0) key = WORLD_PREFIX + Long.toHexString(seed);
+			else if (client.getCurrentServer() != null) key = "mp_" + client.getCurrentServer().ip.toLowerCase(Locale.ROOT);
+			else key = "unknown";
 		}
 		return key.replaceAll("[^A-Za-z0-9._-]", "_");
+	}
+
+	/** Set by the game test to act like a server world (singleplayer worlds never import old server lists). */
+	static @Nullable String keyForTest;
+
+	/** Files of servers identified by their seed fingerprint start with this. */
+	static final String WORLD_PREFIX = "mp_world_";
+
+	private static long seedFingerprint(Minecraft client) {
+		if (client.level == null) return 0;
+		try {
+			return ((net.realcreate.mobcounter.mixin.BiomeManagerAccessor) client.level.getBiomeManager()).mobcounter$seed();
+		} catch (RuntimeException e) {
+			return 0;
+		}
 	}
 
 	static String dimId(ClientLevel level) {
 		return level.dimension().identifier().toString();
 	}
 
-	static Path file(String key) {
-		return FabricLoader.getInstance().getConfigDir().resolve("mobcounter").resolve("chests").resolve(key + ".json");
+	static Path folder() {
+		return FabricLoader.getInstance().getConfigDir().resolve("mobcounter").resolve("chests");
 	}
+
+	static Path file(String key) {
+		return folder().resolve(key + ".json");
+	}
+
+	/** Daily copies of every database, the newest {@link #BACKUPS_KEPT} kept per world. */
+	static Path backupFolder(String key) {
+		return folder().resolve("backups").resolve(key);
+	}
+
+	private static final int BACKUPS_KEPT = 7;
 
 	static void saveNow() {
 		if (!dirty || loadedKey == null) return;
 		Minecraft client = Minecraft.getInstance();
 		if (client.level == null) return;
-		RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, client.level.registryAccess());
+		Path file = file(loadedKey);
+		try {
+			write(file, worlds, RegistryOps.create(JsonOps.INSTANCE, client.level.registryAccess()));
+			dirty = false;
+		} catch (IOException e) {
+			MobCounterClient.LOGGER.warn("Could not save chest tracker data to {}", file, e);
+			saveCountdown = SAVE_DELAY_TICKS * 6;
+		}
+	}
+
+	private static void write(Path file, Map<String, Map<Long, Record>> data, RegistryOps<JsonElement> ops) throws IOException {
 		JsonObject root = new JsonObject();
 		root.addProperty("version", FILE_VERSION);
 		JsonObject dims = new JsonObject();
-		worlds.forEach((dim, map) -> {
+		data.forEach((dim, map) -> {
 			JsonArray list = new JsonArray();
 			for (Record r : map.values()) {
 				JsonObject o = new JsonObject();
@@ -539,23 +602,18 @@ public final class ChestTracker {
 				for (ItemStack s : r.items) {
 					ItemStack.CODEC.encodeStart(ops, s).result().ifPresent(items::add);
 				}
+				// Items this game couldn't read (e.g. from a datapack or mod of another server) are kept as they were.
+				for (JsonElement raw : r.unreadable) items.add(raw);
 				o.add("items", items);
 				list.add(o);
 			}
 			dims.add(dim, list);
 		});
 		root.add("dimensions", dims);
-		Path file = file(loadedKey);
-		try {
-			Files.createDirectories(file.getParent());
-			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-			Files.writeString(tmp, GSON.toJson(root));
-			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-			dirty = false;
-		} catch (IOException e) {
-			MobCounterClient.LOGGER.warn("Could not save chest tracker data to {}", file, e);
-			saveCountdown = SAVE_DELAY_TICKS * 6;
-		}
+		Files.createDirectories(file.getParent());
+		Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+		Files.writeString(tmp, GSON.toJson(root));
+		Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 	}
 
 	static void load(Minecraft client, String key) {
@@ -563,9 +621,21 @@ public final class ChestTracker {
 		loadedKey = key;
 		dirty = false;
 		changes++;
+		legacy = null;
+		legacyChecked = false;
 		Path file = file(key);
 		if (!Files.exists(file) || client.level == null) return;
-		RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, client.level.registryAccess());
+		backup(key, file);
+		Map<String, Map<Long, Record>> data = read(file, RegistryOps.create(JsonOps.INSTANCE, client.level.registryAccess()));
+		if (data != null) worlds.putAll(data);
+	}
+
+	/**
+	 * Reads a database file, or returns null if it can't be read at all. A file that can't be read is kept
+	 * as "*.broken" (the next save would otherwise replace it).
+	 */
+	static @Nullable Map<String, Map<Long, Record>> read(Path file, RegistryOps<JsonElement> ops) {
+		Map<String, Map<Long, Record>> data = new HashMap<>();
 		try {
 			JsonObject root = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
 			JsonObject dims = root.getAsJsonObject("dimensions");
@@ -577,19 +647,181 @@ public final class ChestTracker {
 						BlockPos pos = posFrom(o.get("pos"));
 						BlockPos other = o.has("other") ? posFrom(o.get("other")) : null;
 						List<ItemStack> items = new ArrayList<>();
+						List<JsonElement> unreadable = new ArrayList<>();
 						for (JsonElement i : o.getAsJsonArray("items")) {
-							ItemStack.CODEC.parse(ops, i).result().ifPresent(items::add);
+							var parsed = ItemStack.CODEC.parse(ops, i).result();
+							if (parsed.isPresent()) items.add(parsed.get());
+							else unreadable.add(i);
 						}
-						map.put(pos.asLong(), new Record(pos, dim, other, o.get("block").getAsString(),
-								o.has("title") ? o.get("title").getAsString() : "", o.get("updated").getAsLong(), items));
+						Record r = new Record(pos, dim, other, o.get("block").getAsString(),
+								o.has("title") ? o.get("title").getAsString() : "", o.get("updated").getAsLong(), items);
+						r.unreadable = unreadable;
+						map.put(pos.asLong(), r);
 					} catch (RuntimeException bad) {
 						MobCounterClient.LOGGER.warn("Skipping a broken chest tracker entry in {}", file);
 					}
 				}
-				worlds.put(dim, map);
+				data.put(dim, map);
 			}
+			return data;
 		} catch (IOException | RuntimeException e) {
 			MobCounterClient.LOGGER.warn("Could not read chest tracker data from {}", file, e);
+			try {
+				Files.copy(file, file.resolveSibling(file.getFileName() + ".broken"), StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException ignored) {
+			}
+			return null;
+		}
+	}
+
+	/** Copies the file to backups/<key>/<date>.json once a day, keeping the newest few. */
+	private static void backup(String key, Path file) {
+		try {
+			Path dir = backupFolder(key);
+			Files.createDirectories(dir);
+			Path today = dir.resolve(java.time.LocalDate.now() + ".json");
+			if (!Files.exists(today)) Files.copy(file, today);
+			try (var list = Files.list(dir)) {
+				List<Path> old = list.filter(f -> f.getFileName().toString().endsWith(".json")).sorted(Comparator.reverseOrder()).toList();
+				for (int i = BACKUPS_KEPT; i < old.size(); i++) Files.deleteIfExists(old.get(i));
+			}
+		} catch (IOException e) {
+			MobCounterClient.LOGGER.warn("Could not back up {}", file, e);
+		}
+	}
+
+	// ---------------------------------------------------------------- lists from older versions (by address)
+
+	/**
+	 * Older versions saved a server's containers by address ("mp_play.example.com"). Behind a proxy that mixed
+	 * several worlds into one list, and different addresses for the same server gave separate lists. When you
+	 * are in a server world, these old lists are checked against the containers around you: one whose
+	 * containers are really here is copied into this world's database. The old file is kept: a list from behind
+	 * a proxy can hold containers of several worlds, and each of them gets its copy when you visit it.
+	 * (Containers of another world copied in by mistake are forgotten as you pass their spot.)
+	 */
+	private static @Nullable Map<Path, Map<String, Map<Long, Record>>> legacy;
+	private static boolean legacyChecked;
+
+	/** Old address-based files (not yet moved into a world's database). */
+	static List<Path> legacyFiles() {
+		if (!Files.isDirectory(folder())) return List.of();
+		try (var list = Files.list(folder())) {
+			return list.filter(f -> {
+				String n = f.getFileName().toString();
+				return n.startsWith("mp_") && !n.startsWith(WORLD_PREFIX) && n.endsWith(".json");
+			}).sorted().toList();
+		} catch (IOException e) {
+			return List.of();
+		}
+	}
+
+	/** Containers in the old address-based files, for the "import" button. */
+	static int legacyCount(ClientLevel level) {
+		loadLegacy(level);
+		int n = 0;
+		for (var data : legacy.values()) for (var map : data.values()) n += map.size();
+		return n;
+	}
+
+	private static void loadLegacy(ClientLevel level) {
+		if (legacy != null) return;
+		legacy = new LinkedHashMap<>();
+		RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, level.registryAccess());
+		Map<String, List<String>> imported = readImported();
+		for (Path f : legacyFiles()) {
+			if (imported.getOrDefault(f.getFileName().toString(), List.of()).contains(loadedKey)) continue;
+			Map<String, Map<Long, Record>> data = read(f, ops);
+			if (data != null) legacy.put(f, data);
+		}
+	}
+
+	/**
+	 * Moves the old lists whose containers are found here into this world. A list is taken when, in the chunks
+	 * loaded around you, more of its containers are really here (same kind of container at that spot) than not,
+	 * and at least one is. Returns how many containers were added.
+	 */
+	static int adoptLegacy(ClientLevel level, boolean all) {
+		if (loadedKey == null || !loadedKey.startsWith(WORLD_PREFIX)) return 0;
+		loadLegacy(level);
+		int added = 0;
+		var it = legacy.entrySet().iterator();
+		while (it.hasNext()) {
+			var e = it.next();
+			if (!all) {
+				int here = 0, notHere = 0;
+				for (Record r : e.getValue().getOrDefault(dimId(level), Map.of()).values()) {
+					if (!isLoaded(level, r.pos)) continue;
+					String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(r.pos).getBlock()).toString();
+					if (stillThere(level, r.pos, id, r.blockId)) here++;
+					else notHere++;
+				}
+				if (here == 0 || here <= notHere) continue;
+			}
+			added += merge(e.getValue());
+			markImported(e.getKey());
+			it.remove();
+		}
+		if (added > 0) {
+			MobCounterClient.LOGGER.info("Chest tracker: moved {} containers from older lists into {}", added, loadedKey);
+			markDirty();
+			saveNow();
+		}
+		return added;
+	}
+
+	/** Adds the containers of an old list; where both know a container, the most recently checked one wins. */
+	private static int merge(Map<String, Map<Long, Record>> data) {
+		int added = 0;
+		for (var dimEntry : data.entrySet()) {
+			Map<Long, Record> map = worlds.computeIfAbsent(dimEntry.getKey(), d -> new LinkedHashMap<>());
+			for (Record r : dimEntry.getValue().values()) {
+				Record mine = map.get(r.pos.asLong());
+				if (mine == null || mine.updated < r.updated) {
+					map.put(r.pos.asLong(), r);
+					added++;
+				}
+			}
+		}
+		return added;
+	}
+
+	/** Which old lists were already copied into which worlds: file name -> world keys. */
+	private static Path importedFile() {
+		return folder().resolve("imported.json");
+	}
+
+	private static Map<String, List<String>> readImported() {
+		Map<String, List<String>> out = new HashMap<>();
+		try {
+			if (!Files.exists(importedFile())) return out;
+			JsonObject o = JsonParser.parseString(Files.readString(importedFile())).getAsJsonObject();
+			for (String k : o.keySet()) {
+				List<String> keys = new ArrayList<>();
+				for (JsonElement e : o.getAsJsonArray(k)) keys.add(e.getAsString());
+				out.put(k, keys);
+			}
+		} catch (IOException | RuntimeException e) {
+			MobCounterClient.LOGGER.warn("Could not read {}", importedFile(), e);
+		}
+		return out;
+	}
+
+	private static void markImported(Path f) {
+		Map<String, List<String>> imported = readImported();
+		List<String> keys = imported.computeIfAbsent(f.getFileName().toString(), k -> new ArrayList<>());
+		if (!keys.contains(loadedKey)) keys.add(loadedKey);
+		JsonObject o = new JsonObject();
+		imported.forEach((k, v) -> {
+			JsonArray a = new JsonArray();
+			v.forEach(a::add);
+			o.add(k, a);
+		});
+		try {
+			Files.createDirectories(folder());
+			Files.writeString(importedFile(), GSON.toJson(o));
+		} catch (IOException e) {
+			MobCounterClient.LOGGER.warn("Could not save {}", importedFile(), e);
 		}
 	}
 
