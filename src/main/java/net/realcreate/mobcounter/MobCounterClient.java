@@ -2,6 +2,7 @@ package net.realcreate.mobcounter;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -42,10 +43,8 @@ public class MobCounterClient implements ClientModInitializer {
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 
-		// Key codes differ between 26.2 (GLFW) and 26.3 (SDL), so look keys up by name at runtime
-		// instead of using compile-time constants. This keeps one jar working on both versions.
-		toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-				"key.mobcounter.toggle", keyCode("key.keyboard.m"), category));
+		// No default key: M (the old default) also opens Xaero's World Map and other mods' maps.
+		toggleKey = register("key.mobcounter.toggle", category);
 		espKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.esp", InputConstants.UNKNOWN.getValue(), category));
 		entitiesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -82,6 +81,7 @@ public class MobCounterClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			ChestTracker.onDisconnect();
 			ChestHighlights.clear();
+			Marker.clear();
 		});
 	}
 
@@ -90,17 +90,15 @@ public class MobCounterClient implements ClientModInitializer {
 		return KeyMappingHelper.registerKeyMapping(new KeyMapping(name, InputConstants.UNKNOWN.getValue(), category));
 	}
 
-	private static int keyCode(String name) {
-		try {
-			return InputConstants.getKey(name).getValue();
-		} catch (RuntimeException e) {
-			return InputConstants.UNKNOWN.getValue();
-		}
-	}
+	/** Info-panel mods that draw the same kind of panel in the same place. */
+	private static final String[] OTHER_PANEL_MODS = {"jade", "wthit", "waila"};
+	/** True once the key clash check has run in this game session (it runs once per game start). */
+	private static boolean keysChecked;
 
 	/**
-	 * Chat messages shown once in a world: a hint for new players (the counter starts hidden), a warning if the
-	 * toggle key clashes with another mod, and a note if the config file had to be repaired.
+	 * Chat messages shown when joining a world: a hint for new players (the counter starts hidden), warnings
+	 * about keys that clash with other mods, notes about settings changed to fit other mods, and a note if the
+	 * config file had to be repaired.
 	 */
 	private static void showStartupMessages(Minecraft client, MobCounterConfig cfg) {
 		String problem = MobCounterConfig.takeLoadProblem();
@@ -108,20 +106,52 @@ public class MobCounterClient implements ClientModInitializer {
 			client.player.sendSystemMessage(Component.translatable("mobcounter.msg.config_problem", problem)
 					.withStyle(ChatFormatting.YELLOW));
 		}
+		if (!cfg.toggleKeyChecked) {
+			// Older versions put the toggle on M by default, which Xaero's World Map (and others) also use.
+			cfg.toggleKeyChecked = true;
+			MobCounterConfig.save();
+			if ("key.keyboard.m".equals(toggleKey.saveString()) && !Ui.conflicts(toggleKey).isEmpty()) {
+				List<Component> clash = Ui.conflicts(toggleKey);
+				toggleKey.setKey(InputConstants.UNKNOWN);
+				KeyMapping.resetMapping();
+				client.options.save();
+				client.player.sendSystemMessage(Component.translatable("mobcounter.msg.key_moved",
+						ComponentUtils.formatList(clash, Component.literal(", "))).withStyle(ChatFormatting.YELLOW));
+			}
+		}
+		if (!cfg.otherPanelChecked) {
+			for (String mod : OTHER_PANEL_MODS) {
+				var container = FabricLoader.getInstance().getModContainer(mod);
+				if (container.isEmpty()) continue;
+				cfg.otherPanelChecked = true;
+				if (cfg.infoPanel) {
+					cfg.infoPanel = false;
+					client.player.sendSystemMessage(Component.translatable("mobcounter.msg.panel_off",
+							container.get().getMetadata().getName()).withStyle(ChatFormatting.YELLOW));
+				}
+				MobCounterConfig.save();
+				break;
+			}
+		}
 		if (!cfg.welcomeShown) {
 			cfg.welcomeShown = true;
 			MobCounterConfig.save();
 			if (!cfg.enabled) {
-				Component key = toggleKey.isUnbound()
-						? Component.translatable("mobcounter.msg.no_key")
-						: toggleKey.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW);
-				client.player.sendSystemMessage(Component.translatable("mobcounter.msg.welcome", key));
+				client.player.sendSystemMessage(toggleKey.isUnbound()
+						? Component.translatable("mobcounter.msg.welcome_no_key")
+						: Component.translatable("mobcounter.msg.welcome",
+								toggleKey.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW)));
 			}
-			List<Component> clash = Ui.conflicts(toggleKey);
-			if (!clash.isEmpty()) {
+		}
+		if (!keysChecked) {
+			// Every game start (not only the first one ever): a mod installed later can take one of our keys.
+			keysChecked = true;
+			for (KeyMapping key : new KeyMapping[]{toggleKey, settingsKey, espKey, entitiesKey, infoKey, spawnKey, lagKey, profileKey, chestKey}) {
+				List<Component> clash = Ui.conflicts(key);
+				if (clash.isEmpty()) continue;
 				client.player.sendSystemMessage(Component.translatable("mobcounter.msg.key_clash",
-						toggleKey.getTranslatedKeyMessage(), ComponentUtils.formatList(clash, Component.literal(", ")))
-						.withStyle(ChatFormatting.YELLOW));
+						key.getTranslatedKeyMessage(), Component.translatable(key.getName()),
+						ComponentUtils.formatList(clash, Component.literal(", "))).withStyle(ChatFormatting.YELLOW));
 			}
 		}
 	}

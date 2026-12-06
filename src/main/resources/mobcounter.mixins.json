@@ -3,10 +3,12 @@
 	"package": "net.realcreate.mobcounter.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractContainerScreenMixin",
 		"BossHealthOverlayAccessor",
 		"EntityRenderDispatcherMixin",
 		"EntityRendererMixin",
-		"GameRendererMixin"
+		"GameRendererMixin",
+		"MinecraftMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

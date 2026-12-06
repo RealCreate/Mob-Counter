@@ -3,6 +3,8 @@ package net.realcreate.mobcounter;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 
 /**
@@ -16,6 +18,10 @@ final class XaeroBridge {
 	private static int seenChanges = -1;
 	private static boolean shownAll;
 	private static int retryTicks;
+	/** The dimension the "all containers" layer was filled for: a new dimension needs its own. */
+	private static String shownDimension = "";
+	/** A "found" update that Xaero wasn't ready for yet (e.g. right after joining or changing dimension). */
+	private static @Nullable List<ChestHighlights.Entry> pendingFound;
 
 	private XaeroBridge() {}
 
@@ -26,15 +32,28 @@ final class XaeroBridge {
 	static void showFound(List<ChestHighlights.Entry> entries) {
 		if (!available()) return;
 		boolean on = MobCounterConfig.get().chestXaero >= MobCounterConfig.XAERO_FOUND;
-		run(() -> XaeroWaypoints.setFound(on ? entries : List.of()));
+		List<ChestHighlights.Entry> list = on ? List.copyOf(entries) : List.of();
+		Boolean ok = call(() -> XaeroWaypoints.setFound(list));
+		pendingFound = Boolean.FALSE.equals(ok) ? list : null;
 	}
 
 	/** Keeps the "all remembered containers" layer up to date. */
 	static void tick(Minecraft client) {
 		if (!available() || client.level == null) return;
 		boolean wantAll = MobCounterConfig.get().chestXaero == MobCounterConfig.XAERO_ALL && MobCounterConfig.get().chestTracker;
+		String dim = ChestTracker.dimId(client.level);
+		// Changed dimension: fill the layer for the new one straight away (Xaero keeps one per dimension).
+		if (!dim.equals(shownDimension)) {
+			shownDimension = dim;
+			shownAll = false;
+			retryTicks = 0;
+		}
 		if (--retryTicks > 0) return;
 		retryTicks = 20;
+		if (pendingFound != null) {
+			List<ChestHighlights.Entry> list = pendingFound;
+			if (Boolean.TRUE.equals(call(() -> XaeroWaypoints.setFound(list)))) pendingFound = null;
+		}
 		if (wantAll && (seenChanges != ChestTracker.changes || !shownAll)) {
 			Boolean ok = call(() -> XaeroWaypoints.setAll(ChestTracker.records(client.level)));
 			if (Boolean.TRUE.equals(ok)) {

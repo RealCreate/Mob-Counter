@@ -58,8 +58,13 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 				}
 			}
 
-			// The default toggle key (M) turns the counter on.
-			context.runOnClient(mc -> MobCounterConfig.get().enabled = false);
+			// The toggle key has no default (M clashes with Xaero's World Map); with it set to M, M turns the counter on.
+			check(context.computeOnClient(mc -> toggleKey(mc).isUnbound()), "the toggle key has no default key");
+			context.runOnClient(mc -> {
+				MobCounterConfig.get().enabled = false;
+				toggleKey(mc).setKey(InputConstants.getKey("key.keyboard.m"));
+				net.minecraft.client.KeyMapping.resetMapping();
+			});
 			context.getInput().pressKey(InputConstants.getKey("key.keyboard.m"));
 			context.waitTicks(40);
 			check(context.computeOnClient(mc -> MobCounterConfig.get().enabled), "M did not turn the counter on");
@@ -266,6 +271,11 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 			if (k.getName().equals(id)) return k.saveString();
 		}
 		return "missing";
+	}
+
+	private static net.minecraft.client.KeyMapping toggleKey(net.minecraft.client.Minecraft mc) {
+		for (var k : mc.options.keyMappings) if (k.getName().equals("key.mobcounter.toggle")) return k;
+		throw new AssertionError("toggle key not registered");
 	}
 
 	private static void check(boolean ok, String message) {

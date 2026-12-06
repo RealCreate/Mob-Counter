@@ -152,6 +152,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 
 			// --- Esc while a key button is waiting: unbind (like vanilla); Delete: unbind too ---
+			bindToggleToM(context);
 			context.setScreen(() -> new SettingsScreen(null));
 			context.waitTicks(3);
 			context.clickScreenButton("Show/hide: M");
@@ -165,6 +166,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 				MobCounterClient.toggleKey.setKey(MobCounterClient.toggleKey.getDefaultKey());
 				KeyMapping.resetMapping();
 			});
+			bindToggleToM(context);
 			context.setScreen(() -> new SettingsScreen(null));
 			context.waitTicks(3);
 			context.clickScreenButton("Show/hide: M");
@@ -303,13 +305,23 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 				MobCounterConfig cfg = MobCounterConfig.get();
 				cfg.espEnabled = true; cfg.espOutline = true; cfg.espTracers = true; cfg.espBoxes = true;
 			});
+			// ESP mobs count as glowing for the game (and for Sodium / Entity Culling, which check the same thing).
+			check(context.computeOnClient(mc -> {
+				for (var e : mc.level.entitiesForRendering()) {
+					if (MobEsp.outlineColor(e) != 0) return mc.shouldEntityAppearGlowing(e);
+				}
+				return false;
+			}), "an ESP mob is reported as glowing to the game");
 			context.runOnClient(mc -> MobCounterConfig.get().espEnabled = false);
 
-			// --- Dimension change ---
+			// --- Dimension change (a marker from the lag finder must not follow you) ---
+			context.runOnClient(mc -> Marker.set(new Marker.Target(new net.minecraft.world.phys.Vec3(500, 70, 500),
+					new net.minecraft.world.phys.AABB(499, 69, 499, 501, 71, 501), net.minecraft.network.chat.Component.literal("test"), 0xFFFF5555, 8)));
 			sp.getServer().runCommand("execute in minecraft:the_nether run tp @p 0 120 0");
 			context.waitTicks(60);
 			context.takeScreenshot("edge-16-after-going-to-nether");
 			check(context.computeOnClient(mc -> MobScanner.total()) == 0, "no stale mobs after changing dimension");
+			check(context.computeOnClient(mc -> Marker.get() == null), "the marker is cleared after changing dimension");
 
 			// --- Death and respawn ---
 			sp.getServer().runCommand("effect clear @p");
@@ -484,5 +496,13 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(pos[0], pos[1]);
 		// Look the left button up by name: it is 0 on 26.2 (GLFW) but 1 on 26.3 (SDL).
 		context.getInput().pressMouse(InputConstants.getKey("key.mouse.left").getValue());
+	}
+
+	/** The toggle key has no default any more; the key tests bind it to M first. */
+	private static void bindToggleToM(ClientGameTestContext context) {
+		context.runOnClient(mc -> {
+			MobCounterClient.toggleKey.setKey(InputConstants.getKey("key.keyboard.m"));
+			KeyMapping.resetMapping();
+		});
 	}
 }

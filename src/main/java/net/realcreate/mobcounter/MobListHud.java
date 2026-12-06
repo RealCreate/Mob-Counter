@@ -81,7 +81,8 @@ public final class MobListHud {
 		List<MobScanner.Group> rows = groups;
 		int hidden = 0;
 		if (groups.size() > maxRows) {
-			rows = groups.subList(0, maxRows - 1);
+			// One line is kept for "+N more types" (with room for a single line only, that is all that shows).
+			rows = groups.subList(0, Math.max(0, maxRows - 1));
 			hidden = groups.size() - rows.size();
 		}
 
@@ -152,7 +153,7 @@ public final class MobListHud {
 
 		int rowH = rowHeight(font);
 		if (l.rows().isEmpty()) {
-			graphics.text(font, none(), tx, ty, GRAY, true);
+			graphics.text(font, l.hiddenTypes() > 0 ? more(l.hiddenTypes()) : none(), tx, ty, GRAY, true);
 			return;
 		}
 
@@ -272,6 +273,57 @@ public final class MobListHud {
 		return true;
 	}
 
+	/** A head's prepared model, reused for a while instead of being rebuilt every frame. */
+	private record CachedHead(EntityRenderState state, long madeAt) {}
+
+	/**
+	 * Prepared head models per mob. Rebuilding a mob's model state every frame for every row is wasted work,
+	 * and model/animation mods (EMF/ETF and the like) can react badly to a mob being "rendered" extra times,
+	 * so each head is rebuilt at most a few times per second. Weak keys: a mob that is gone is forgotten.
+	 */
+	private static final Map<Mob, CachedHead> HEADS = new java.util.WeakHashMap<>();
+	private static final long HEAD_REFRESH_NANOS = 250_000_000L;
+
+	private static EntityRenderState headState(Mob mob, float partialTick) {
+		long now = System.nanoTime();
+		CachedHead cached = HEADS.get(mob);
+		if (cached != null && now - cached.madeAt() < HEAD_REFRESH_NANOS) return cached.state();
+		EntityRenderState state = makeHeadState(mob, partialTick);
+		HEADS.put(mob, new CachedHead(state, now));
+		return state;
+	}
+
+	private static EntityRenderState makeHeadState(Mob mob, float partialTick) {
+		HeadTweak tweak = tweak(mob);
+		Minecraft client = Minecraft.getInstance();
+		@SuppressWarnings("unchecked")
+		EntityRenderer<? super Mob, ?> renderer = (EntityRenderer<? super Mob, ?>) client.getEntityRenderDispatcher().getRenderer(mob);
+		EntityRenderState state = renderer.createRenderState(mob, partialTick);
+		state.shadowPieces.clear();
+		state.outlineColor = 0;
+		state.nameTag = null;
+
+		float modelScale = 1.0f;
+		if (state instanceof LivingEntityRenderState living) {
+			modelScale = living.scale;
+			living.bodyRot = 180.0f;
+			living.yRot = tweak != null ? tweak.headYaw() : 0.0f;
+			living.xRot = 0.0f;
+			living.scale = 1.0f;
+			// A still pose: no swinging legs, no red hurt flash, not falling over, not upside down.
+			living.walkAnimationSpeed = 0.0f;
+			living.walkAnimationPos = 0.0f;
+			living.deathTime = 0.0f;
+			living.hasRedOverlay = false;
+			living.isUpsideDown = false;
+			living.boundingBoxWidth /= modelScale;
+			living.boundingBoxHeight /= modelScale;
+			living.eyeHeight /= modelScale;
+		}
+
+		return state;
+	}
+
 	/**
 	 * Draws a mob zoomed in on its head, facing the viewer. Uses the same picture-in-picture
 	 * entity renderer as the player model in the inventory, clipped to a small square.
@@ -286,31 +338,7 @@ public final class MobListHud {
 			}
 		}
 		try {
-			Minecraft client = Minecraft.getInstance();
-			@SuppressWarnings("unchecked")
-			EntityRenderer<? super Mob, ?> renderer = (EntityRenderer<? super Mob, ?>) client.getEntityRenderDispatcher().getRenderer(mob);
-			EntityRenderState state = renderer.createRenderState(mob, partialTick);
-			state.shadowPieces.clear();
-			state.outlineColor = 0;
-			state.nameTag = null;
-
-			float modelScale = 1.0f;
-			if (state instanceof LivingEntityRenderState living) {
-				modelScale = living.scale;
-				living.bodyRot = 180.0f;
-				living.yRot = tweak != null ? tweak.headYaw() : 0.0f;
-				living.xRot = 0.0f;
-				living.scale = 1.0f;
-				// A still pose: no swinging legs, no red hurt flash, not falling over, not upside down.
-				living.walkAnimationSpeed = 0.0f;
-				living.walkAnimationPos = 0.0f;
-				living.deathTime = 0.0f;
-				living.hasRedOverlay = false;
-				living.isUpsideDown = false;
-				living.boundingBoxWidth /= modelScale;
-				living.boundingBoxHeight /= modelScale;
-				living.eyeHeight /= modelScale;
-			}
+			EntityRenderState state = headState(mob, partialTick);
 
 			// Rough size of the head in blocks, used to zoom so the head fills the square.
 			float headSize = Math.max(0.4f, Math.max(

@@ -108,9 +108,14 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 			log("info panel: " + info);
 			check(info != null && info.stream().anyMatch(l -> l.startsWith("Has: 32× Iron Ingot")), "info panel shows the chest's contents");
 
-			// --- Opening a found chest stops highlighting it ---
+			// --- Inside a found chest, the slots with the searched item are marked ---
 			open(context, single);
+			int marked = context.computeOnClient(mc -> countMarkedSlots(mc));
+			context.takeScreenshot("chest-04b-searched-item-marked-in-chest");
+			check(marked == 1, "inside the chest, the iron slot is marked (" + marked + " marked)");
 			close(context);
+
+			// --- Opening a found chest stops highlighting it ---
 			check(context.computeOnClient(mc -> ChestHighlights.entries().size() == 1), "opening a found chest un-highlights it");
 
 			// --- Save and load ---
@@ -121,6 +126,32 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 				return back != null && back.items().size() == 3 && ChestTracker.records(mc.level).size() == 2;
 			}), "remembered chests come back after saving and loading (with the shulker box contents)");
 			check(context.computeOnClient(mc -> ChestTracker.search(mc, "diamond").size() == 1), "shulker box contents survive saving");
+
+			// --- Searching for something inside a shulker box marks the shulker box ---
+			context.setScreen(() -> new ChestSearchScreen(null));
+			context.waitTicks(3);
+			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchAndPick("diamond"));
+			context.waitTicks(3);
+			open(context, single);
+			int shulkerMarked = context.computeOnClient(mc -> countMarkedSlots(mc));
+			context.takeScreenshot("chest-04c-shulker-with-diamonds-marked");
+			check(shulkerMarked == 1, "the shulker box holding diamonds is marked (" + shulkerMarked + " marked)");
+			close(context);
+			check(context.computeOnClient(mc -> ChestHighlights.searched() == null), "the search mark ends once the last found chest was opened");
+
+			// --- Copper chests stay remembered when they oxidise ---
+			BlockPos copper = me.offset(-4, 0, 3);
+			sp.getServer().runCommand("setblock " + xyz(copper) + " copper_chest[facing=north]{Items:[{Slot:0b,id:\"minecraft:emerald\",count:3}]}");
+			context.waitTicks(5);
+			open(context, copper);
+			close(context);
+			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, copper) != null), "copper chest remembered");
+			sp.getServer().runCommand("setblock " + xyz(copper) + " oxidized_copper_chest[facing=north]");
+			context.waitTicks(30);
+			ChestTracker.Record oxidised = context.computeOnClient(mc -> ChestTracker.find(mc.level, copper));
+			check(oxidised != null && oxidised.blockId.equals("minecraft:oxidized_copper_chest"), "an oxidised copper chest is still remembered (with the new look)");
+			sp.getServer().runCommand("setblock " + xyz(copper) + " air");
+			context.waitTicks(30);
 
 			// --- Xaero: all remembered chests on the world map ---
 			if (XaeroBridge.PRESENT) {
@@ -153,6 +184,14 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> ChestTracker.forgetAll());
 			context.runOnClient(mc -> ChestTracker.saveNow());
 		}
+	}
+
+	/** How many slots of the open container screen are marked as holding the searched item. */
+	private static int countMarkedSlots(Minecraft mc) {
+		if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return -1;
+		int n = 0;
+		for (var slot : screen.getMenu().slots) if (ChestHighlights.slotMatches(slot)) n++;
+		return n;
 	}
 
 	private static String xyz(BlockPos p) {

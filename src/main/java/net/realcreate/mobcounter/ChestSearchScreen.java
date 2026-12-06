@@ -253,12 +253,12 @@ public class ChestSearchScreen extends Screen {
 			int n = r.count(hit.item());
 			entries.add(new ChestHighlights.Entry(r, (n > 0 ? n + "× " : "") + name));
 		}
-		ChestHighlights.show(this.minecraft, entries);
+		ChestHighlights.show(this.minecraft, entries, hit.item());
 		this.minecraft.gui.setScreen(null);
 	}
 
 	private void pickContainer(ChestTracker.Record r) {
-		ChestHighlights.show(this.minecraft, List.of(new ChestHighlights.Entry(r, r.title().isEmpty() ? "Container" : r.title())));
+		ChestHighlights.show(this.minecraft, List.of(new ChestHighlights.Entry(r, r.displayTitle())));
 		this.minecraft.gui.setScreen(null);
 	}
 
@@ -461,13 +461,22 @@ public class ChestSearchScreen extends Screen {
 
 	private void drawRecord(GuiGraphicsExtractor graphics, ChestTracker.Record r, int y, Vec3 me) {
 		graphics.item(r.icon(), contentLeft, y + 1);
-		String title = r.title().isEmpty() ? "Container" : r.title();
-		String pos = r.pos().getX() + " " + r.pos().getY() + " " + r.pos().getZ();
-		graphics.text(this.font, Component.literal(title).append(Component.literal("  " + pos).withStyle(ChatFormatting.DARK_GRAY)),
-				contentLeft + 20, y + 6, Ui.WHITE, true);
 		double d = Math.sqrt(r.center().distanceToSqr(me));
 		Component right = Component.translatable("mobcounter.chests.record", r.merged().size(), Math.round(d), ChestTracker.ago(r.updated()));
-		graphics.text(this.font, right, contentLeft + contentW - this.font.width(right), y + 6, Ui.GRAY, true);
+		int rightX = contentLeft + contentW - this.font.width(right);
+		graphics.text(this.font, right, rightX, y + 6, Ui.GRAY, true);
+		// Name and position on the left, shortened with "..." so a long name never runs into the right part.
+		String pos = r.pos().getX() + " " + r.pos().getY() + " " + r.pos().getZ();
+		int room = rightX - 8 - (contentLeft + 20);
+		Component left = Component.literal(r.displayTitle()).append(Component.literal("  " + pos).withStyle(ChatFormatting.DARK_GRAY));
+		if (this.font.width(left) > room) {
+			String title = r.displayTitle();
+			int titleRoom = room - this.font.width("...  " + pos);
+			left = titleRoom > 20
+					? Component.literal(this.font.plainSubstrByWidth(title, titleRoom) + "...").append(Component.literal("  " + pos).withStyle(ChatFormatting.DARK_GRAY))
+					: Component.literal(this.font.plainSubstrByWidth(title, Math.max(0, room - this.font.width("..."))) + "...");
+		}
+		graphics.text(this.font, left, contentLeft + 20, y + 6, Ui.WHITE, true);
 	}
 
 	private List<Component> itemTooltip(ChestTracker.ItemHit hit, Vec3 me) {
@@ -484,7 +493,7 @@ public class ChestSearchScreen extends Screen {
 
 	private List<Component> containerTooltip(ChestTracker.Record r) {
 		List<Component> lines = new ArrayList<>();
-		lines.add(Component.literal(r.title().isEmpty() ? "Container" : r.title()).withStyle(ChatFormatting.WHITE));
+		lines.add(Component.literal(r.displayTitle()).withStyle(ChatFormatting.WHITE));
 		List<ItemStack> items = r.merged();
 		if (items.isEmpty()) lines.add(Component.translatable("mobcounter.chests.empty").withStyle(ChatFormatting.GRAY));
 		for (int i = 0; i < Math.min(10, items.size()); i++) {

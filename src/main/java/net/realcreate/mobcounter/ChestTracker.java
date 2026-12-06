@@ -13,6 +13,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -62,7 +63,7 @@ public final class ChestTracker {
 	public static final class Record {
 		final BlockPos pos;
 		@Nullable BlockPos other;
-		final String blockId;
+		String blockId;
 		String title;
 		long updated;
 		List<ItemStack> items;
@@ -86,6 +87,11 @@ public final class ChestTracker {
 
 		public String title() {
 			return title;
+		}
+
+		/** The title, or "Container" (translated) for a container without a name. */
+		public String displayTitle() {
+			return title.isEmpty() ? I18n.get("mobcounter.chests.container") : title;
 		}
 
 		public long updated() {
@@ -295,11 +301,16 @@ public final class ChestTracker {
 			if (!level.hasChunk(r.pos.getX() >> 4, r.pos.getZ() >> 4)) continue;
 			BlockEntity be = level.getBlockEntity(r.pos);
 			String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(r.pos).getBlock()).toString();
-			if (!(be instanceof Container) || !id.equals(r.blockId)) {
+			if (!(be instanceof Container) || !sameKind(id, r.blockId)) {
 				it.remove();
 				ChestHighlights.onRemoved(r);
 				removed++;
 				continue;
+			}
+			if (!id.equals(r.blockId)) {
+				// Same container in a new state (a copper chest that oxidised or was waxed): keep it, update the icon.
+				r.blockId = id;
+				removed++;
 			}
 			if (r.other != null && level.hasChunk(r.other.getX() >> 4, r.other.getZ() >> 4)
 					&& !(level.getBlockEntity(r.other) instanceof Container)) {
@@ -309,6 +320,21 @@ public final class ChestTracker {
 		}
 		if (removed > 0) markDirty();
 		return removed;
+	}
+
+	/** Copper chest stages ("exposed_", "waxed_weathered_"...) are the same container. */
+	private static final java.util.regex.Pattern COPPER_STAGE = java.util.regex.Pattern.compile("(waxed_)?(exposed_|weathered_|oxidized_)?");
+
+	static boolean sameKind(String a, String b) {
+		return a.equals(b) || baseId(a).equals(baseId(b));
+	}
+
+	private static String baseId(String id) {
+		int colon = id.indexOf(':');
+		String ns = id.substring(0, colon + 1), path = id.substring(colon + 1);
+		var m = COPPER_STAGE.matcher(path);
+		if (m.lookingAt() && path.substring(m.end()).startsWith("copper")) path = path.substring(m.end());
+		return ns + path;
 	}
 
 	/** Forgets every container in the current world (all dimensions). */
@@ -511,9 +537,9 @@ public final class ChestTracker {
 	/** "5 min ago", "2 h ago", "3 days ago". */
 	static String ago(long millis) {
 		long s = Math.max(0, (System.currentTimeMillis() - millis) / 1000);
-		if (s < 60) return "just now";
-		if (s < 3600) return (s / 60) + " min ago";
-		if (s < 86400) return (s / 3600) + " h ago";
-		return (s / 86400) + (s / 86400 == 1 ? " day ago" : " days ago");
+		if (s < 60) return I18n.get("mobcounter.ago.now");
+		if (s < 3600) return I18n.get("mobcounter.ago.min", s / 60);
+		if (s < 86400) return I18n.get("mobcounter.ago.hours", s / 3600);
+		return I18n.get(s / 86400 == 1 ? "mobcounter.ago.day" : "mobcounter.ago.days", s / 86400);
 	}
 }

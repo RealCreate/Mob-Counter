@@ -54,7 +54,8 @@ public final class MobCounterConfig {
 	/** The profile every config starts with. */
 	public static final String DEFAULT_PROFILE = "Default";
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
-	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown");
+	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown",
+			"otherPanelChecked", "toggleKeyChecked");
 
 	private static MobCounterConfig instance = new MobCounterConfig();
 	/** Message for the player about a broken config file, shown once in chat; null if all was fine. */
@@ -122,6 +123,10 @@ public final class MobCounterConfig {
 
 	/** Whether the "press M to show the counter" chat hint has been shown. */
 	public boolean welcomeShown = false;
+	/** Whether the info panel was already switched off once because Jade/WTHIT/Hwyla is installed. */
+	public boolean otherPanelChecked = false;
+	/** Whether the old default toggle key (M) was checked for clashes with other mods (Xaero's World Map). */
+	public boolean toggleKeyChecked = false;
 
 	// --- ESP ---
 	public boolean espEnabled = false;

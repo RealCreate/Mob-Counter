@@ -173,7 +173,9 @@ final class InfoPanel {
 		double maxSq = block.getType() == HitResult.Type.MISS ? REACH * REACH : block.getLocation().distanceToSqr(eye);
 		AABB area = viewer.getBoundingBox().expandTowards(look.scale(REACH)).inflate(1.0);
 		EntityHitResult entity = ProjectileUtil.getEntityHitResult(viewer, eye, end, area,
-				e -> !e.isSpectator() && e.isPickable() && e != client.player, maxSq);
+				// Invisible mobs and players are skipped like in Jade (unless you can see them, e.g. a teammate).
+				e -> !e.isSpectator() && e.isPickable() && e != client.player
+						&& (client.player == null || !e.isInvisibleTo(client.player)), maxSq);
 		if (entity != null) return entity;
 		return block.getType() == HitResult.Type.MISS ? null : block;
 	}

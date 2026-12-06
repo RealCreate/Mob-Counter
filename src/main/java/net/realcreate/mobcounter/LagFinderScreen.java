@@ -88,10 +88,12 @@ public class LagFinderScreen extends Screen {
 			graphics.text(this.font, count, left + 24 - this.font.width(count), y + 1, color, true);
 			long distance = Math.round(Math.hypot(r.avgX() - px, r.avgZ() - pz));
 			Component where = Component.translatable("mobcounter.lag.where", (int) r.avgX(), (int) r.avgY(), (int) r.avgZ(), distance);
-			graphics.text(this.font, where, left + 30, y + 1, Ui.WHITE, true);
+			int room = textRight - (left + 30);
+			String whereText = where.getString();
+			if (this.font.width(whereText) > room) whereText = this.font.plainSubstrByWidth(whereText, room - this.font.width("...")) + "...";
+			graphics.text(this.font, whereText, left + 30, y + 1, Ui.WHITE, true);
 			Component types = r.topTypesText(3);
 			String typesText = types.getString();
-			int room = textRight - (left + 30);
 			if (this.font.width(typesText) > room) typesText = this.font.plainSubstrByWidth(typesText, room - this.font.width("...")) + "...";
 			graphics.text(this.font, typesText, left + 30, y + 10, Ui.GRAY, false);
 		}

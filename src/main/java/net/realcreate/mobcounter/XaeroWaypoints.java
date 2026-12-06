@@ -24,6 +24,12 @@ final class XaeroWaypoints {
 	/** More than this many remembered containers on the world map would only be clutter. */
 	private static final int MAX_ALL = 2000;
 
+	/**
+	 * The group the found waypoints were last put in. After a dimension change the current group is another
+	 * one, so the old group is emptied too (otherwise its waypoints would still be there when you come back).
+	 */
+	private static ThirdPartyWaypoints lastFoundGroup;
+
 	private XaeroWaypoints() {}
 
 	/** Our group of waypoints in the world (dimension) the minimap shows now, or null if it isn't ready yet. */
@@ -37,8 +43,13 @@ final class XaeroWaypoints {
 
 	static Boolean setFound(List<ChestHighlights.Entry> entries) {
 		ThirdPartyWaypoints g = group(FOUND);
-		if (g == null) return false;
+		if (lastFoundGroup != null && lastFoundGroup != g) {
+			lastFoundGroup.clear();
+			lastFoundGroup = null;
+		}
+		if (g == null) return entries.isEmpty(); // nothing to show anyway: no need to retry
 		g.clear();
+		lastFoundGroup = entries.isEmpty() ? null : g;
 		int i = 0;
 		for (ChestHighlights.Entry e : entries) {
 			BlockPos p = e.record().pos();
@@ -57,7 +68,7 @@ final class XaeroWaypoints {
 		for (ChestTracker.Record r : records) {
 			if (i >= MAX_ALL) break;
 			BlockPos p = r.pos();
-			String name = r.title().isEmpty() ? "Container" : r.title();
+			String name = r.displayTitle();
 			Waypoint wp = new Waypoint(p.getX(), p.getY(), p.getZ(), name, "c", WaypointColor.GRAY, WaypointPurpose.NORMAL);
 			// Only on the world map: dozens of chest waypoints in the world itself would be in the way.
 			wp.setVisibility(WaypointVisibilityType.WORLD_MAP_LOCAL);

@@ -17,7 +17,7 @@
 	"mobcounter.msg.entities_off": "Entity rendering: OFF (all entities hidden)",
 	"mobcounter.msg.welcome": "Mob Counter is installed. Press %s to show the mob counter. More options: Mod Menu → Mob Counter.",
 	"mobcounter.msg.no_key": "(no key set: bind one in Options → Controls)",
-	"mobcounter.msg.key_clash": "Mob Counter: %s is also used by %s. You can change it in the Mob Counter settings or in Controls.",
+	"mobcounter.msg.key_clash": "Mob Counter: the key %s (%s) is also used by %s. You can change it in the Mob Counter settings or in Controls.",
 	"mobcounter.msg.config_problem": "Mob Counter: some settings in mobcounter.json couldn't be read (%s) and were reset. The old file was saved as mobcounter.json.bak.",
 	"mobcounter.hud.title": "Mobs: %s (%s blocks)",
 	"mobcounter.hud.none": "No mobs nearby",
@@ -242,5 +242,14 @@
 	"mobcounter.info_settings.boss.2": "Draw on top",
 	"mobcounter.info_settings.boss.tip": "When boss bars (Wither, Ender Dragon, raids) are at the top of the screen. Move below: the panel moves down under them, so you see both. Hide panel: the panel is hidden while they show. Draw on top: the panel covers them.",
 	"mobcounter.info_settings.move": "Move on screen...",
-	"mobcounter.info_settings.move.tip": "Drag the info panel (or the mob counter) anywhere on screen."
+	"mobcounter.info_settings.move.tip": "Drag the info panel (or the mob counter) anywhere on screen.",
+	"mobcounter.msg.key_moved": "Mob Counter: the show/hide key was M, which %s also uses, so it has been unset. Pick a new key in the Mob Counter settings or in Controls.",
+	"mobcounter.msg.panel_off": "Mob Counter: %s is installed, so Mob Counter's own info panel has been turned off (they would show on top of each other). You can turn it back on in the Mob Counter settings.",
+	"mobcounter.msg.welcome_no_key": "Mob Counter is installed. Turn the mob counter on in Mod Menu → Mob Counter, or set a key for it there or in Controls.",
+	"mobcounter.chests.container": "Container",
+	"mobcounter.ago.now": "just now",
+	"mobcounter.ago.min": "%s min ago",
+	"mobcounter.ago.hours": "%s h ago",
+	"mobcounter.ago.day": "%s day ago",
+	"mobcounter.ago.days": "%s days ago"
 }
