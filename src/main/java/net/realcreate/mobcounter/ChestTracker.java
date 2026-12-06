@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -50,8 +51,8 @@ import java.util.Map;
  * Remembers what is in the chests, barrels, shulker boxes and other containers you open, per world/server
  * and dimension, so you can search for an item later and be shown where it is.
  *
- * <p>Contents are saved when you close the container. Every second, containers in the chunks your game has
- * loaded are checked: if one isn't there any more (broken, replaced), it is forgotten. Changes made by
+ * <p>Contents are saved when you close the container. Every second, the containers near you are checked: one
+ * that is surely gone (broken, replaced) is forgotten; everything else stays remembered. Changes made by
  * hoppers or other players can only be seen when you open the container again, so each one shows how long
  * ago it was checked.
  */
@@ -62,14 +63,19 @@ public final class ChestTracker {
 	 */
 	public static final class Record {
 		final BlockPos pos;
+		/** Dimension id, e.g. "minecraft:the_nether". */
+		final String dim;
 		@Nullable BlockPos other;
 		String blockId;
 		String title;
 		long updated;
 		List<ItemStack> items;
+		/** How many checks in a row found the container missing (it is forgotten only after several). */
+		int missing, otherMissing;
 
-		Record(BlockPos pos, @Nullable BlockPos other, String blockId, String title, long updated, List<ItemStack> items) {
+		Record(BlockPos pos, String dim, @Nullable BlockPos other, String blockId, String title, long updated, List<ItemStack> items) {
 			this.pos = pos;
+			this.dim = dim;
 			this.other = other;
 			this.blockId = blockId;
 			this.title = title;
@@ -79,6 +85,10 @@ public final class ChestTracker {
 
 		public BlockPos pos() {
 			return pos;
+		}
+
+		public String dim() {
+			return dim;
 		}
 
 		public @Nullable BlockPos other() {
@@ -252,6 +262,26 @@ public final class ChestTracker {
 		return map == null ? List.of() : map.values();
 	}
 
+	/** Remembered containers in every dimension of the current world. */
+	public static List<Record> allRecords() {
+		List<Record> all = new ArrayList<>();
+		for (Map<Long, Record> map : worlds.values()) all.addAll(map.values());
+		return all;
+	}
+
+	/** A dimension's name for the screen: "Overworld", "The Nether", "The End", or the id made readable. */
+	static Component dimName(String dim) {
+		return switch (dim) {
+			case "minecraft:overworld" -> Component.translatable("mobcounter.dim.overworld");
+			case "minecraft:the_nether" -> Component.translatable("mobcounter.dim.the_nether");
+			case "minecraft:the_end" -> Component.translatable("mobcounter.dim.the_end");
+			default -> {
+				String path = dim.substring(dim.indexOf(':') + 1).replace('_', ' ');
+				yield Component.literal(path.isEmpty() ? dim : Character.toUpperCase(path.charAt(0)) + path.substring(1));
+			}
+		};
+	}
+
 	/** The record for a block (either half of a double chest), or null. */
 	public static @Nullable Record find(ClientLevel level, BlockPos pos) {
 		Map<Long, Record> map = worlds.get(dimId(level));
@@ -276,7 +306,7 @@ public final class ChestTracker {
 		map.remove(clicked.asLong());
 		if (other != null) map.remove(other.asLong());
 		String blockId = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
-		Record r = new Record(pos.immutable(), other == null ? null : other.immutable(), blockId, title,
+		Record r = new Record(pos.immutable(), dimId(level), other == null ? null : other.immutable(), blockId, title,
 				System.currentTimeMillis(), new ArrayList<>(items));
 		map.put(pos.asLong(), r);
 		ChestHighlights.onOpened(r);
@@ -290,36 +320,67 @@ public final class ChestTracker {
 		return pos.relative(d);
 	}
 
-	/** Forgets containers that are no longer there, in chunks the game has loaded right now. */
+	/**
+	 * A container is only forgotten when it is surely gone: you are near it (so its chunk and block data have
+	 * fully arrived), the block there is no longer a container of the same kind, and that was seen on
+	 * {@link #FORGET_CONFIRM} checks in a row (one second apart). Anything further away is left alone, so the
+	 * remembered containers build up into a database of your whole world.
+	 */
+	static final int FORGET_DISTANCE = 32;
+	static final int FORGET_CONFIRM = 3;
+
+	/** Forgets containers that are no longer there (see above). Returns how many records changed. */
 	static int forgetMissing(ClientLevel level) {
 		Map<Long, Record> map = worlds.get(dimId(level));
-		if (map == null || map.isEmpty()) return 0;
-		int removed = 0;
+		Minecraft client = Minecraft.getInstance();
+		if (map == null || map.isEmpty() || client.player == null) return 0;
+		Vec3 me = client.player.position();
+		int changed = 0;
 		var it = map.values().iterator();
 		while (it.hasNext()) {
 			Record r = it.next();
-			if (!level.hasChunk(r.pos.getX() >> 4, r.pos.getZ() >> 4)) continue;
-			BlockEntity be = level.getBlockEntity(r.pos);
+			if (!near(level, me, r.pos)) continue;
 			String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(r.pos).getBlock()).toString();
-			if (!(be instanceof Container) || !sameKind(id, r.blockId)) {
+			if (stillThere(level, r.pos, id, r.blockId)) {
+				r.missing = 0;
+				if (!id.equals(r.blockId) && level.getBlockEntity(r.pos) instanceof Container) {
+					// Same container in a new state (a copper chest that oxidised or was waxed): keep it, update the icon.
+					r.blockId = id;
+					changed++;
+				}
+			} else if (++r.missing >= FORGET_CONFIRM) {
 				it.remove();
 				ChestHighlights.onRemoved(r);
-				removed++;
+				changed++;
 				continue;
 			}
-			if (!id.equals(r.blockId)) {
-				// Same container in a new state (a copper chest that oxidised or was waxed): keep it, update the icon.
-				r.blockId = id;
-				removed++;
-			}
-			if (r.other != null && level.hasChunk(r.other.getX() >> 4, r.other.getZ() >> 4)
-					&& !(level.getBlockEntity(r.other) instanceof Container)) {
-				r.other = null; // the other half of a double chest was broken
-				removed++;
+			if (r.other != null && near(level, me, r.other)) {
+				String otherId = BuiltInRegistries.BLOCK.getKey(level.getBlockState(r.other).getBlock()).toString();
+				if (stillThere(level, r.other, otherId, r.blockId)) {
+					r.otherMissing = 0;
+				} else if (++r.otherMissing >= FORGET_CONFIRM) {
+					r.other = null; // the other half of a double chest was broken
+					changed++;
+				}
 			}
 		}
-		if (removed > 0) markDirty();
-		return removed;
+		if (changed > 0) markDirty();
+		return changed;
+	}
+
+	private static boolean near(ClientLevel level, Vec3 me, BlockPos pos) {
+		if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) return false;
+		double dx = pos.getX() + 0.5 - me.x, dz = pos.getZ() + 0.5 - me.z;
+		return dx * dx + dz * dz <= FORGET_DISTANCE * FORGET_DISTANCE;
+	}
+
+	/**
+	 * True if the container still seems to be there: a container block entity of the same kind, or the same kind
+	 * of block whose block entity hasn't arrived from the server yet.
+	 */
+	private static boolean stillThere(ClientLevel level, BlockPos pos, String id, String blockId) {
+		if (!sameKind(id, blockId)) return false;
+		return level.getBlockEntity(pos) instanceof Container || level.getBlockState(pos).hasBlockEntity();
 	}
 
 	/** Copper chest stages ("exposed_", "waxed_weathered_"...) are the same container. */
@@ -358,13 +419,22 @@ public final class ChestTracker {
 	 * item (the overview grid).
 	 */
 	public static List<ItemHit> search(Minecraft client, String query) {
+		return search(client, query, false);
+	}
+
+	/**
+	 * Same, in every dimension when {@code allDimensions} is on. A hit's containers are then the ones in this
+	 * dimension first (nearest first), then the other dimensions.
+	 */
+	public static List<ItemHit> search(Minecraft client, String query, boolean allDimensions) {
 		String q = query.trim().toLowerCase(Locale.ROOT);
 		if (client.level == null || client.player == null) return List.of();
 		Vec3 me = client.player.position();
+		String here = dimId(client.level);
 		// Grouped by item kind (same item and same name/enchantments), found quickly through a hash.
 		Map<Integer, List<HitBuilder>> byHash = new HashMap<>();
 		List<HitBuilder> found = new ArrayList<>();
-		for (Record r : records(client.level)) {
+		for (Record r : allDimensions ? allRecords() : records(client.level)) {
 			for (ItemStack s : r.items) {
 				if (matches(s, q)) add(byHash, found, s, r, false);
 				ItemContainerContents inner = s.get(DataComponents.CONTAINER);
@@ -378,7 +448,9 @@ public final class ChestTracker {
 		List<ItemHit> sorted = new ArrayList<>();
 		for (HitBuilder h : found) {
 			List<Record> chests = new ArrayList<>(h.chests);
-			chests.sort(Comparator.comparingDouble(r -> r.center().distanceToSqr(me)));
+			chests.sort(Comparator.<Record>comparingInt(r -> r.dim.equals(here) ? 0 : 1)
+					.thenComparing(r -> r.dim)
+					.thenComparingDouble(r -> r.center().distanceToSqr(me)));
 			sorted.add(new ItemHit(h.item, (int) Math.min(Integer.MAX_VALUE, h.total), chests, h.insideShulker));
 		}
 		sorted.sort(Comparator.<ItemHit>comparingInt(h -> !q.isEmpty() && h.item().getHoverName().getString().toLowerCase(Locale.ROOT).equals(q) ? 0 : 1)
@@ -508,7 +580,7 @@ public final class ChestTracker {
 						for (JsonElement i : o.getAsJsonArray("items")) {
 							ItemStack.CODEC.parse(ops, i).result().ifPresent(items::add);
 						}
-						map.put(pos.asLong(), new Record(pos, other, o.get("block").getAsString(),
+						map.put(pos.asLong(), new Record(pos, dim, other, o.get("block").getAsString(),
 								o.has("title") ? o.get("title").getAsString() : "", o.get("updated").getAsLong(), items));
 					} catch (RuntimeException bad) {
 						MobCounterClient.LOGGER.warn("Skipping a broken chest tracker entry in {}", file);

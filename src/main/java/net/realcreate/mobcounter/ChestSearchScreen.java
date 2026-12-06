@@ -40,6 +40,8 @@ public class ChestSearchScreen extends Screen {
 	private static final int MAX_W = 460;
 	private static String lastQuery = "";
 	private static int tab = TAB_ITEMS;
+	/** Show the containers of every dimension (the whole database), not only the one you are in. */
+	private static boolean allDimensions = false;
 
 	private final @Nullable Screen parent;
 	private final KeyBinder keys = new KeyBinder();
@@ -70,7 +72,7 @@ public class ChestSearchScreen extends Screen {
 		listBottom = bottom - 14;
 
 		if (tab != TAB_SETTINGS) {
-			search = new EditBox(this.font, contentLeft, 30, contentW - 64, 18, Component.translatable("mobcounter.chests.search"));
+			search = new EditBox(this.font, contentLeft, 30, contentW - 64 - 50, 18, Component.translatable("mobcounter.chests.search"));
 			search.setHint(Component.translatable("mobcounter.chests.search_hint"));
 			search.setMaxLength(50);
 			search.setValue(lastQuery);
@@ -80,6 +82,13 @@ public class ChestSearchScreen extends Screen {
 				refresh();
 			});
 			addRenderableWidget(search);
+			addRenderableWidget(Button.builder(scopeLabel(), b -> {
+						allDimensions = !allDimensions;
+						b.setMessage(scopeLabel());
+						scroll = 0;
+						refresh();
+					}).tooltip(Tooltip.create(Component.translatable("mobcounter.chests.scope.tip")))
+					.bounds(contentLeft + contentW - 60 - 50, 29, 46, 20).build());
 			Button clear = addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.clear"), b -> {
 						ChestHighlights.clear();
 						b.active = false;
@@ -132,6 +141,14 @@ public class ChestSearchScreen extends Screen {
 				.bounds(x, y, w, bh).build());
 	}
 
+	private static Component scopeLabel() {
+		return Component.translatable(allDimensions ? "mobcounter.chests.scope.all" : "mobcounter.chests.scope.here");
+	}
+
+	private boolean here(ChestTracker.Record r) {
+		return this.minecraft.level != null && r.dim().equals(ChestTracker.dimId(this.minecraft.level));
+	}
+
 	private String query() {
 		return search == null ? "" : search.getValue();
 	}
@@ -142,9 +159,9 @@ public class ChestSearchScreen extends Screen {
 			containers = List.of();
 			return;
 		}
-		var records = ChestTracker.records(this.minecraft.level);
+		var records = allDimensions ? ChestTracker.allRecords() : ChestTracker.records(this.minecraft.level);
 		remembered = records.size();
-		hits = ChestTracker.search(this.minecraft, query());
+		hits = ChestTracker.search(this.minecraft, query(), allDimensions);
 		totalItems = 0;
 		for (ChestTracker.ItemHit h : hits) totalItems += h.total();
 		Vec3 me = this.minecraft.player.position();
@@ -160,7 +177,10 @@ public class ChestSearchScreen extends Screen {
 				if (holding.contains(r) || r.title().toLowerCase(Locale.ROOT).contains(q)) list.add(r);
 			}
 		}
-		list.sort(Comparator.comparingDouble(r -> r.center().distanceToSqr(me)));
+		String dim = ChestTracker.dimId(this.minecraft.level);
+		list.sort(Comparator.<ChestTracker.Record>comparingInt(r -> r.dim().equals(dim) ? 0 : 1)
+				.thenComparing(ChestTracker.Record::dim)
+				.thenComparingDouble(r -> r.center().distanceToSqr(me)));
 		containers = list;
 	}
 
@@ -249,17 +269,42 @@ public class ChestSearchScreen extends Screen {
 	private void pickItem(ChestTracker.ItemHit hit) {
 		List<ChestHighlights.Entry> entries = new ArrayList<>();
 		String name = hit.item().getHoverName().getString();
+		ChestTracker.Record elsewhere = null;
+		int elsewhereCount = 0;
 		for (ChestTracker.Record r : hit.chests()) {
+			if (!here(r)) {
+				// Only containers in this dimension can be shown in the world; say where the others are.
+				if (elsewhere == null) elsewhere = r;
+				elsewhereCount++;
+				continue;
+			}
 			int n = r.count(hit.item());
 			entries.add(new ChestHighlights.Entry(r, (n > 0 ? n + "× " : "") + name));
 		}
 		ChestHighlights.show(this.minecraft, entries, hit.item());
 		this.minecraft.gui.setScreen(null);
+		if (elsewhere != null && this.minecraft.player != null) {
+			this.minecraft.player.sendOverlayMessage(entries.isEmpty()
+					? Component.translatable("mobcounter.chests.only_in", hit.item().getHoverName(),
+							ChestTracker.dimName(elsewhere.dim()), posText(elsewhere))
+					: Component.translatable("mobcounter.chests.also_in", elsewhereCount));
+		}
 	}
 
 	private void pickContainer(ChestTracker.Record r) {
-		ChestHighlights.show(this.minecraft, List.of(new ChestHighlights.Entry(r, r.displayTitle())));
 		this.minecraft.gui.setScreen(null);
+		if (!here(r)) {
+			if (this.minecraft.player != null) {
+				this.minecraft.player.sendOverlayMessage(Component.translatable("mobcounter.chests.container_in",
+						r.displayTitle(), ChestTracker.dimName(r.dim()), posText(r)));
+			}
+			return;
+		}
+		ChestHighlights.show(this.minecraft, List.of(new ChestHighlights.Entry(r, r.displayTitle())));
+	}
+
+	private static String posText(ChestTracker.Record r) {
+		return r.pos().getX() + " " + r.pos().getY() + " " + r.pos().getZ();
 	}
 
 	/** Search and pick the first item (used by the game test, like typing and pressing Enter). */
@@ -270,6 +315,12 @@ public class ChestSearchScreen extends Screen {
 			refresh();
 		}
 		if (!hits.isEmpty()) pickItem(hits.getFirst());
+	}
+
+	/** Shows every dimension or only this one (game test). */
+	void showAllDimensions(boolean all) {
+		allDimensions = all;
+		rebuildWidgets();
 	}
 
 	/** Switches tab (used by the game test for screenshots). */
@@ -293,6 +344,7 @@ public class ChestSearchScreen extends Screen {
 	static void resetForTest() {
 		lastQuery = "";
 		tab = TAB_ITEMS;
+		allDimensions = false;
 	}
 
 	private void confirmForget() {
@@ -355,7 +407,7 @@ public class ChestSearchScreen extends Screen {
 				this.width / 2, 6, keys.isListening() ? 0xFFFFFF55 : Ui.WHITE);
 		Component sub = !MobCounterConfig.get().chestTracker
 				? Component.translatable("mobcounter.chests.off").withStyle(ChatFormatting.RED)
-				: Component.translatable("mobcounter.chests.summary", remembered);
+				: Component.translatable(allDimensions ? "mobcounter.chests.summary_all" : "mobcounter.chests.summary", remembered);
 		graphics.centeredText(this.font, sub, this.width / 2, 18, Ui.GRAY);
 
 		drawTabs(graphics, mouseX, mouseY);
@@ -383,6 +435,7 @@ public class ChestSearchScreen extends Screen {
 	private @Nullable Component emptyMessage(boolean empty) {
 		if (!empty) return null;
 		if (!query().isBlank()) return Component.translatable("mobcounter.chests.no_match");
+		if (remembered == 0 && !allDimensions && !ChestTracker.allRecords().isEmpty()) return Component.translatable("mobcounter.chests.none_here");
 		return Component.translatable(remembered == 0 ? "mobcounter.chests.none" : "mobcounter.chests.none_here");
 	}
 
@@ -462,11 +515,13 @@ public class ChestSearchScreen extends Screen {
 	private void drawRecord(GuiGraphicsExtractor graphics, ChestTracker.Record r, int y, Vec3 me) {
 		graphics.item(r.icon(), contentLeft, y + 1);
 		double d = Math.sqrt(r.center().distanceToSqr(me));
-		Component right = Component.translatable("mobcounter.chests.record", r.merged().size(), Math.round(d), ChestTracker.ago(r.updated()));
+		Component right = here(r)
+				? Component.translatable("mobcounter.chests.record", r.merged().size(), Math.round(d), ChestTracker.ago(r.updated()))
+				: Component.translatable("mobcounter.chests.record_other", r.merged().size(), ChestTracker.dimName(r.dim()), ChestTracker.ago(r.updated()));
 		int rightX = contentLeft + contentW - this.font.width(right);
 		graphics.text(this.font, right, rightX, y + 6, Ui.GRAY, true);
 		// Name and position on the left, shortened with "..." so a long name never runs into the right part.
-		String pos = r.pos().getX() + " " + r.pos().getY() + " " + r.pos().getZ();
+		String pos = posText(r);
 		int room = rightX - 8 - (contentLeft + 20);
 		Component left = Component.literal(r.displayTitle()).append(Component.literal("  " + pos).withStyle(ChatFormatting.DARK_GRAY));
 		if (this.font.width(left) > room) {
@@ -483,9 +538,20 @@ public class ChestSearchScreen extends Screen {
 		List<Component> lines = new ArrayList<>();
 		lines.add(hit.item().getHoverName().copy().withStyle(ChatFormatting.WHITE));
 		lines.add(Component.translatable("mobcounter.chests.total", String.format(Locale.ROOT, "%,d", hit.total())).withStyle(ChatFormatting.GRAY));
-		double d = Math.sqrt(hit.chests().getFirst().center().distanceToSqr(me));
-		lines.add(Component.translatable(hit.chests().size() == 1 ? "mobcounter.chests.in_one" : "mobcounter.chests.in_many",
-				hit.chests().size(), Math.round(d)).withStyle(ChatFormatting.GRAY));
+		// Where it is: this dimension (with the distance), then each other dimension.
+		java.util.Map<String, Integer> perDim = new java.util.LinkedHashMap<>();
+		List<ChestTracker.Record> hereList = new ArrayList<>();
+		for (ChestTracker.Record r : hit.chests()) {
+			if (here(r)) hereList.add(r);
+			else perDim.merge(r.dim(), 1, Integer::sum);
+		}
+		if (!hereList.isEmpty()) {
+			double d = Math.sqrt(hereList.getFirst().center().distanceToSqr(me));
+			lines.add(Component.translatable(hereList.size() == 1 ? "mobcounter.chests.in_one" : "mobcounter.chests.in_many",
+					hereList.size(), Math.round(d)).withStyle(ChatFormatting.GRAY));
+		}
+		perDim.forEach((dim, n) -> lines.add(Component.translatable("mobcounter.chests.in_dim", ChestTracker.dimName(dim), n)
+				.withStyle(ChatFormatting.DARK_AQUA)));
 		if (hit.insideShulker()) lines.add(Component.translatable("mobcounter.chests.in_shulker").withStyle(ChatFormatting.LIGHT_PURPLE));
 		lines.add(Component.translatable("mobcounter.chests.click").withStyle(ChatFormatting.GREEN));
 		return lines;
@@ -494,6 +560,7 @@ public class ChestSearchScreen extends Screen {
 	private List<Component> containerTooltip(ChestTracker.Record r) {
 		List<Component> lines = new ArrayList<>();
 		lines.add(Component.literal(r.displayTitle()).withStyle(ChatFormatting.WHITE));
+		if (!here(r)) lines.add(ChestTracker.dimName(r.dim()).copy().append(" · " + posText(r)).withStyle(ChatFormatting.DARK_AQUA));
 		List<ItemStack> items = r.merged();
 		if (items.isEmpty()) lines.add(Component.translatable("mobcounter.chests.empty").withStyle(ChatFormatting.GRAY));
 		for (int i = 0; i < Math.min(10, items.size()); i++) {

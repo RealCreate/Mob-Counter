@@ -170,15 +170,55 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 
 			// --- Break the single chest: it is forgotten once the game notices it's gone ---
 			sp.getServer().runCommand("setblock " + xyz(single) + " air");
-			context.waitTicks(30);
+			context.waitTicks(80);
 			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, single) == null), "a broken chest is forgotten");
 			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, left) != null), "the other chest is still remembered");
 
 			// --- Break one half of the double chest: it becomes a single chest record ---
 			sp.getServer().runCommand("setblock " + xyz(right) + " air");
-			context.waitTicks(30);
+			context.waitTicks(80);
 			ChestTracker.Record half = context.computeOnClient(mc -> ChestTracker.find(mc.level, left));
 			check(half != null && half.other() == null, "breaking one half leaves a single chest");
+
+			// --- All dimensions: from the Nether, the Overworld's containers can still be searched ---
+			sp.getServer().runCommand("execute in minecraft:the_nether run tp @p 0 120 0");
+			context.waitTicks(60);
+			check(context.computeOnClient(mc -> ChestTracker.search(mc, "gold", false).isEmpty()), "'Here' in the Nether finds no Overworld gold");
+			List<ChestTracker.ItemHit> gold = context.computeOnClient(mc -> ChestTracker.search(mc, "gold", true));
+			check(gold.size() == 1 && gold.getFirst().chests().getFirst().dim().equals("minecraft:overworld"),
+					"'All' in the Nether finds the Overworld gold");
+			context.setScreen(() -> new ChestSearchScreen(null));
+			context.waitTicks(3);
+			context.runOnClient(mc -> {
+				ChestSearchScreen screen = (ChestSearchScreen) mc.gui.screen();
+				screen.showAllDimensions(true);
+			});
+			context.waitTicks(2);
+			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchFor(""));
+			context.waitTicks(3);
+			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).showTab(1));
+			context.waitTicks(3);
+			context.takeScreenshot("chest-07-containers-all-dimensions-from-nether");
+			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).showTab(0));
+			context.waitTicks(3);
+			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchAndPick("gold"));
+			context.waitTicks(3);
+			context.takeScreenshot("chest-08-picked-item-in-other-dimension");
+			check(context.computeOnClient(mc -> ChestHighlights.entries().isEmpty() && mc.gui.screen() == null),
+					"picking an item that is only in another dimension highlights nothing here (and says where it is)");
+			context.runOnClient(mc -> ChestSearchScreen.resetForTest());
+			sp.getServer().runCommand("execute in minecraft:overworld run tp @p " + xyz(me) + " 0 30");
+			context.waitTicks(60);
+
+			// --- A container you are far away from is never forgotten; it is once you come back and it's gone ---
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~80 ~ ~");
+			context.waitTicks(40);
+			sp.getServer().runCommand("setblock " + xyz(left) + " air");
+			context.waitTicks(80);
+			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, left) != null), "a far-away container stays remembered");
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~-80 ~ ~");
+			context.waitTicks(100);
+			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, left) == null), "back near it, a container that is gone is forgotten");
 
 			context.runOnClient(mc -> ChestHighlights.clear());
 			context.runOnClient(mc -> ChestTracker.forgetAll());
