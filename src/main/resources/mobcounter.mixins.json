@@ -9,6 +9,7 @@
 		"EntityRenderDispatcherMixin",
 		"EntityRendererMixin",
 		"GameRendererMixin",
+		"KeyMappingMixin",
 		"MinecraftMixin"
 	],
 	"injectors": {

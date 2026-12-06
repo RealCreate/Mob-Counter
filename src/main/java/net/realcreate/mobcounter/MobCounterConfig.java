@@ -38,7 +38,7 @@ public final class MobCounterConfig {
 	static final int CURRENT_VERSION = 2;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final Pattern HEX = Pattern.compile("#?[0-9A-Fa-f]{6}");
+	private static final Pattern HEX = Pattern.compile("#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})");
 
 	public static final int[] RANGES = {16, 32, 48, 64, 96, 128};
 	public static final int[] ESP_RANGES = {16, 32, 64, 96, 128, 192, 256};
@@ -51,11 +51,14 @@ public final class MobCounterConfig {
 	public static final int BOSS_BELOW = 0, BOSS_HIDE = 1, BOSS_OVER = 2;
 	/** chestXaero values: no waypoints, waypoints for found containers, and also all containers on the world map. */
 	public static final int XAERO_OFF = 0, XAERO_FOUND = 1, XAERO_ALL = 2;
+	/** chestTracerTarget values: which found container the tracer line points at. */
+	public static final int TRACER_NEAREST = 0, TRACER_FURTHEST = 1, TRACER_MOST = 2, TRACER_FEWEST = 3;
+	public static final String DEFAULT_HIGHLIGHT_COLOR = "#55FF55";
 	/** The profile every config starts with. */
 	public static final String DEFAULT_PROFILE = "Default";
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
 	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown",
-			"otherPanelChecked", "toggleKeyChecked");
+			"otherPanelChecked", "toggleKeyChecked", "keyCombos");
 
 	private static MobCounterConfig instance = new MobCounterConfig();
 	/** Message for the player about a broken config file, shown once in chat; null if all was fine. */
@@ -114,6 +117,12 @@ public final class MobCounterConfig {
 	public int chestHighlightSeconds = 60;
 	/** Xaero's Minimap/World Map waypoints: {@link #XAERO_OFF}, {@link #XAERO_FOUND} or {@link #XAERO_ALL}. */
 	public int chestXaero = XAERO_FOUND;
+	/** Colour of the boxes, labels, tracer and slot marks for found containers ("#RRGGBB" or "#RRGGBBAA"). */
+	public String chestHighlightColor = DEFAULT_HIGHLIGHT_COLOR;
+	/** Keys made of several keys, by key name ("key.mobcounter.toggle"). Not part of profiles, like the keys themselves. */
+	public Map<String, KeyCombo> keyCombos = new LinkedHashMap<>();
+	/** Which found container the tracer points at: {@link #TRACER_NEAREST}, {@link #TRACER_FURTHEST}, {@link #TRACER_MOST} or {@link #TRACER_FEWEST}. */
+	public int chestTracerTarget = TRACER_NEAREST;
 
 	// --- Profiles ---
 	/** Name of the profile the settings above belong to. */
@@ -144,6 +153,24 @@ public final class MobCounterConfig {
 
 	/** Per-mob settings, keyed by mob id (e.g. "minecraft:zombie"). Missing = use the mob type's settings. */
 	public Map<String, MobSetting> mobs = new LinkedHashMap<>();
+
+	/**
+	 * A key made of several keys held together (like Ctrl + B). Saved by the key's name; while a key has a
+	 * combination, its normal Minecraft key is unset (see {@link KeyCombos}).
+	 */
+	public static final class KeyCombo {
+		/** Key names like "key.keyboard.left.control", in the order they were pressed. */
+		public List<String> keys = new ArrayList<>();
+		/** True: the keys must be pressed in this order. False: any order, as long as they are all held. */
+		public boolean ordered = false;
+
+		public KeyCombo() {}
+
+		KeyCombo(List<String> keys, boolean ordered) {
+			this.keys = new ArrayList<>(keys);
+			this.ordered = ordered;
+		}
+	}
 
 	/** Overrides for one kind of mob. */
 	public static final class MobSetting {
@@ -287,6 +314,20 @@ public final class MobCounterConfig {
 		} else {
 			titleColor = normalise(titleColor);
 		}
+
+		if (parseColor(chestHighlightColor) == null) {
+			if (chestHighlightColor != null) problems.add("chestHighlightColor");
+			chestHighlightColor = DEFAULT_HIGHLIGHT_COLOR;
+		} else {
+			chestHighlightColor = normalise(chestHighlightColor);
+		}
+		if (chestTracerTarget < TRACER_NEAREST || chestTracerTarget > TRACER_FEWEST) {
+			problems.add("chestTracerTarget");
+			chestTracerTarget = TRACER_NEAREST;
+		}
+
+		if (keyCombos == null) keyCombos = new LinkedHashMap<>();
+		keyCombos.values().removeIf(k -> k == null || k.keys == null || k.keys.size() < 2 || k.keys.contains(null));
 
 		if (mobs == null) mobs = new LinkedHashMap<>();
 		mobs.forEach((id, m) -> {
@@ -502,6 +543,12 @@ public final class MobCounterConfig {
 		return c != null ? c : 0xFFFFAA00;
 	}
 
+	/** Colour for found containers as 0xAARRGGBB (the alpha is the transparency the player picked). */
+	public int highlightColor() {
+		Integer c = parseColor(chestHighlightColor);
+		return c != null ? c : 0xFF55FF55;
+	}
+
 	// ---------------------------------------------------------------- per mob
 
 	public @Nullable MobSetting mob(String id) {
@@ -537,7 +584,10 @@ public final class MobCounterConfig {
 
 	// ---------------------------------------------------------------- colours
 
-	/** Parses "#RRGGBB" or "RRGGBB" (exactly six hex digits) into an opaque ARGB colour, or null if invalid. */
+	/**
+	 * Parses "#RRGGBB" (solid) or "#RRGGBBAA" (AA = how solid it is: FF solid, 80 half see-through, 00 invisible)
+	 * into an ARGB colour, or null if invalid. The "#" is optional.
+	 */
 	public static @Nullable Integer parseColor(@Nullable String s) {
 		if (s == null) return null;
 		Integer cached = COLOUR_CACHE.get(s);
@@ -545,18 +595,27 @@ public final class MobCounterConfig {
 		String hex = s.trim();
 		if (!HEX.matcher(hex).matches()) return null;
 		if (hex.startsWith("#")) hex = hex.substring(1);
-		int argb = 0xFF000000 | Integer.parseInt(hex, 16);
+		int argb = hex.length() == 6
+				? 0xFF000000 | Integer.parseInt(hex, 16)
+				: (Integer.parseUnsignedInt(hex.substring(6, 8), 16) << 24) | Integer.parseInt(hex.substring(0, 6), 16);
 		if (COLOUR_CACHE.size() > 512) COLOUR_CACHE.clear();
 		COLOUR_CACHE.put(s, argb);
 		return argb;
 	}
 
+	/** "#RRGGBB", ignoring any transparency. */
 	public static String formatColor(int argb) {
 		return String.format("#%06X", argb & 0xFFFFFF);
 	}
 
-	/** "ff8800" -> "#FF8800". Only call with a valid colour. */
+	/** "#RRGGBB" for a solid colour, "#RRGGBBAA" for a see-through one. */
+	public static String formatArgb(int argb) {
+		int a = argb >>> 24;
+		return a == 0xFF ? formatColor(argb) : String.format("#%06X%02X", argb & 0xFFFFFF, a);
+	}
+
+	/** "ff8800" -> "#FF8800", "ff880080" -> "#FF880080", "ff8800ff" -> "#FF8800". Only call with a valid colour. */
 	private static String normalise(String colour) {
-		return formatColor(parseColor(colour));
+		return formatArgb(parseColor(colour));
 	}
 }

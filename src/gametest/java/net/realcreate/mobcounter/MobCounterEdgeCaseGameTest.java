@@ -16,6 +16,7 @@ import net.minecraft.world.entity.EntityTypes;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -180,6 +181,9 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			});
 			context.setScreen(() -> null);
 
+			// --- Key combinations: hold Ctrl and B together while setting the key, then use them in game ---
+			keyComboTests(context);
+
 			// --- Colour picker: Cancel keeps; invalid hex greys out Done ---
 			AtomicReference<String> got = new AtomicReference<>("(not called)");
 			context.setScreen(() -> new ColourPickerScreen(null, Component.literal("Colour: test"), "#FF0000", false, c -> got.set(String.valueOf(c))));
@@ -198,7 +202,21 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.waitTicks(2);
 			context.clickScreenButton("gui.done");
 			context.waitTicks(2);
-			check(got.get().equals("#00FF00"), "colour picker Done returns the typed colour");
+			check(got.get().equals("#00FF00"), "colour picker gives the solid colour as #RRGGBB (got " + got.get() + ")");
+			// Transparency: #RRGGBBAA in the hex box comes back as #RRGGBBAA, and 50% shows on the slider.
+			context.setScreen(() -> new ColourPickerScreen(null, Component.literal("Colour: test"), "#FF000080", false, c -> got.set(String.valueOf(c))));
+			context.waitTicks(3);
+			check(context.computeOnClient(mc -> findButtonText(mc, "Transparency")).equals("Transparency: 50%"), "transparency slider shows 50% for alpha 80 (got "
+					+ context.computeOnClient(mc -> findButtonText(mc, "Transparency")) + ")");
+			context.takeScreenshot("edge-11b-colour-picker-transparent");
+			context.runOnClient(mc -> findEditBox(mc).setValue("#00FF0040"));
+			context.waitTicks(2);
+			context.clickScreenButton("gui.done");
+			context.waitTicks(2);
+			check(got.get().equals("#00FF0040"), "colour picker keeps the transparency (got " + got.get() + ")");
+			check(MobCounterConfig.parseColor("#00FF0040") == 0x4000FF00, "#RRGGBBAA parses to ARGB 0x4000FF00");
+			check(MobCounterConfig.parseColor("#00ff00") == 0xFF00FF00, "#RRGGBB is solid");
+			check(MobCounterConfig.parseColor("#00FF004") == null, "7 hex digits is not a colour");
 
 			// --- Reset to defaults asks first ---
 			context.runOnClient(mc -> {
@@ -440,6 +458,23 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			checkFits(context, "Info panel settings at " + tag + " (" + gui + ")");
 			context.takeScreenshot("edge-24-info-settings-" + tag);
+			context.setScreen(() -> new MainMenuScreen(null));
+			context.waitTicks(3);
+			checkFits(context, "Main menu at " + tag + " (" + gui + ")");
+			context.takeScreenshot("edge-25-main-menu-" + tag);
+			context.setScreen(() -> new FeaturesScreen(null, false));
+			context.waitTicks(3);
+			checkFits(context, "Mob alerts & more at " + tag + " (" + gui + ")");
+			context.takeScreenshot("edge-26-mob-extras-" + tag);
+			context.setScreen(() -> new ChestSearchScreen(null, ChestSearchScreen.TAB_SETTINGS));
+			context.waitTicks(3);
+			checkFits(context, "Chest tracker settings at " + tag + " (" + gui + ")");
+			context.takeScreenshot("edge-27-chest-settings-" + tag);
+			context.runOnClient(mc -> ChestSearchScreen.resetForTest());
+			context.setScreen(() -> new KeyHelpScreen(null));
+			context.waitTicks(3);
+			checkFits(context, "Key help at " + tag + " (" + gui + ")");
+			context.takeScreenshot("edge-28-key-help-" + tag);
 		}
 		context.setScreen(() -> null);
 		context.runOnClient(mc -> mc.options.guiScale().set(0));
@@ -459,6 +494,96 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			return null;
 		});
 		check(outside == null, what + ": everything fits on screen" + (outside == null ? "" : " (outside: " + outside + ")"));
+		// No two buttons on top of each other (like "Alert mobs..." running into the Profiles row in 1.8.4).
+		String overlap = context.computeOnClient(mc -> {
+			List<AbstractWidget> widgets = new ArrayList<>();
+			for (GuiEventListener l : mc.gui.screen().children()) {
+				if (l instanceof AbstractWidget a && a.visible) widgets.add(a);
+			}
+			for (int i = 0; i < widgets.size(); i++) {
+				for (int j = i + 1; j < widgets.size(); j++) {
+					AbstractWidget a = widgets.get(i), b = widgets.get(j);
+					if (a.getX() < b.getX() + b.getWidth() && b.getX() < a.getX() + a.getWidth()
+							&& a.getY() < b.getY() + b.getHeight() && b.getY() < a.getY() + a.getHeight()) {
+						return "\"" + a.getMessage().getString() + "\" and \"" + b.getMessage().getString() + "\"";
+					}
+				}
+			}
+			return null;
+		});
+		check(overlap == null, what + ": no buttons overlap" + (overlap == null ? "" : " (" + overlap + ")"));
+	}
+
+	/**
+	 * Key combinations: Ctrl+B set on the show/hide key works when both are held; with "in this order",
+	 * B then Ctrl does nothing but Ctrl then B does. A single key set afterwards replaces the combination.
+	 */
+	private static void keyComboTests(ClientGameTestContext context) {
+		InputConstants.Key ctrl = InputConstants.getKey("key.keyboard.left.control");
+		InputConstants.Key b = InputConstants.getKey("key.keyboard.b");
+		bindToggleToM(context);
+		context.setScreen(() -> new SettingsScreen(null));
+		context.waitTicks(3);
+		context.clickScreenButton("Show/hide: M");
+		context.waitTicks(2);
+		context.getInput().holdKey(ctrl);
+		context.waitTicks(1);
+		context.getInput().holdKey(b);
+		context.waitTicks(2);
+		context.takeScreenshot("edge-10b-settings-recording-combo");
+		context.getInput().releaseKey(b);
+		context.getInput().releaseKey(ctrl);
+		context.waitTicks(2);
+		check(context.computeOnClient(mc -> findButtonText(mc, "Show/hide")).equals("Show/hide: Left Control + B"),
+				"holding Ctrl and B sets a combination (button says " + context.computeOnClient(mc -> findButtonText(mc, "Show/hide")) + ")");
+		check(context.computeOnClient(mc -> MobCounterClient.toggleKey.isUnbound()), "the Minecraft key is unset while there is a combination");
+		context.takeScreenshot("edge-10c-settings-combo-set");
+		context.setScreen(() -> null);
+		context.waitTicks(3);
+
+		boolean before = context.computeOnClient(mc -> MobCounterConfig.get().enabled);
+		context.getInput().holdKey(ctrl);
+		context.waitTicks(2);
+		context.getInput().holdKey(b);
+		context.waitTicks(3);
+		context.getInput().releaseKey(b);
+		context.getInput().releaseKey(ctrl);
+		context.waitTicks(3);
+		check(context.computeOnClient(mc -> MobCounterConfig.get().enabled) != before, "Ctrl + B in game shows/hides the counter");
+
+		// B alone does nothing.
+		context.getInput().pressKey(b);
+		context.waitTicks(3);
+		check(context.computeOnClient(mc -> MobCounterConfig.get().enabled) != before, "B alone does nothing");
+
+		// In this order: B then Ctrl does nothing, Ctrl then B works.
+		context.runOnClient(mc -> KeyCombos.toggleOrdered(MobCounterClient.toggleKey));
+		context.getInput().holdKey(b);
+		context.waitTicks(2);
+		context.getInput().holdKey(ctrl);
+		context.waitTicks(3);
+		context.getInput().releaseKey(ctrl);
+		context.getInput().releaseKey(b);
+		context.waitTicks(3);
+		check(context.computeOnClient(mc -> MobCounterConfig.get().enabled) != before, "in-order combination: B then Ctrl does nothing");
+		context.getInput().holdKey(ctrl);
+		context.waitTicks(2);
+		context.getInput().holdKey(b);
+		context.waitTicks(3);
+		context.getInput().releaseKey(b);
+		context.getInput().releaseKey(ctrl);
+		context.waitTicks(3);
+		check(context.computeOnClient(mc -> MobCounterConfig.get().enabled) == before, "in-order combination: Ctrl then B works");
+		context.setScreen(() -> new SettingsScreen(null));
+		context.waitTicks(3);
+		check(context.computeOnClient(mc -> findButtonText(mc, "Show/hide")).equals("Show/hide: Left Control → B"), "in-order combination is shown with an arrow");
+		context.setScreen(() -> null);
+
+		// A single key replaces the combination.
+		bindToggleToM(context);
+		context.runOnClient(mc -> KeyCombos.setSingle(MobCounterClient.toggleKey, InputConstants.getKey("key.keyboard.m")));
+		check(context.computeOnClient(mc -> !MobCounterConfig.get().keyCombos.containsKey("key.mobcounter.toggle")), "setting one key removes the combination");
+		context.waitTicks(2);
 	}
 
 	private static String findButtonText(Minecraft mc, String contains) {

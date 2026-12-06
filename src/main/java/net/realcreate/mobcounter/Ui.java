@@ -32,6 +32,20 @@ final class Ui {
 	/** Standard button width for the bottom row (Done, Cancel, Reset). */
 	static final int BOTTOM_BUTTON_W = 150;
 
+	/** False on the title screen before any world was loaded: items can't be made (or drawn) yet. */
+	static boolean itemsReady() {
+		return Items.CHEST.builtInRegistryHolder().areComponentsBound();
+	}
+
+	/**
+	 * A colour the player picked, drawn at {@code baseAlpha} (0-255) on top of its own transparency:
+	 * a colour picked 50% see-through and drawn at 0x40 ends up at 0x20.
+	 */
+	static int withAlpha(int argb, int baseAlpha) {
+		int a = baseAlpha * (argb >>> 24) / 255;
+		return (a << 24) | (argb & 0xFFFFFF);
+	}
+
 	private Ui() {}
 
 	/**

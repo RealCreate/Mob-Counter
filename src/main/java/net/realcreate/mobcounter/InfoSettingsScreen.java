@@ -52,7 +52,8 @@ public class InfoSettingsScreen extends Screen {
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.info_settings.move.tip")))
 				.bounds(x, y, w, bh).build());
 		y += rowH;
-		addRenderableWidget(keys.button(x, y, w, bh, MobCounterClient.infoKey, "mobcounter.features.key_info"));
+		addRenderableWidget(keys.button(x, y, w - bh - 4, bh, MobCounterClient.infoKey, "mobcounter.features.key_info"));
+		addRenderableWidget(KeyBinder.helpButton(this, x + w - bh, y, bh));
 		keys.refresh();
 		y += rowH + 4;
 		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
@@ -81,9 +82,19 @@ public class InfoSettingsScreen extends Screen {
 	}
 
 	@Override
+	public boolean keyReleased(KeyEvent event) {
+		return keys.keyReleased(event) || super.keyReleased(event);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		return keys.mouseReleased(event) || super.mouseReleased(event);
+	}
+
+	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-		graphics.centeredText(this.font, keys.isListening() ? Component.translatable("mobcounter.settings.key_listening") : this.title,
+		graphics.centeredText(this.font, keys.isListening() ? keys.listeningTitle() : this.title,
 				this.width / 2, 8, keys.isListening() ? 0xFFFFFF55 : Ui.WHITE);
 	}
 

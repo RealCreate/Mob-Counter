@@ -39,20 +39,21 @@ final class WorldOverlay {
 			}
 			if (!chests.isEmpty()) {
 				// Found containers: a glowing box through walls, and what is in it above.
-				GizmoStyle box = GizmoStyle.strokeAndFill(0xFF000000 | ChestHighlights.COLOR, 2.5f, 0x40000000 | (ChestHighlights.COLOR & 0xFFFFFF));
+				int colour = MobCounterConfig.get().highlightColor();
+				GizmoStyle box = GizmoStyle.strokeAndFill(colour, 2.5f, Ui.withAlpha(colour, 0x40));
 				for (ChestHighlights.Entry e : chests) {
 					AABB b = e.record().box().inflate(0.03);
 					Gizmos.cuboid(b, box).setAlwaysOnTop();
 					double distance = Math.sqrt(client.player.distanceToSqr(b.getCenter()));
 					float scale = (float) Math.max(0.5, distance / 14.0) * TextGizmo.Style.DEFAULT_SCALE;
 					Gizmos.billboardText(e.label(), new Vec3(b.getCenter().x, b.maxY + 0.35, b.getCenter().z),
-							TextGizmo.Style.forColorAndCentered(0xFF000000 | ChestHighlights.COLOR).withScale(scale)).setAlwaysOnTop();
+							TextGizmo.Style.forColorAndCentered(colour).withScale(scale)).setAlwaysOnTop();
 				}
 			}
 			// A chest marker is already drawn above with its contents; only draw other markers here.
 			if (marker != null && chests.stream().noneMatch(e -> marker.area().intersects(e.record().box()))) {
-				int line = 0xFF000000 | (marker.color() & 0xFFFFFF);
-				int fill = 0x30000000 | (marker.color() & 0xFFFFFF);
+				int line = marker.color();
+				int fill = Ui.withAlpha(marker.color(), 0x30);
 				Gizmos.cuboid(marker.area(), GizmoStyle.strokeAndFill(line, 2.0f, fill)).setAlwaysOnTop();
 				double distance = Math.sqrt(client.player.distanceToSqr(marker.pos()));
 				Vec3 textPos = new Vec3(marker.pos().x, marker.area().maxY + 0.6, marker.pos().z);

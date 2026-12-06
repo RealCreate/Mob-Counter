@@ -29,11 +29,17 @@ import java.util.Locale;
  * count. Type to filter it; click an item (or press Enter for the first one) to highlight the containers that
  * hold it (boxes, a tracer line, Xaero waypoints).</li>
  * <li>Containers: the remembered containers, nearest first (filtered by the search too).</li>
- * <li>Settings: tracking on/off, how long highlights last, Xaero waypoints, the key, forget all.</li>
+ * <li>Settings: tracking on/off, how long highlights last, where the tracer points, the highlight colour,
+ * Xaero waypoints, the key, forget all.</li>
  * </ul>
+ * The grid and list scroll with the mouse wheel, by dragging the scrollbar, or by holding the mouse button on
+ * the items and moving the mouse up or down (a click without moving still picks the item).
  */
 public class ChestSearchScreen extends Screen {
-	private static final int TAB_ITEMS = 0, TAB_CONTAINERS = 1, TAB_SETTINGS = 2;
+	static final int TAB_ITEMS = 0, TAB_CONTAINERS = 1, TAB_SETTINGS = 2;
+	private static final int SCROLLBAR_W = 5;
+	/** How far (in GUI pixels) the mouse must move while held on the items before it scrolls instead of clicking. */
+	private static final int DRAG_START = 4;
 	private static final int TAB_SIZE = 22;
 	private static final int ROW_H = 20;
 	private static final int CELL = 18;
@@ -52,10 +58,30 @@ public class ChestSearchScreen extends Screen {
 	private List<ChestTracker.Record> containers = List.of();
 	private int remembered;
 	private long totalItems;
+	/** Mouse dragging: nothing, the scrollbar handle, or the items themselves. */
+	private enum Drag { NONE, BAR, CONTENT }
+	private Drag drag = Drag.NONE;
+	private double dragStartY, barGrab;
+	private int dragStartScroll, pressedIndex = -1;
+	private boolean dragMoved;
 
 	public ChestSearchScreen(@Nullable Screen parent) {
 		super(Component.translatable("mobcounter.chests.title"));
 		this.parent = parent;
+	}
+
+	/**
+	 * For searching (the chest key): the last used tab, but never Settings, so you can type right away
+	 * even after the settings menu opened the Settings tab.
+	 */
+	static ChestSearchScreen forSearching(@Nullable Screen parent) {
+		return new ChestSearchScreen(parent, tab == TAB_SETTINGS ? TAB_ITEMS : tab);
+	}
+
+	/** Opens on a tab ({@link #TAB_SETTINGS} from the main menu). */
+	public ChestSearchScreen(@Nullable Screen parent, int startTab) {
+		this(parent);
+		tab = Math.clamp(startTab, TAB_ITEMS, TAB_SETTINGS);
 	}
 
 	@Override
@@ -111,7 +137,7 @@ public class ChestSearchScreen extends Screen {
 		int w = Math.min(260, contentW);
 		int x = contentLeft + (contentW - w) / 2;
 		int y = 36;
-		int bh = 20, gap = 24;
+		int bh = 20, gap = Math.clamp((listBottom + 14 - 36) / 7, 21, 24);
 		addRenderableWidget(CycleButton.onOffBuilder(cfg.chestTracker)
 				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.chests.tracking.tip")))
 				.create(x, y, w, bh, Component.translatable("mobcounter.chests.tracking"), (b, v) -> {
@@ -134,7 +160,33 @@ public class ChestSearchScreen extends Screen {
 				}));
 		xaero.active = XaeroBridge.PRESENT;
 		y += gap;
-		addRenderableWidget(keys.button(x, y, w, bh, MobCounterClient.chestKey, "mobcounter.chests.key"));
+		// Where the tracer line points, and the colour of everything that marks found containers.
+		int tracerW = (w - 4) * 3 / 5;
+		addRenderableWidget(CycleButton.<Integer>builder(
+						v -> Component.translatable("mobcounter.chests.tracer." + v), cfg.chestTracerTarget)
+				.withValues(MobCounterConfig.TRACER_NEAREST, MobCounterConfig.TRACER_FURTHEST,
+						MobCounterConfig.TRACER_MOST, MobCounterConfig.TRACER_FEWEST)
+				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.chests.tracer.tip")))
+				.create(x, y, tracerW, bh, Component.translatable("mobcounter.chests.tracer"), (b, v) -> {
+					cfg.chestTracerTarget = v;
+					MobCounterConfig.save();
+					ChestHighlights.refreshTracer(this.minecraft);
+				}));
+		addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.colour")
+								.append(" ").append(SettingsScreen.swatchText(cfg.chestHighlightColor)),
+						b -> this.minecraft.gui.setScreen(new ColourPickerScreen(this,
+								Component.translatable("mobcounter.colour.title", Component.translatable("mobcounter.chests.colour")),
+								cfg.chestHighlightColor, Component.translatable("mobcounter.colour.default"),
+								Component.translatable("mobcounter.colour.default_tip"), colour -> {
+									cfg.chestHighlightColor = colour != null ? colour : MobCounterConfig.DEFAULT_HIGHLIGHT_COLOR;
+									MobCounterConfig.save();
+									ChestHighlights.refreshTracer(this.minecraft);
+								})))
+				.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.colour.tip")))
+				.bounds(x + tracerW + 4, y, w - tracerW - 4, bh).build());
+		y += gap;
+		addRenderableWidget(keys.button(x, y, w - bh - 4, bh, MobCounterClient.chestKey, "mobcounter.chests.key"));
+		addRenderableWidget(KeyBinder.helpButton(this, x + w - bh, y, bh));
 		y += gap;
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.forget"), b -> confirmForget())
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.forget.tip")))
@@ -331,6 +383,7 @@ public class ChestSearchScreen extends Screen {
 
 	/** Search and pick the first item (used by the game test, like typing and pressing Enter). */
 	void searchAndPick(String query) {
+		if (search == null) setTab(TAB_ITEMS);
 		if (search != null) search.setValue(query);
 		else {
 			lastQuery = query;
@@ -395,6 +448,11 @@ public class ChestSearchScreen extends Screen {
 	}
 
 	@Override
+	public boolean keyReleased(KeyEvent event) {
+		return keys.keyReleased(event) || super.keyReleased(event);
+	}
+
+	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (keys.mouseClicked(event)) return true;
 		if (Ui.isLeftClick(event)) {
@@ -403,14 +461,99 @@ public class ChestSearchScreen extends Screen {
 				setTab(t);
 				return true;
 			}
-			int i = indexAt(event.x(), event.y());
-			if (i >= 0) {
-				if (tab == TAB_ITEMS) pickItem(hits.get(i));
-				else pickContainer(containers.get(i));
+			if (onScrollbar(event.x(), event.y())) {
+				// Grab the handle where it was clicked; a click above or below it jumps there first.
+				int barY = barY(), barH = barH();
+				if (event.y() < barY || event.y() >= barY + barH) {
+					barGrab = barH / 2.0;
+					dragBar(event.y());
+				} else {
+					barGrab = event.y() - barY;
+				}
+				drag = Drag.BAR;
+				return true;
+			}
+			if (inList(event.x(), event.y())) {
+				// Picking happens on release, so holding and moving the mouse can scroll instead.
+				drag = Drag.CONTENT;
+				dragStartY = event.y();
+				dragStartScroll = scroll;
+				dragMoved = false;
+				pressedIndex = indexAt(event.x(), event.y());
 				return true;
 			}
 		}
 		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (drag == Drag.BAR) {
+			dragBar(event.y());
+			return true;
+		}
+		if (drag == Drag.CONTENT) {
+			double moved = event.y() - dragStartY;
+			if (Math.abs(moved) >= DRAG_START) dragMoved = true;
+			// Like a touch screen: move the mouse up to see what is further down.
+			if (dragMoved) scroll = Math.clamp(dragStartScroll - (int) Math.round(moved / lineHeight()), 0, maxScroll());
+			return true;
+		}
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (keys.mouseReleased(event)) return true;
+		Drag was = drag;
+		drag = Drag.NONE;
+		if (was == Drag.CONTENT && !dragMoved && pressedIndex >= 0 && indexAt(event.x(), event.y()) == pressedIndex) {
+			if (tab == TAB_ITEMS && pressedIndex < hits.size()) pickItem(hits.get(pressedIndex));
+			else if (tab == TAB_CONTAINERS && pressedIndex < containers.size()) pickContainer(containers.get(pressedIndex));
+			return true;
+		}
+		if (was != Drag.NONE) return true;
+		return super.mouseReleased(event);
+	}
+
+	private int lineHeight() {
+		return tab == TAB_ITEMS ? CELL : ROW_H;
+	}
+
+	/** The list or grid area (where holding the mouse and moving it scrolls). */
+	private boolean inList(double x, double y) {
+		if (tab == TAB_SETTINGS) return false;
+		int h = visibleLines() * lineHeight();
+		if (y < listTop || y >= listTop + h) return false;
+		if (tab == TAB_ITEMS) return x >= gridLeft() && x < gridLeft() + columns() * CELL;
+		return x >= contentLeft && x <= contentLeft + contentW;
+	}
+
+	private int scrollbarX() {
+		return tab == TAB_ITEMS ? gridLeft() + columns() * CELL + 5 : contentLeft + contentW + 4;
+	}
+
+	private boolean onScrollbar(double x, double y) {
+		if (tab == TAB_SETTINGS || maxScroll() <= 0) return false;
+		int bx = scrollbarX();
+		return x >= bx - 2 && x < bx + SCROLLBAR_W + 3 && y >= listTop && y < listTop + visibleLines() * lineHeight();
+	}
+
+	private int barH() {
+		int h = visibleLines() * lineHeight();
+		return Math.max(10, h * visibleLines() / Math.max(1, lineCount()));
+	}
+
+	private int barY() {
+		int h = visibleLines() * lineHeight();
+		return listTop + (maxScroll() <= 0 ? 0 : (h - barH()) * scroll / maxScroll());
+	}
+
+	private void dragBar(double mouseY) {
+		int track = visibleLines() * lineHeight() - barH();
+		if (track <= 0) return;
+		double f = (mouseY - barGrab - listTop) / track;
+		scroll = Math.clamp((int) Math.round(f * maxScroll()), 0, maxScroll());
 	}
 
 	@Override
@@ -425,7 +568,7 @@ public class ChestSearchScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-		graphics.centeredText(this.font, keys.isListening() ? Component.translatable("mobcounter.settings.key_listening") : this.title,
+		graphics.centeredText(this.font, keys.isListening() ? keys.listeningTitle() : this.title,
 				this.width / 2, 6, keys.isListening() ? 0xFFFFFF55 : Ui.WHITE);
 		Component sub = !MobCounterConfig.get().chestTracker
 				? Component.translatable("mobcounter.chests.off").withStyle(ChatFormatting.RED)
@@ -448,7 +591,12 @@ public class ChestSearchScreen extends Screen {
 			graphics.outline(left, y, TAB_SIZE, TAB_SIZE, on ? 0xFFA0A0A0 : 0xFF3A3A3A);
 			// The selected tab joins the content area.
 			if (on) graphics.fill(left + TAB_SIZE - 1, y + 1, left + TAB_SIZE + 3, y + TAB_SIZE - 1, 0xC0303030);
-			graphics.item(tabIcon(t), left + (TAB_SIZE - 16) / 2, y + (TAB_SIZE - 16) / 2);
+			if (Ui.itemsReady()) {
+				graphics.item(tabIcon(t), left + (TAB_SIZE - 16) / 2, y + (TAB_SIZE - 16) / 2);
+			} else {
+				// On the title screen (from Mod Menu) items can't be made yet: a letter instead.
+				graphics.centeredText(this.font, tabName(t).getString().substring(0, 1), left + TAB_SIZE / 2, y + 7, Ui.WHITE);
+			}
 		}
 		if (hovered >= 0) graphics.setTooltipForNextFrame(this.font, tabName(hovered), mouseX, mouseY);
 	}
@@ -482,7 +630,7 @@ public class ChestSearchScreen extends Screen {
 		// Dark panel with a slot per item.
 		graphics.fill(gx - 3, listTop - 3, gx + cols * CELL + 3, listTop + rows * CELL + 3, 0xB0101010);
 		graphics.outline(gx - 3, listTop - 3, cols * CELL + 6, rows * CELL + 6, 0xFF383838);
-		int hovered = indexAt(mouseX, mouseY);
+		int hovered = drag == Drag.NONE ? indexAt(mouseX, mouseY) : -1;
 		for (int r = 0; r < rows; r++) {
 			for (int c = 0; c < cols; c++) {
 				int x = gx + c * CELL, y = listTop + r * CELL;
@@ -500,19 +648,20 @@ public class ChestSearchScreen extends Screen {
 				Ui.itemCount(graphics, this.font, Ui.shortCount(hit.total()), x, y, Ui.WHITE);
 			}
 		}
-		drawScrollbar(graphics, gx + cols * CELL + 5, rows * CELL);
+		drawScrollbar(graphics, mouseX, mouseY);
 		Component footer = Component.translatable("mobcounter.chests.overview", hits.size(), Ui.shortCount(totalItems), remembered);
 		graphics.text(this.font, footer, gx - 2, listTop + rows * CELL + 5, Ui.GRAY, true);
 		if (hovered >= 0) graphics.setComponentTooltipForNextFrame(this.font, itemTooltip(hits.get(hovered), me), mouseX, mouseY);
 	}
 
-	private void drawScrollbar(GuiGraphicsExtractor graphics, int x, int h) {
+	private void drawScrollbar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		if (maxScroll() <= 0) return;
-		int total = lineCount(), visible = visibleLines();
-		int barH = Math.max(8, h * visible / total);
-		int barY = listTop + (h - barH) * scroll / maxScroll();
-		graphics.fill(x, listTop, x + 3, listTop + h, 0x40FFFFFF);
-		graphics.fill(x, barY, x + 3, barY + barH, 0xFFA0A0A0);
+		int x = scrollbarX();
+		int h = visibleLines() * lineHeight();
+		int barH = barH(), barY = barY();
+		boolean hot = drag == Drag.BAR || onScrollbar(mouseX, mouseY);
+		graphics.fill(x, listTop, x + SCROLLBAR_W, listTop + h, 0x40FFFFFF);
+		graphics.fill(x, barY, x + SCROLLBAR_W, barY + barH, hot ? 0xFFE0E0E0 : 0xFFA0A0A0);
 	}
 
 	private void drawList(GuiGraphicsExtractor graphics, int mouseX, int mouseY, Vec3 me) {
@@ -522,7 +671,7 @@ public class ChestSearchScreen extends Screen {
 			return;
 		}
 		graphics.text(this.font, Component.translatable("mobcounter.chests.nearest"), contentLeft, listTop - 10, Ui.HEADER, true);
-		int hovered = indexAt(mouseX, mouseY);
+		int hovered = drag == Drag.NONE ? indexAt(mouseX, mouseY) : -1;
 		int end = Math.min(containers.size(), scroll + visibleLines());
 		for (int i = scroll; i < end; i++) {
 			int y = listTop + (i - scroll) * ROW_H;
@@ -530,7 +679,7 @@ public class ChestSearchScreen extends Screen {
 			else if (i % 2 == 0) graphics.fill(contentLeft - 2, y, contentLeft + contentW + 2, y + ROW_H - 1, 0x20FFFFFF);
 			drawRecord(graphics, containers.get(i), y, me);
 		}
-		drawScrollbar(graphics, contentLeft + contentW + 4, visibleLines() * ROW_H);
+		drawScrollbar(graphics, mouseX, mouseY);
 		if (hovered >= 0) graphics.setComponentTooltipForNextFrame(this.font, containerTooltip(containers.get(hovered)), mouseX, mouseY);
 	}
 

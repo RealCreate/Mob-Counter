@@ -10,6 +10,21 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Added
+- **New main menu for the settings.** Mod Menu and the settings key now open a menu with one button per part of the mod, each with a short description: **Mobs** (counter, colours, ESP, alerts), **Chest tracker**, **Info panel** (the box at the top of the screen showing what you look at) and **Other tools** (spawn spots, lag finder, export, profiles).
+- **Key combinations.** Any Mob Counter key can now be several keys held together: click the key button, hold e.g. Ctrl and B, and let go. Right-click the button to switch between **any order** (`Ctrl + B`) and **in this order** (`Ctrl → B`, Ctrl must be pressed first). Works with mouse buttons too. A **How keys work** page (the **?** buttons, or the main menu) explains it with examples.
+- **Better colour picker:** a colour square (grey to full colour, bright to dark), a hue bar, and a see-through bar on a checkerboard, plus a before/after preview. The red/green/blue sliders and the palette are still there.
+- **Transparency for every colour.** A **Transparency** slider (0% solid, 100% invisible), and hex codes can have two extra digits: `#RRGGBBAA` (`FF` solid, `80` half see-through, `00` invisible). Plain `#RRGGBB` still works. Used by tracers, ESP boxes, chest highlights and the counter text (outlines through walls are always solid).
+- **Chest tracker: pick the highlight colour** (boxes, labels, tracer and marked slots) in its Settings tab.
+- **Chest tracker: choose where the tracer points**: the nearest container, the furthest, or the one with the most or the fewest of the item you searched for (shulker boxes inside count too).
+- **Chest tracker: drag to scroll.** Hold the scrollbar and move it, or hold the mouse on the items and move it up or down (a click without moving still picks the item). The scrollbar is wider and lights up under the mouse.
+
+### Changed
+- "More features" is split up: compact mode, the chunk line and alerts are under **Mobs → Alerts & more**; spawn spots, lag finder, export and profiles are under **Other tools**. The info panel and chest tracker have their own buttons in the main menu.
+
+### Fixed
+- In More features, the **Alert mobs...** button covered the **Profiles** heading and ran into the Profile button. The game tests now check every settings screen for buttons on top of each other.
+
 ## 1.8.4 – 6 December 2026
 
 ### Fixed

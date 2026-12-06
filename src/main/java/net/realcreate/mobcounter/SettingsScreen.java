@@ -68,7 +68,7 @@ public class SettingsScreen extends Screen {
 		y += HEADER_H;
 		addRenderableWidget(CycleButton.onOffBuilder(cfg.enabled)
 				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.settings.counter.tip",
-						MobCounterClient.toggleKey.getTranslatedKeyMessage())))
+						KeyCombos.describe(MobCounterClient.toggleKey))))
 				.create(left, y, colW, bh, Component.translatable("mobcounter.settings.counter"), (b, v) -> {
 					cfg.enabled = v;
 					MobScanner.clear();
@@ -105,7 +105,7 @@ public class SettingsScreen extends Screen {
 		y += rowH;
 		addRenderableWidget(CycleButton.onOffBuilder(cfg.renderEntities)
 				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.settings.entities.tip",
-						MobCounterClient.entitiesKey.getTranslatedKeyMessage())))
+						KeyCombos.describe(MobCounterClient.entitiesKey))))
 				.create(left, y, colW, bh, Component.translatable("mobcounter.settings.entities"), (b, v) -> {
 					cfg.renderEntities = v;
 					changed();
@@ -133,12 +133,13 @@ public class SettingsScreen extends Screen {
 						cfg.espEnabled ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF),
 				b -> this.minecraft.gui.setScreen(new EspSettingsScreen(this))).bounds(left + third + 4, y, third, bh).build());
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.features"),
-				b -> this.minecraft.gui.setScreen(new FeaturesScreen(this))).bounds(left + fullW - third, y, third, bh)
+				b -> this.minecraft.gui.setScreen(new FeaturesScreen(this, false))).bounds(left + fullW - third, y, third, bh)
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.settings.features.tip"))).build());
 		y += rowH + 2;
 
 		// --- Keybinds, across both columns ---
 		labels.add(new Label(Component.translatable("mobcounter.settings.keybinds"), left, y, Ui.HEADER));
+		addRenderableWidget(KeyBinder.helpButton(this, left + this.font.width(Component.translatable("mobcounter.settings.keybinds")) + 6, y - 3, 12));
 		y += HEADER_H;
 		addRenderableWidget(keys.button(left, y, colW, bh, MobCounterClient.toggleKey, "mobcounter.settings.key_toggle"));
 		addRenderableWidget(keys.button(right, y, colW, bh, MobCounterClient.espKey, "mobcounter.settings.key_esp"));
@@ -182,7 +183,7 @@ public class SettingsScreen extends Screen {
 		int swatchX = x + labelW;
 		int boxX = swatchX + bh + 4;
 		EditBox box = new EditBox(this.font, boxX, y + 1, x + colW - boxX, bh - 2, label);
-		box.setMaxLength(7);
+		box.setMaxLength(9);
 		box.setValue(getter.get());
 		box.setTooltip(Tooltip.create(Component.translatable("mobcounter.settings.hex_tip")));
 
@@ -201,7 +202,7 @@ public class SettingsScreen extends Screen {
 		box.setResponder(value -> {
 			Integer parsed = MobCounterConfig.parseColor(value);
 			if (parsed != null) {
-				setter.accept(MobCounterConfig.formatColor(parsed));
+				setter.accept(MobCounterConfig.formatArgb(parsed));
 				box.setTextColor(0xFFE0E0E0);
 				swatch.setMessage(swatchText(value));
 				changed();
@@ -231,10 +232,20 @@ public class SettingsScreen extends Screen {
 	}
 
 	@Override
+	public boolean keyReleased(KeyEvent event) {
+		return keys.keyReleased(event) || super.keyReleased(event);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		return keys.mouseReleased(event) || super.mouseReleased(event);
+	}
+
+	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 		if (keys.isListening()) {
-			graphics.centeredText(this.font, Component.translatable("mobcounter.settings.key_listening"), this.width / 2, 8, 0xFFFFFF55);
+			graphics.centeredText(this.font, keys.listeningTitle(), this.width / 2, 8, 0xFFFFFF55);
 		} else {
 			graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
 		}

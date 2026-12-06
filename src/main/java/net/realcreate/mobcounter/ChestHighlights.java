@@ -16,7 +16,8 @@ import java.util.List;
 
 /**
  * The containers you are looking for: drawn as glowing boxes through walls with a label, a tracer line to
- * the nearest one, and (with Xaero's Minimap) waypoints on the minimap and world map. A container stops being
+ * one of them (the nearest, furthest, the one with the most or the fewest of the item: see
+ * {@link MobCounterConfig#chestTracerTarget}), and (with Xaero's Minimap) waypoints on the minimap and world map. A container stops being
  * highlighted when you open it (while it is open, the slots holding the searched item are marked); all of
  * them go away after the highlight time or when cleared.
  */
@@ -24,16 +25,12 @@ public final class ChestHighlights {
 	/** One highlighted container and its label ("32× Iron Ingot"). */
 	public record Entry(ChestTracker.Record record, String label) {}
 
-	public static final int COLOR = 0xFF55FF55;
-
 	private static final List<Entry> entries = new ArrayList<>();
 	private static long expiresAt;
 	private static @Nullable String dimension;
 	private static Marker.@Nullable Target marker;
 	/** The item being looked for (null when highlighting a container rather than an item). */
 	private static @Nullable ItemStack searched;
-	/** Slot highlight inside containers: green like the boxes in the world. */
-	private static final int SLOT_BACK = 0xA040E040, SLOT_BORDER = 0xFF55FF55;
 
 	private ChestHighlights() {}
 
@@ -55,23 +52,64 @@ public final class ChestHighlights {
 		dimension = ChestTracker.dimId(client.level);
 		int seconds = MobCounterConfig.get().chestHighlightSeconds;
 		expiresAt = seconds == MobCounterConfig.HIGHLIGHT_FOREVER ? Long.MAX_VALUE : client.level.getGameTime() + seconds * 20L;
-		pointAtNearest(client);
+		pointTracer(client);
 		XaeroBridge.showFound(entries);
 	}
 
-	/** Moves the tracer to the nearest highlighted container (also after one was opened). */
-	private static void pointAtNearest(Minecraft client) {
+	/** Points the tracer again, e.g. after the tracer setting or the colour was changed. */
+	static void refreshTracer(Minecraft client) {
+		if (!entries.isEmpty()) pointTracer(client);
+	}
+
+	/**
+	 * Moves the tracer to the container picked by the tracer setting (also after one was opened):
+	 * the nearest, the furthest, or the one with the most or the fewest of the searched item.
+	 * Containers with the same amount are sorted nearest first.
+	 */
+	private static void pointTracer(Minecraft client) {
 		if (marker != null && Marker.get() == marker) Marker.clear();
 		marker = null;
 		if (entries.isEmpty() || client.player == null) return;
 		Vec3 me = client.player.position();
-		Entry nearest = entries.getFirst();
+		int mode = MobCounterConfig.get().chestTracerTarget;
+		Entry best = entries.getFirst();
 		for (Entry e : entries) {
-			if (e.record().center().distanceToSqr(me) < nearest.record().center().distanceToSqr(me)) nearest = e;
+			if (better(e, best, mode, me)) best = e;
 		}
-		ChestTracker.Record r = nearest.record();
-		marker = new Marker.Target(r.center(), r.box().inflate(0.05), Component.literal(nearest.label()), COLOR, 2.5);
+		ChestTracker.Record r = best.record();
+		marker = new Marker.Target(r.center(), r.box().inflate(0.05), Component.literal(best.label()),
+				MobCounterConfig.get().highlightColor(), 2.5);
 		Marker.set(marker);
+	}
+
+	private static boolean better(Entry a, Entry b, int mode, Vec3 me) {
+		double da = a.record().center().distanceToSqr(me), db = b.record().center().distanceToSqr(me);
+		if (mode == MobCounterConfig.TRACER_FURTHEST) return da > db;
+		if (mode == MobCounterConfig.TRACER_MOST || mode == MobCounterConfig.TRACER_FEWEST) {
+			long na = amount(a.record()), nb = amount(b.record());
+			if (na != nb) return mode == MobCounterConfig.TRACER_MOST ? na > nb : na < nb;
+		}
+		return da < db;
+	}
+
+	/**
+	 * How much of the searched item a container holds, counting what is inside shulker boxes too.
+	 * When a container (not an item) is highlighted, all its items are counted.
+	 */
+	static long amount(ChestTracker.Record r) {
+		ItemStack want = searched;
+		long n = 0;
+		for (ItemStack s : r.items()) {
+			if (want == null || ItemStack.isSameItemSameComponents(s, want)) n += s.getCount();
+			if (want == null) continue;
+			ItemContainerContents inner = s.get(DataComponents.CONTAINER);
+			if (inner != null) {
+				for (ItemStack i : inner.nonEmptyItemCopyStream().toList()) {
+					if (ItemStack.isSameItemSameComponents(i, want)) n += i.getCount();
+				}
+			}
+		}
+		return n;
 	}
 
 	static void clear() {
@@ -89,7 +127,7 @@ public final class ChestHighlights {
 			if (entries.isEmpty()) {
 				clear();
 			} else {
-				pointAtNearest(Minecraft.getInstance());
+				pointTracer(Minecraft.getInstance());
 				XaeroBridge.showFound(entries);
 			}
 		}
@@ -115,15 +153,16 @@ public final class ChestHighlights {
 
 	/** Coloured square behind the item in a slot at (x, y). */
 	public static void drawSlotBack(GuiGraphicsExtractor graphics, int x, int y) {
-		graphics.fill(x, y, x + 16, y + 16, SLOT_BACK);
+		graphics.fill(x, y, x + 16, y + 16, Ui.withAlpha(MobCounterConfig.get().highlightColor(), 0xA0));
 	}
 
 	/** Border drawn over the item, so the slot stands out even with a busy item texture. */
 	public static void drawSlotFront(GuiGraphicsExtractor graphics, int x, int y) {
-		graphics.fill(x - 1, y - 1, x + 17, y, SLOT_BORDER);
-		graphics.fill(x - 1, y + 16, x + 17, y + 17, SLOT_BORDER);
-		graphics.fill(x - 1, y, x, y + 16, SLOT_BORDER);
-		graphics.fill(x + 16, y, x + 17, y + 16, SLOT_BORDER);
+		int border = MobCounterConfig.get().highlightColor();
+		graphics.fill(x - 1, y - 1, x + 17, y, border);
+		graphics.fill(x - 1, y + 16, x + 17, y + 17, border);
+		graphics.fill(x - 1, y, x, y + 16, border);
+		graphics.fill(x + 16, y, x + 17, y + 16, border);
 	}
 
 	static void onRemoved(ChestTracker.Record removed) {

@@ -62,6 +62,6 @@ public final class Marker {
 		MobEsp.Projector projector = MobEsp.projector(client, graphics);
 		float[] end = projector.towards(t.pos().x, t.pos().y, t.pos().z);
 		MobEsp.drawLine(graphics, graphics.guiWidth() / 2.0f, graphics.guiHeight() / 2.0f, end[0], end[1], 2,
-				0xE0000000 | (t.color() & 0xFFFFFF));
+				Ui.withAlpha(t.color(), 0xE0));
 	}
 }

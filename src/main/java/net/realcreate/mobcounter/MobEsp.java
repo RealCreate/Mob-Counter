@@ -108,7 +108,7 @@ public final class MobEsp {
 
 		for (Mob mob : targets) {
 			if (mob.isRemoved()) continue;
-			int color = 0xD0000000 | (colorOf(mob) & 0xFFFFFF);
+			int color = Ui.withAlpha(colorOf(mob), 0xD0);
 			Vec3 pos = mob.getPosition(partialTick);
 			AABB box = mob.getBoundingBox().move(pos.subtract(mob.position()));
 

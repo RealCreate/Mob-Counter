@@ -141,10 +141,10 @@ public class MobCounterClient implements ClientModInitializer {
 			cfg.welcomeShown = true;
 			MobCounterConfig.save();
 			if (!cfg.enabled) {
-				client.player.sendSystemMessage(toggleKey.isUnbound()
+				client.player.sendSystemMessage(toggleKey.isUnbound() && KeyCombos.comboFor(toggleKey) == null
 						? Component.translatable("mobcounter.msg.welcome_no_key")
 						: Component.translatable("mobcounter.msg.welcome",
-								toggleKey.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW)));
+								KeyCombos.describe(toggleKey).withStyle(ChatFormatting.YELLOW)));
 			}
 		}
 		if (!keysChecked) {
@@ -166,7 +166,8 @@ public class MobCounterClient implements ClientModInitializer {
 
 	private static void onTick(Minecraft client) {
 		MobCounterConfig cfg = MobCounterConfig.get();
-		while (toggleKey.consumeClick()) {
+		KeyCombos.poll(client);
+		while (KeyCombos.consume(toggleKey)) {
 			cfg.enabled = !cfg.enabled;
 			MobCounterConfig.save();
 			MobScanner.clear();
@@ -174,7 +175,7 @@ public class MobCounterClient implements ClientModInitializer {
 				client.player.sendOverlayMessage(Component.translatable(cfg.enabled ? "mobcounter.msg.on" : "mobcounter.msg.off"));
 			}
 		}
-		while (espKey.consumeClick()) {
+		while (KeyCombos.consume(espKey)) {
 			cfg.espEnabled = !cfg.espEnabled;
 			MobCounterConfig.save();
 			MobScanner.forceRescan();
@@ -182,28 +183,28 @@ public class MobCounterClient implements ClientModInitializer {
 				client.player.sendOverlayMessage(Component.translatable(cfg.espEnabled ? "mobcounter.msg.esp_on" : "mobcounter.msg.esp_off"));
 			}
 		}
-		while (entitiesKey.consumeClick()) {
+		while (KeyCombos.consume(entitiesKey)) {
 			cfg.renderEntities = !cfg.renderEntities;
 			MobCounterConfig.save();
 			if (client.player != null) {
 				client.player.sendOverlayMessage(Component.translatable(cfg.renderEntities ? "mobcounter.msg.entities_on" : "mobcounter.msg.entities_off"));
 			}
 		}
-		while (infoKey.consumeClick()) {
+		while (KeyCombos.consume(infoKey)) {
 			cfg.infoPanel = !cfg.infoPanel;
 			MobCounterConfig.save();
 			overlay(client, cfg.infoPanel ? "mobcounter.msg.info_on" : "mobcounter.msg.info_off");
 		}
-		while (spawnKey.consumeClick()) {
+		while (KeyCombos.consume(spawnKey)) {
 			cfg.spawnSpots = !cfg.spawnSpots;
 			MobCounterConfig.save();
 			SpawnSpots.clear();
 			overlay(client, cfg.spawnSpots ? "mobcounter.msg.spawn_on" : "mobcounter.msg.spawn_off");
 		}
-		while (lagKey.consumeClick()) {
+		while (KeyCombos.consume(lagKey)) {
 			if (client.level != null) client.gui.setScreen(new LagFinderScreen(null));
 		}
-		while (profileKey.consumeClick()) {
+		while (KeyCombos.consume(profileKey)) {
 			String name = MobCounterConfig.nextProfile();
 			cfg = MobCounterConfig.get();
 			MobScanner.clear();
@@ -212,11 +213,11 @@ public class MobCounterClient implements ClientModInitializer {
 				client.player.sendOverlayMessage(Component.translatable("mobcounter.msg.profile", name));
 			}
 		}
-		while (chestKey.consumeClick()) {
-			if (client.level != null) client.gui.setScreen(new ChestSearchScreen(null));
+		while (KeyCombos.consume(chestKey)) {
+			if (client.level != null) client.gui.setScreen(ChestSearchScreen.forSearching(null));
 		}
-		while (settingsKey.consumeClick()) {
-			client.gui.setScreen(new SettingsScreen(null));
+		while (KeyCombos.consume(settingsKey)) {
+			client.gui.setScreen(new MainMenuScreen(null));
 		}
 
 		if (client.player != null) {

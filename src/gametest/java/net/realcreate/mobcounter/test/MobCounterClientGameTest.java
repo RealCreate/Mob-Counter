@@ -9,6 +9,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
 import net.realcreate.mobcounter.ColourPickerScreen;
+import net.realcreate.mobcounter.MainMenuScreen;
 import net.realcreate.mobcounter.EspSettingsScreen;
 import net.realcreate.mobcounter.HeadGalleryScreen;
 import net.realcreate.mobcounter.HudPositionScreen;
@@ -25,11 +26,11 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		if (!net.realcreate.mobcounter.TestFilter.runs("client")) return;
-		// Mod Menu hook: our entry point must give Mod Menu our settings screen.
+		// Mod Menu hook: our entry point must give Mod Menu our settings menu.
 		boolean modMenuOk = context.computeOnClient(mc -> FabricLoader.getInstance().getEntrypointContainers("modmenu", ModMenuApi.class).stream()
 				.filter(c -> c.getProvider().getMetadata().getId().equals("mobcounter"))
-				.anyMatch(c -> c.getEntrypoint().getModConfigScreenFactory().create(null) instanceof SettingsScreen));
-		check(modMenuOk, "Mod Menu config screen is not the Mob Counter settings screen");
+				.anyMatch(c -> c.getEntrypoint().getModConfigScreenFactory().create(null) instanceof MainMenuScreen));
+		check(modMenuOk, "Mod Menu config screen is not the Mob Counter settings menu");
 
 		// Start from the default keys (an earlier run may have saved the rebind to K in options.txt).
 		context.runOnClient(mc -> {

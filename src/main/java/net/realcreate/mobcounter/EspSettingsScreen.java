@@ -206,7 +206,7 @@ public class EspSettingsScreen extends Screen {
 			Button swatch = Button.builder(SettingsScreen.swatchText(MobCounterConfig.formatColor(cfg.colorFor(e.id(), e.kind()))), b ->
 					this.minecraft.gui.setScreen(new ColourPickerScreen(this,
 							Component.translatable("mobcounter.colour.title", e.name()),
-							MobCounterConfig.formatColor(cfg.colorFor(e.id(), e.kind())), true,
+							MobCounterConfig.formatArgb(cfg.colorFor(e.id(), e.kind())), true,
 							colour -> {
 								cfg.mobForEdit(e.id()).color = colour;
 								cfg.cleanMobs();
