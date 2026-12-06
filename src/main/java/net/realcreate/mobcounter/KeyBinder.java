@@ -18,7 +18,8 @@ import java.util.List;
 
 /**
  * Keybind buttons for the settings screens: click a button, then press a key or mouse button.
- * Esc cancels, Delete/Backspace unbinds. Keys used by something else are shown in red.
+ * Esc unbinds, like vanilla Minecraft's Controls screen (Delete and Backspace do too).
+ * Keys used by something else are shown in red.
  */
 final class KeyBinder {
 	private record Row(KeyMapping key, String label, Button button) {}
@@ -78,11 +79,7 @@ final class KeyBinder {
 	boolean keyPressed(KeyEvent event) {
 		if (listening == null) return false;
 		String name = InputConstants.getKey(event).getName();
-		if (event.isEscape()) {
-			// Esc cancels and keeps the old key.
-			listening = null;
-			refresh();
-		} else if (name.equals("key.keyboard.delete") || name.equals("key.keyboard.backspace")) {
+		if (event.isEscape() || name.equals("key.keyboard.delete") || name.equals("key.keyboard.backspace")) {
 			bind(InputConstants.UNKNOWN);
 		} else {
 			bind(InputConstants.getKey(event));

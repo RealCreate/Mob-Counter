@@ -21,8 +21,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * The Mob Counter settings: counter on/off, colours per mob type, display options, position, ESP and keybinds.
- * Two columns that shrink to fit small windows, and a live preview of the counter when there is room beside them.
+ * The Mob Counter settings: display switches on the left, colours per mob type on the right, then one row of
+ * buttons to the other screens (move, ESP, more features), the keybinds, and Reset/Done. Two columns that shrink to fit small windows, and a live preview of the counter when there is room beside them.
  */
 public class SettingsScreen extends Screen {
 	private static final int MAX_COL_W = 160;
@@ -57,21 +57,41 @@ public class SettingsScreen extends Screen {
 		colW = Math.min(MAX_COL_W, (this.width - 16 - gap) / 2);
 		left = this.width / 2 - colW - gap / 2;
 		right = this.width / 2 + gap / 2;
-		// Title, 2 headers, 8 rows on the right, 2 keybind rows and the bottom row: shrink rows to fit short windows.
+		// Title, 2 headers, 7 rows, the row of sub-screen buttons, 2 keybind rows and the bottom row: shrink rows to fit short windows.
 		rowH = Math.clamp((this.height - 60) / 11, 16, 22);
 		bh = rowH - 2;
 		top = Math.max(22, (this.height - (56 + 11 * rowH)) / 2 + 18);
 
-		// --- Left column: colours ---
+		// --- Left column: the on/off switches for the counter ---
 		int y = top;
-		labels.add(new Label(Component.translatable("mobcounter.settings.colours"), left, y, Ui.HEADER));
+		labels.add(new Label(Component.translatable("mobcounter.settings.display"), left, y, Ui.HEADER));
 		y += HEADER_H;
-		for (MobKind kind : MobKind.values()) {
-			addColourRow(left, y, kind.label(), kind.description(), () -> cfg.colorString(kind), v -> cfg.setColorString(kind, v));
-			y += rowH;
-		}
-		addColourRow(left, y, Component.translatable("mobcounter.settings.title_colour"),
-				Component.translatable("mobcounter.settings.title_colour.tip"), () -> cfg.titleColor, v -> cfg.titleColor = v);
+		addRenderableWidget(CycleButton.onOffBuilder(cfg.enabled)
+				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.settings.counter.tip",
+						MobCounterClient.toggleKey.getTranslatedKeyMessage())))
+				.create(left, y, colW, bh, Component.translatable("mobcounter.settings.counter"), (b, v) -> {
+					cfg.enabled = v;
+					MobScanner.clear();
+					changed();
+				}));
+		y += rowH;
+		Integer[] ranges = Arrays.stream(MobCounterConfig.RANGES).boxed().toArray(Integer[]::new);
+		addRenderableWidget(CycleButton.<Integer>builder(r -> Component.translatable("mobcounter.settings.blocks", r), cfg.range)
+				.withValues(ranges)
+				.create(left, y, colW, bh, Component.translatable("mobcounter.settings.range"), (b, v) -> {
+					cfg.range = v;
+					MobScanner.forceRescan();
+					changed();
+				}));
+		y += rowH;
+		addRenderableWidget(CycleButton.onOffBuilder(cfg.showHeads)
+				.create(left, y, colW, bh, Component.translatable("mobcounter.settings.heads"), (b, v) -> { cfg.showHeads = v; changed(); }));
+		y += rowH;
+		addRenderableWidget(CycleButton.onOffBuilder(cfg.showNames)
+				.create(left, y, colW, bh, Component.translatable("mobcounter.settings.names"), (b, v) -> { cfg.showNames = v; changed(); }));
+		y += rowH;
+		addRenderableWidget(CycleButton.onOffBuilder(cfg.showBackground)
+				.create(left, y, colW, bh, Component.translatable("mobcounter.settings.background"), (b, v) -> { cfg.showBackground = v; changed(); }));
 		y += rowH;
 		addRenderableWidget(CycleButton.onOffBuilder(cfg.splitBabies)
 				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.settings.babies.tip")))
@@ -83,55 +103,38 @@ public class SettingsScreen extends Screen {
 					changed();
 				}));
 		y += rowH;
-		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.features"),
-				b -> this.minecraft.gui.setScreen(new FeaturesScreen(this))).bounds(left, y, colW, bh)
-				.tooltip(Tooltip.create(Component.translatable("mobcounter.settings.features.tip"))).build());
-
-		// --- Right column: display ---
-		y = top;
-		labels.add(new Label(Component.translatable("mobcounter.settings.display"), right, y, Ui.HEADER));
-		y += HEADER_H;
-		addRenderableWidget(CycleButton.onOffBuilder(cfg.enabled)
-				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.settings.counter.tip",
-						MobCounterClient.toggleKey.getTranslatedKeyMessage())))
-				.create(right, y, colW, bh, Component.translatable("mobcounter.settings.counter"), (b, v) -> {
-					cfg.enabled = v;
-					MobScanner.clear();
-					changed();
-				}));
-		y += rowH;
-		Integer[] ranges = Arrays.stream(MobCounterConfig.RANGES).boxed().toArray(Integer[]::new);
-		addRenderableWidget(CycleButton.<Integer>builder(r -> Component.translatable("mobcounter.settings.blocks", r), cfg.range)
-				.withValues(ranges)
-				.create(right, y, colW, bh, Component.translatable("mobcounter.settings.range"), (b, v) -> {
-					cfg.range = v;
-					MobScanner.forceRescan();
-					changed();
-				}));
-		y += rowH;
-		addRenderableWidget(CycleButton.onOffBuilder(cfg.showHeads)
-				.create(right, y, colW, bh, Component.translatable("mobcounter.settings.heads"), (b, v) -> { cfg.showHeads = v; changed(); }));
-		y += rowH;
-		addRenderableWidget(CycleButton.onOffBuilder(cfg.showNames)
-				.create(right, y, colW, bh, Component.translatable("mobcounter.settings.names"), (b, v) -> { cfg.showNames = v; changed(); }));
-		y += rowH;
-		addRenderableWidget(CycleButton.onOffBuilder(cfg.showBackground)
-				.create(right, y, colW, bh, Component.translatable("mobcounter.settings.background"), (b, v) -> { cfg.showBackground = v; changed(); }));
-		y += rowH;
-		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.move"),
-				b -> this.minecraft.gui.setScreen(new HudPositionScreen(this))).bounds(right, y, colW, bh).build());
-		y += rowH;
-		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.esp",
-						cfg.espEnabled ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF),
-				b -> this.minecraft.gui.setScreen(new EspSettingsScreen(this))).bounds(right, y, colW, bh).build());
-		y += rowH;
 		addRenderableWidget(CycleButton.onOffBuilder(cfg.renderEntities)
 				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.settings.entities.tip",
 						MobCounterClient.entitiesKey.getTranslatedKeyMessage())))
-				.create(right, y, colW, bh, Component.translatable("mobcounter.settings.entities"), (b, v) -> {
+				.create(left, y, colW, bh, Component.translatable("mobcounter.settings.entities"), (b, v) -> {
 					cfg.renderEntities = v;
 					changed();
 				}));
+		y += rowH;
+
+		// --- Right column: colours ---
+		int cy = top;
+		labels.add(new Label(Component.translatable("mobcounter.settings.colours"), right, cy, Ui.HEADER));
+		cy += HEADER_H;
+		for (MobKind kind : MobKind.values()) {
+			addColourRow(right, cy, kind.label(), kind.description(), () -> cfg.colorString(kind), v -> cfg.setColorString(kind, v));
+			cy += rowH;
+		}
+		addColourRow(right, cy, Component.translatable("mobcounter.settings.title_colour"),
+				Component.translatable("mobcounter.settings.title_colour.tip"), () -> cfg.titleColor, v -> cfg.titleColor = v);
+		y = Math.max(y, cy + rowH) + 4;
+
+		// --- One row of buttons that open other screens, across both columns ---
+		int fullW = 2 * colW + gap;
+		int third = (fullW - 8) / 3;
+		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.move"),
+				b -> this.minecraft.gui.setScreen(new HudPositionScreen(this))).bounds(left, y, third, bh).build());
+		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.esp",
+						cfg.espEnabled ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF),
+				b -> this.minecraft.gui.setScreen(new EspSettingsScreen(this))).bounds(left + third + 4, y, third, bh).build());
+		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.features"),
+				b -> this.minecraft.gui.setScreen(new FeaturesScreen(this))).bounds(left + fullW - third, y, third, bh)
+				.tooltip(Tooltip.create(Component.translatable("mobcounter.settings.features.tip"))).build());
 		y += rowH + 2;
 
 		// --- Keybinds, across both columns ---

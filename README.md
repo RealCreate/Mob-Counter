@@ -28,7 +28,7 @@ Mobs: 26 (32 blocks)
 | **Mob heads / Mob names / Background** | Turn each part of the box on or off. With names off you get just heads and counts. |
 | **Entity rendering** | Turn off to hide every entity in the world: mobs, other players, dropped items, minecarts, armor stands and so on. You still see yourself in third person. The counter and ESP tracers/boxes keep working, so you can still find mobs. Bind the optional "Show/hide all entities" key to switch it quickly. |
 | **Move on screen...** | Drag the box anywhere on screen. Arrow keys nudge it by a pixel (hold Shift for 10). It keeps its place when you resize the window. |
-| **Keybinds** | Click a key button, then press the new key (or a mouse button). Esc cancels, Delete unbinds. The keys are also listed under Options → Controls → Key Binds → Mob Counter. A key shown in red is also used by something else; hover over it to see what. |
+| **Keybinds** | Click a key button, then press the new key (or a mouse button). Esc unbinds it (like Minecraft's own Controls screen); Delete and Backspace work too. The keys are also listed under Options → Controls → Key Binds → Mob Counter. A key shown in red is also used by something else; hover over it to see what. |
 | **Reset to defaults...** | Puts colours, display options, position and keys back to their defaults, after asking. ESP settings are kept. |
 
 Settings are saved to `config/mobcounter.json`.

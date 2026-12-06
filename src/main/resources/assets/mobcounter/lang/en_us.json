@@ -59,7 +59,7 @@
 	"mobcounter.settings.key_esp": "ESP on/off",
 	"mobcounter.settings.key_settings": "Settings",
 	"mobcounter.settings.key_entities": "Entities on/off",
-	"mobcounter.settings.key_listening": "Press a key or mouse button  ·  Esc = cancel  ·  Delete = unbind",
+	"mobcounter.settings.key_listening": "Press a key or mouse button  ·  Esc = unbind",
 	"mobcounter.settings.key_conflict": "Also used by: %s",
 	"mobcounter.settings.reset": "Reset to defaults...",
 	"mobcounter.settings.reset_tip": "Colours, display options, position and keys back to their defaults. Asks first.",

@@ -151,7 +151,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> MobCounterConfig.get().setEspForKind(MobKind.HOSTILE, true));
 			context.setScreen(() -> null);
 
-			// --- Esc while a key button is waiting: cancel; Delete: unbind ---
+			// --- Esc while a key button is waiting: unbind (like vanilla); Delete: unbind too ---
 			context.setScreen(() -> new SettingsScreen(null));
 			context.waitTicks(3);
 			context.clickScreenButton("Show/hide: M");
@@ -160,7 +160,13 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
 			context.waitTicks(2);
 			check(context.computeOnClient(mc -> mc.gui.screen() instanceof SettingsScreen), "Esc while waiting keeps the settings open");
-			check(context.computeOnClient(mc -> MobCounterClient.toggleKey.saveString()).equals("key.keyboard.m"), "Esc while waiting keeps the old key (M)");
+			check(context.computeOnClient(mc -> MobCounterClient.toggleKey.isUnbound()), "Esc while waiting unbinds the key");
+			context.runOnClient(mc -> {
+				MobCounterClient.toggleKey.setKey(MobCounterClient.toggleKey.getDefaultKey());
+				KeyMapping.resetMapping();
+			});
+			context.setScreen(() -> new SettingsScreen(null));
+			context.waitTicks(3);
 			context.clickScreenButton("Show/hide: M");
 			context.waitTicks(2);
 			context.getInput().pressKey(InputConstants.getKey("key.keyboard.delete"));
