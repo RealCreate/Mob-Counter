@@ -23,6 +23,7 @@ import net.realcreate.mobcounter.SettingsScreen;
 public class MobCounterClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		if (!net.realcreate.mobcounter.TestFilter.runs("client")) return;
 		// Mod Menu hook: our entry point must give Mod Menu our settings screen.
 		boolean modMenuOk = context.computeOnClient(mc -> FabricLoader.getInstance().getEntrypointContainers("modmenu", ModMenuApi.class).stream()
 				.filter(c -> c.getProvider().getMetadata().getId().equals("mobcounter"))

@@ -90,18 +90,25 @@ public class FeaturesScreen extends Screen {
 		y += rowH;
 		addRenderableWidget(onOff(right, y, "mobcounter.features.info_mod", cfg.infoShowMod, v -> cfg.infoShowMod = v));
 		y += rowH;
-		addRenderableWidget(onOff(right, y, "mobcounter.features.spawn", cfg.spawnSpots, v -> {
-			cfg.spawnSpots = v;
-			SpawnSpots.clear();
-		}));
-		y += rowH;
-		addRenderableWidget(CycleButton.<Integer>builder(r -> Component.translatable("mobcounter.settings.blocks", r), cfg.spawnRange)
-				.withValues(Arrays.stream(MobCounterConfig.SPAWN_RANGES).boxed().toArray(Integer[]::new))
-				.create(right, y, colW, bh, Component.translatable("mobcounter.features.spawn_range"), (b, v) -> {
-					cfg.spawnRange = v;
+		// Spawn spots: Off, or on with a range, in one button.
+		Integer[] spawnValues = new Integer[MobCounterConfig.SPAWN_RANGES.length + 1];
+		spawnValues[0] = 0;
+		for (int i = 0; i < MobCounterConfig.SPAWN_RANGES.length; i++) spawnValues[i + 1] = MobCounterConfig.SPAWN_RANGES[i];
+		addRenderableWidget(CycleButton.<Integer>builder(r -> r == 0 ? CommonComponents.OPTION_OFF
+						: Component.translatable("mobcounter.settings.blocks", r), cfg.spawnSpots ? cfg.spawnRange : 0)
+				.withValues(spawnValues)
+				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.features.spawn.tip")))
+				.create(right, y, colW, bh, Component.translatable("mobcounter.features.spawn"), (b, v) -> {
+					cfg.spawnSpots = v > 0;
+					if (v > 0) cfg.spawnRange = v;
 					SpawnSpots.clear();
 					changed();
 				}));
+		y += rowH;
+		Button chests = addRenderableWidget(Button.builder(Component.translatable("mobcounter.features.chests"),
+						b -> this.minecraft.gui.setScreen(new ChestSearchScreen(this)))
+				.tooltip(Tooltip.create(Component.translatable("mobcounter.features.chests.tip")))
+				.bounds(right, y, colW, bh).build());
 		y += rowH;
 		Button lag = addRenderableWidget(Button.builder(Component.translatable("mobcounter.features.lag"),
 						b -> this.minecraft.gui.setScreen(new LagFinderScreen(this)))
@@ -115,7 +122,7 @@ public class FeaturesScreen extends Screen {
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.features.export.tip")))
 				.bounds(right, y, colW, bh).build());
 		// Both need a world.
-		lag.active = export.active = this.minecraft.level != null;
+		lag.active = export.active = chests.active = this.minecraft.level != null;
 		y += rowH + 2;
 
 		// --- Profiles ---

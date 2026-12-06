@@ -263,6 +263,22 @@ final class InfoPanel {
 			}
 		}
 
+		// A container the chest tracker remembers: what was in it, and when it was checked.
+		ChestTracker.Record remembered = MobCounterConfig.get().chestTracker ? ChestTracker.find(client.level, pos) : null;
+		if (remembered != null) {
+			List<ItemStack> items = remembered.merged();
+			MutableComponent has = Component.translatable("mobcounter.info.chest_has");
+			if (items.isEmpty()) has.append(Component.translatable("mobcounter.chests.empty"));
+			for (int i = 0; i < Math.min(3, items.size()); i++) {
+				if (i > 0) has.append(", ");
+				has.append(items.get(i).getCount() + "× ").append(items.get(i).getHoverName());
+			}
+			if (items.size() > 3) has.append(Component.translatable("mobcounter.info.chest_more", items.size() - 3));
+			lines.add(new Text(has.withStyle(ChatFormatting.GOLD)));
+			lines.add(new Text(Component.translatable("mobcounter.info.chest_checked", ChestTracker.ago(remembered.updated()))
+					.withStyle(ChatFormatting.DARK_GRAY)));
+		}
+
 		// The weakest tool that gets the drop (as an icon), and whether the one in your hand does.
 		Line toolLine = toolLine(client, state);
 		if (toolLine != null) lines.add(toolLine);

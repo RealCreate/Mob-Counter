@@ -44,6 +44,9 @@ public final class MobCounterConfig {
 	public static final int[] ESP_RANGES = {16, 32, 64, 96, 128, 192, 256};
 	public static final int[] ALERT_RANGES = {16, 24, 32, 48, 64, 96, 128};
 	public static final int[] SPAWN_RANGES = {8, 16, 24, 32};
+	public static final int[] HIGHLIGHT_SECONDS = {30, 60, 120, 300};
+	/** chestXaero values: no waypoints, waypoints for found containers, and also all containers on the world map. */
+	public static final int XAERO_OFF = 0, XAERO_FOUND = 1, XAERO_ALL = 2;
 	/** The profile every config starts with. */
 	public static final String DEFAULT_PROFILE = "Default";
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
@@ -91,6 +94,14 @@ public final class MobCounterConfig {
 	/** Mark blocks where hostile mobs can spawn (red: any time, yellow: only at night). */
 	public boolean spawnSpots = false;
 	public int spawnRange = 16;
+
+	// --- Chest tracker ---
+	/** Remember what is in the containers you open, to search them later. */
+	public boolean chestTracker = true;
+	/** How long found containers stay highlighted. */
+	public int chestHighlightSeconds = 60;
+	/** Xaero's Minimap/World Map waypoints: {@link #XAERO_OFF}, {@link #XAERO_FOUND} or {@link #XAERO_ALL}. */
+	public int chestXaero = XAERO_FOUND;
 
 	// --- Profiles ---
 	/** Name of the profile the settings above belong to. */
@@ -295,6 +306,8 @@ public final class MobCounterConfig {
 		hudY = Math.clamp(hudY, 0f, 1f);
 		if (!contains(ALERT_RANGES, alertRange)) alertRange = 32;
 		if (!contains(SPAWN_RANGES, spawnRange)) spawnRange = 16;
+		if (!contains(HIGHLIGHT_SECONDS, chestHighlightSeconds)) chestHighlightSeconds = 60;
+		if (chestXaero < XAERO_OFF || chestXaero > XAERO_ALL) chestXaero = XAERO_FOUND;
 
 		if (profiles == null) profiles = new LinkedHashMap<>();
 		profiles.values().removeIf(java.util.Objects::isNull);

@@ -24,7 +24,8 @@ final class WorldOverlay {
 		if (client.player == null) return;
 		boolean spots = MobCounterConfig.get().spawnSpots && !SpawnSpots.spots().isEmpty();
 		Marker.Target marker = Marker.get();
-		if (!spots && marker == null) return;
+		var chests = ChestHighlights.entries();
+		if (!spots && marker == null && chests.isEmpty()) return;
 
 		try (var ignored = client.levelRenderer.collectPerFrameRenderThreadGizmos()) {
 			if (spots) {
@@ -36,7 +37,20 @@ final class WorldOverlay {
 							s.always() ? always : night);
 				}
 			}
-			if (marker != null) {
+			if (!chests.isEmpty()) {
+				// Found containers: a glowing box through walls, and what is in it above.
+				GizmoStyle box = GizmoStyle.strokeAndFill(0xFF000000 | ChestHighlights.COLOR, 2.5f, 0x40000000 | (ChestHighlights.COLOR & 0xFFFFFF));
+				for (ChestHighlights.Entry e : chests) {
+					AABB b = e.record().box().inflate(0.03);
+					Gizmos.cuboid(b, box).setAlwaysOnTop();
+					double distance = Math.sqrt(client.player.distanceToSqr(b.getCenter()));
+					float scale = (float) Math.max(0.5, distance / 14.0) * TextGizmo.Style.DEFAULT_SCALE;
+					Gizmos.billboardText(e.label(), new Vec3(b.getCenter().x, b.maxY + 0.35, b.getCenter().z),
+							TextGizmo.Style.forColorAndCentered(0xFF000000 | ChestHighlights.COLOR).withScale(scale)).setAlwaysOnTop();
+				}
+			}
+			// A chest marker is already drawn above with its contents; only draw other markers here.
+			if (marker != null && chests.stream().noneMatch(e -> marker.area().intersects(e.record().box()))) {
 				int line = 0xFF000000 | (marker.color() & 0xFFFFFF);
 				int fill = 0x30000000 | (marker.color() & 0xFFFFFF);
 				Gizmos.cuboid(marker.area(), GizmoStyle.strokeAndFill(line, 2.0f, fill)).setAlwaysOnTop();

@@ -7,6 +7,8 @@ def use263 = project.findProperty("target") == "26.3"
 def mcVersion = use263 ? project.minecraft_version_263 : project.minecraft_version
 def fabricApiVersion = use263 ? project.fabric_api_version_263 : project.fabric_api_version
 def modMenuVersion = use263 ? project.modmenu_version_263 : project.modmenu_version
+def xaeroMinimapVersion = use263 ? project.xaero_minimap_version_263 : project.xaero_minimap_version
+def xaeroWorldMapVersion = use263 ? project.xaero_worldmap_version_263 : project.xaero_worldmap_version
 
 base {
 	archivesName = project.archives_base_name
@@ -16,6 +18,11 @@ repositories {
 	maven {
 		name = "Terraformers (Mod Menu)"
 		url = "https://maven.terraformersmc.com/releases/"
+	}
+	maven {
+		name = "Modrinth (Xaero's maps)"
+		url = "https://api.modrinth.com/maven"
+		content { includeGroup "maven.modrinth" }
 	}
 }
 
@@ -27,6 +34,9 @@ dependencies {
 	// Mod Menu is optional: only needed to show the settings button in its mod list.
 	compileOnly "com.terraformersmc:modmenu:${modMenuVersion}"
 	localRuntime "com.terraformersmc:modmenu:${modMenuVersion}"
+
+	// Xaero's Minimap is optional too: found chests are added to it as waypoints (also shown on Xaero's World Map).
+	compileOnly "maven.modrinth:xaeros-minimap:${xaeroMinimapVersion}"
 
 	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
 	productionRuntimeMods "com.terraformersmc:modmenu:${modMenuVersion}"
@@ -51,6 +61,11 @@ def gametestJar = tasks.register("gametestJar", Jar) {
 
 dependencies {
 	productionRuntimeMods files(gametestJar)
+	// -Pxaero also starts the game with Xaero's Minimap and World Map, to test the waypoints.
+	if (project.hasProperty("xaero")) {
+		productionRuntimeMods "maven.modrinth:xaeros-minimap:${xaeroMinimapVersion}"
+		productionRuntimeMods "maven.modrinth:xaeros-world-map:${xaeroWorldMapVersion}"
+	}
 	gametestCompileOnly "com.terraformersmc:modmenu:${modMenuVersion}"
 }
 
@@ -58,6 +73,10 @@ tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.Client
 	jvmArgs.add("-Dfabric.client.gametest")
 	jvmArgs.add("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
 	useXVFB = true
+	// -Ptests=chest,feat runs only those game tests (edge, feat, chest, client).
+	if (project.findProperty("tests")) {
+		jvmArgs.add("-Dmobcounter.tests=" + project.property("tests"))
+	}
 	// -PmodJar=/path/to.jar runs the game with that jar instead of the one just built,
 	// e.g. the 26.2-built release jar on 26.3:  ./gradlew runProductionClientGameTest -Ptarget=26.3 -PmodJar=dist/mob-counter.jar
 	if (project.findProperty("modJar")) {

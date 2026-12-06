@@ -1,0 +1,161 @@
+package net.realcreate.mobcounter;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import com.mojang.blaze3d.platform.InputConstants;
+
+import java.util.List;
+
+/**
+ * Chest tracker: open real chests (single, double, one holding a shulker box), search, highlight, open a
+ * found chest, break one, and save/load. With Xaero's Minimap installed (-Pxaero) also checks the waypoints.
+ * Screenshots are named "chest-*"; results are logged as "CHEST:".
+ */
+@SuppressWarnings("UnstableApiUsage")
+public class ChestTrackerGameTest implements FabricClientGameTest {
+	private static void log(String s) {
+		MobCounterClient.LOGGER.info("CHEST: {}", s);
+	}
+
+	private static void check(boolean ok, String message) {
+		if (!ok) throw new AssertionError(message);
+		log("ok - " + message);
+	}
+
+	/** Right-clicks a block like the player would, then waits for the container screen. */
+	private static void open(ClientGameTestContext context, BlockPos pos) {
+		context.runOnClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+				new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)));
+		context.waitFor(mc -> mc.gui.screen() instanceof AbstractContainerScreen<?>, 100);
+		context.waitTicks(5);
+	}
+
+	private static void close(ClientGameTestContext context) {
+		context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
+		context.waitFor(mc -> mc.gui.screen() == null, 100);
+		context.waitTicks(2);
+	}
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!net.realcreate.mobcounter.TestFilter.runs("chest")) return;
+		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
+			sp.getConnection().waitForChunksRender();
+			sp.getServer().runCommand("gamerule spawn_mobs false");
+			sp.getServer().runCommand("time set 6000");
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ 0 30");
+			context.waitTicks(10);
+			BlockPos me = context.computeOnClient(mc -> mc.player.blockPosition());
+			BlockPos single = me.offset(-2, 0, 3);
+			BlockPos left = me.offset(1, 0, 3), right = me.offset(2, 0, 3);
+			String shulker = "{Slot:2b,id:\"minecraft:shulker_box\",count:1,components:{\"minecraft:container\":[{slot:0,item:{id:\"minecraft:diamond\",count:7}}]}}";
+			sp.getServer().runCommand("setblock " + xyz(single) + " chest[facing=north]{Items:[{Slot:0b,id:\"minecraft:iron_ingot\",count:32},{Slot:1b,id:\"minecraft:bread\",count:5}," + shulker + "]}");
+			sp.getServer().runCommand("setblock " + xyz(left) + " chest[facing=north,type=left]{Items:[{Slot:0b,id:\"minecraft:gold_ingot\",count:20}]}");
+			sp.getServer().runCommand("setblock " + xyz(right) + " chest[facing=north,type=right]{Items:[{Slot:0b,id:\"minecraft:iron_ingot\",count:10}]}");
+			context.waitTicks(10);
+
+			// --- Open the single chest and the double chest ---
+			open(context, single);
+			context.takeScreenshot("chest-01-open-single");
+			close(context);
+			ChestTracker.Record r1 = context.computeOnClient(mc -> ChestTracker.find(mc.level, single));
+			check(r1 != null && r1.merged().getFirst().getCount() == 32 && r1.other() == null, "single chest remembered with 32 iron");
+
+			open(context, right);
+			close(context);
+			ChestTracker.Record r2 = context.computeOnClient(mc -> ChestTracker.find(mc.level, left));
+			check(r2 != null && r2.other() != null && r2.items().size() == 2, "double chest remembered as one, with both halves' items");
+			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, right)) == r2, "either half finds the double chest");
+
+			// --- Search: iron is in both chests, diamonds inside the shulker box ---
+			List<ChestTracker.ItemHit> iron = context.computeOnClient(mc -> ChestTracker.search(mc, "iron"));
+			check(iron.size() == 1 && iron.getFirst().total() == 42 && iron.getFirst().chests().size() == 2, "search 'iron': 42 in 2 chests");
+			List<ChestTracker.ItemHit> diamonds = context.computeOnClient(mc -> ChestTracker.search(mc, "diamond"));
+			check(diamonds.size() == 1 && diamonds.getFirst().total() == 7 && diamonds.getFirst().insideShulker(), "search finds diamonds inside a shulker box");
+
+			context.setScreen(() -> new ChestSearchScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("chest-02-search-empty-nearest");
+			context.getInput().typeChars("iron");
+			context.waitTicks(3);
+			context.takeScreenshot("chest-03-search-iron");
+			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchAndPick("iron"));
+			context.waitTicks(5);
+			check(context.computeOnClient(mc -> ChestHighlights.entries().size() == 2 && Marker.get() != null), "picking a result highlights both chests and points at the nearest");
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~-4 0 20");
+			context.waitTicks(10);
+			context.takeScreenshot("chest-04-highlighted-chests");
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~4 0 30");
+			context.waitTicks(5);
+
+			if (XaeroBridge.PRESENT) {
+				int[] counts = context.computeOnClient(mc -> XaeroBridge.counts());
+				log("xaero waypoints: found " + counts[0] + ", all " + counts[1]);
+				check(counts[0] == 2, "Xaero's Minimap has 2 found-chest waypoints");
+			}
+
+			// --- Info panel shows what a remembered chest holds ---
+			List<String> info = context.computeOnClient(mc -> InfoPanel.describeText(mc,
+					new BlockHitResult(Vec3.atCenterOf(single), Direction.UP, single, false)));
+			log("info panel: " + info);
+			check(info != null && info.stream().anyMatch(l -> l.startsWith("Has: 32× Iron Ingot")), "info panel shows the chest's contents");
+
+			// --- Opening a found chest stops highlighting it ---
+			open(context, single);
+			close(context);
+			check(context.computeOnClient(mc -> ChestHighlights.entries().size() == 1), "opening a found chest un-highlights it");
+
+			// --- Save and load ---
+			check(context.computeOnClient(mc -> {
+				ChestTracker.saveNow();
+				ChestTracker.load(mc, ChestTracker.worldKey(mc));
+				ChestTracker.Record back = ChestTracker.find(mc.level, single);
+				return back != null && back.items().size() == 3 && ChestTracker.records(mc.level).size() == 2;
+			}), "remembered chests come back after saving and loading (with the shulker box contents)");
+			check(context.computeOnClient(mc -> ChestTracker.search(mc, "diamond").size() == 1), "shulker box contents survive saving");
+
+			// --- Xaero: all remembered chests on the world map ---
+			if (XaeroBridge.PRESENT) {
+				context.runOnClient(mc -> MobCounterConfig.get().chestXaero = MobCounterConfig.XAERO_ALL);
+				context.waitTicks(45);
+				int[] counts = context.computeOnClient(mc -> XaeroBridge.counts());
+				check(counts[1] == 2, "Xaero world map layer has both remembered chests (" + counts[1] + ")");
+				context.takeScreenshot("chest-05-with-xaero-minimap");
+				context.getInput().pressKey(InputConstants.getKey("key.keyboard.m"));
+				context.waitTicks(40);
+				context.takeScreenshot("chest-06-xaero-world-map");
+				context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
+				context.waitTicks(10);
+				context.runOnClient(mc -> MobCounterConfig.get().chestXaero = MobCounterConfig.XAERO_FOUND);
+			}
+
+			// --- Break the single chest: it is forgotten once the game notices it's gone ---
+			sp.getServer().runCommand("setblock " + xyz(single) + " air");
+			context.waitTicks(30);
+			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, single) == null), "a broken chest is forgotten");
+			check(context.computeOnClient(mc -> ChestTracker.find(mc.level, left) != null), "the other chest is still remembered");
+
+			// --- Break one half of the double chest: it becomes a single chest record ---
+			sp.getServer().runCommand("setblock " + xyz(right) + " air");
+			context.waitTicks(30);
+			ChestTracker.Record half = context.computeOnClient(mc -> ChestTracker.find(mc.level, left));
+			check(half != null && half.other() == null, "breaking one half leaves a single chest");
+
+			context.runOnClient(mc -> ChestHighlights.clear());
+			context.runOnClient(mc -> ChestTracker.forgetAll());
+			context.runOnClient(mc -> ChestTracker.saveNow());
+		}
+	}
+
+	private static String xyz(BlockPos p) {
+		return p.getX() + " " + p.getY() + " " + p.getZ();
+	}
+}

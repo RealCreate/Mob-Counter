@@ -46,9 +46,11 @@ Open **Settings → More features...**.
 | **Spawn spots** | Marks every block near you where hostile mobs can spawn. **Red**: any time (dark). **Yellow**: only at night (open to the sky). Light them up or cover them to stop spawns. Range 8–32 blocks. |
 | **Lag finder** | The chunks with the most entities (mobs, dropped items, minecarts...) among those your game has loaded, with how far away they are. **Mark** draws a box around a chunk and a line pointing to it until you get there. |
 | **Export counts** | Copies the mob counts and the most crowded chunks to the clipboard and saves them to a text file in the `mobcounter-exports` folder. |
+| **Chest tracker** | Remembers what's in every chest, barrel, shulker box, hopper and other container you open (saved per world/server and dimension). Search for an item (also inside shulker boxes) and click it: the containers holding it light up through walls with a label like "32× Iron Ingot", and a line points to the nearest one. A container stops glowing when you open it. Containers that are gone (broken or replaced) are forgotten as soon as you come near them again. Looking at a remembered container shows its contents in the info panel. Changes made by hoppers or other players show up when you open the container again ("checked 5 min ago"). |
+| **Xaero's maps** | With [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) installed, found containers also get green waypoints on the minimap, the [World Map](https://modrinth.com/mod/xaeros-world-map) and in the world. Optionally every remembered container is shown as a grey dot on the world map. Both are optional; Mob Counter works without them. |
 | **Profiles** | Save your settings under a name (e.g. "Farming", "Exploring") and switch between them with a click or a key. Each profile keeps its own colours, ranges, ESP and feature settings. |
 
-Optional keys (set them in More features or in Controls): info panel on/off, spawn spots on/off, open the lag finder, next profile, and show/hide all entities.
+Optional keys (set them in More features, the chest tracker or in Controls): info panel on/off, spawn spots on/off, open the lag finder, next profile, open the chest tracker, and show/hide all entities.
 
 ## Mob ESP
 

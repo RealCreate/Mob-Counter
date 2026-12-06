@@ -6,6 +6,11 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.ChatFormatting;
@@ -29,6 +34,7 @@ public class MobCounterClient implements ClientModInitializer {
 	static KeyMapping spawnKey;
 	static KeyMapping lagKey;
 	static KeyMapping profileKey;
+	static KeyMapping chestKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -48,6 +54,7 @@ public class MobCounterClient implements ClientModInitializer {
 		spawnKey = register("key.mobcounter.spawn", category);
 		lagKey = register("key.mobcounter.lag", category);
 		profileKey = register("key.mobcounter.profile", category);
+		chestKey = register("key.mobcounter.chests", category);
 		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
 
@@ -60,6 +67,22 @@ public class MobCounterClient implements ClientModInitializer {
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "info_panel"), InfoPanel::extract);
 		// Spawn spots and the marker box are drawn in the world itself.
 		LevelRenderEvents.END_EXTRACTION.register(WorldOverlay::onEndExtraction);
+
+		// Chest tracker: notice which block was right-clicked, then watch the container screen that opens.
+		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			if (level.isClientSide()) ChestTracker.onUseBlock(hit.getBlockPos());
+			return InteractionResult.PASS;
+		});
+		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+			if (screen instanceof AbstractContainerScreen<?> container) {
+				ChestTracker.onScreenOpened(client, container);
+				ScreenEvents.remove(screen).register(s -> ChestTracker.onScreenClosed(client, container));
+			}
+		});
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			ChestTracker.onDisconnect();
+			ChestHighlights.clear();
+		});
 	}
 
 	/** A key with no default key; the player can set one in the settings or in Controls. */
@@ -155,6 +178,9 @@ public class MobCounterClient implements ClientModInitializer {
 				client.player.sendOverlayMessage(Component.translatable("mobcounter.msg.profile", name));
 			}
 		}
+		while (chestKey.consumeClick()) {
+			if (client.level != null) client.gui.setScreen(new ChestSearchScreen(null));
+		}
 		while (settingsKey.consumeClick()) {
 			client.gui.setScreen(new SettingsScreen(null));
 		}
@@ -165,6 +191,9 @@ public class MobCounterClient implements ClientModInitializer {
 
 		SpawnSpots.tick(client);
 		Marker.tick(client);
+		ChestTracker.tick(client);
+		ChestHighlights.tick(client);
+		XaeroBridge.tick(client);
 
 		if (cfg.enabled || cfg.espEnabled || cfg.hasAlerts() || client.gui.screen() instanceof HudPositionScreen) {
 			MobScanner.tick(client);

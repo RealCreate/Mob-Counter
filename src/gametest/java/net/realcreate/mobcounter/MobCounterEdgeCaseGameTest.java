@@ -38,6 +38,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		if (!net.realcreate.mobcounter.TestFilter.runs("edge")) return;
 		context.runOnClient(mc -> {
 			for (KeyMapping k : mc.options.keyMappings) {
 				if (k.getName().startsWith("key.mobcounter.")) k.setKey(k.getDefaultKey());
