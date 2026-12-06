@@ -41,6 +41,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.realcreate.mobcounter.mixin.BossHealthOverlayAccessor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -505,8 +506,8 @@ final class InfoPanel {
 		return (Math.max(a, 4) << 24) | (argb & 0xFFFFFF);
 	}
 
-	private static void draw(GuiGraphicsExtractor graphics, Font font, Info info, float partialTick, boolean appearing,
-			float alpha, float dt) {
+	/** Size the contents need, without the size setting: {width, height}. */
+	private static int[] size(Font font, Info info) {
 		Tool tool = toolOf(info);
 		boolean hasIcon = info.icon() != Icon.NONE;
 		int textX = hasIcon ? ICON + 6 : 0;
@@ -518,31 +519,118 @@ final class InfoPanel {
 			contentW = Math.max(contentW, w);
 			contentH += lineHeight(font, l, i == 0, tool);
 		}
-		int targetW = contentW + textX + 2 * PADDING;
-		int targetH = Math.max(hasIcon ? ICON : 0, contentH) + 2 * PADDING;
+		return new int[]{contentW + textX + 2 * PADDING, Math.max(hasIcon ? ICON : 0, contentH) + 2 * PADDING};
+	}
 
+	/** Margin from the screen edges. */
+	private static final int EDGE = 3;
+
+	/** Where the panel goes for its on-screen size (already scaled): {x, y}, from the position setting. */
+	static int[] placeAt(int screenW, int screenH, int w, int h) {
+		MobCounterConfig cfg = MobCounterConfig.get();
+		int x = EDGE + Math.round(cfg.infoX * Math.max(0, screenW - w - 2 * EDGE));
+		int y = EDGE + Math.round(cfg.infoY * Math.max(0, screenH - h - 2 * EDGE));
+		return new int[]{x, y};
+	}
+
+	/** Sets the position setting so the panel's top-left corner is at (x, y) (used when dragging it). */
+	static void moveTo(double x, double y, int screenW, int screenH, int w, int h) {
+		MobCounterConfig cfg = MobCounterConfig.get();
+		int freeW = screenW - w - 2 * EDGE, freeH = screenH - h - 2 * EDGE;
+		cfg.infoX = freeW > 0 ? (float) Math.clamp((x - EDGE) / freeW, 0.0, 1.0) : 0.5f;
+		cfg.infoY = freeH > 0 ? (float) Math.clamp((y - EDGE) / freeH, 0.0, 1.0) : 0f;
+	}
+
+	/**
+	 * Bottom edge of the boss bars at the top of the screen (0 if there are none). Vanilla draws the first bar
+	 * at y 12 and each next one 19 lower, until a third of the screen is used.
+	 */
+	static int bossBarsBottom(Minecraft client, int screenH) {
+		int n;
+		try {
+			n = ((BossHealthOverlayAccessor) client.gui.hud.getBossOverlay()).mobcounter$events().size();
+		} catch (RuntimeException e) {
+			return 0;
+		}
+		if (n == 0) return 0;
+		int y = 12, last = 12;
+		for (int i = 0; i < n; i++) {
+			last = y;
+			y += 19;
+			if (y >= screenH / 3) break;
+		}
+		return last + 5;
+	}
+
+	/** True if the box overlaps the boss bars area (182 wide, centred, from the top down to {@code bottom}). */
+	private static boolean coversBossBars(int screenW, int bottom, int x, int y, int w) {
+		return bottom > 0 && y < bottom && x < screenW / 2 + 92 && x + w > screenW / 2 - 92;
+	}
+
+	private static void draw(GuiGraphicsExtractor graphics, Font font, Info info, float partialTick, boolean appearing,
+			float alpha, float dt) {
+		int[] target = size(font, info);
 		// The box slides smoothly to its new size when you look at something else.
 		if (appearing || boxW <= 0) {
-			boxW = targetW;
-			boxH = targetH;
+			boxW = target[0];
+			boxH = target[1];
 		} else {
 			float k = 1f - (float) Math.exp(-dt * 20f);
-			boxW += (targetW - boxW) * k;
-			boxH += (targetH - boxH) * k;
-			if (Math.abs(targetW - boxW) < 0.5f) boxW = targetW;
-			if (Math.abs(targetH - boxH) < 0.5f) boxH = targetH;
+			boxW += (target[0] - boxW) * k;
+			boxH += (target[1] - boxH) * k;
+			if (Math.abs(target[0] - boxW) < 0.5f) boxW = target[0];
+			if (Math.abs(target[1] - boxH) < 0.5f) boxH = target[1];
 		}
 		int width = Math.round(boxW), height = Math.round(boxH);
-		int x = (graphics.guiWidth() - width) / 2;
-		int y = 3;
+		float scale = MobCounterConfig.get().infoScale;
+		int sw = Math.round(width * scale), sh = Math.round(height * scale);
+		int screenW = graphics.guiWidth(), screenH = graphics.guiHeight();
+		int[] at = placeAt(screenW, screenH, sw, sh);
+
+		// Boss bars: move below them, hide while they show, or draw over them.
+		int mode = MobCounterConfig.get().infoBossBar;
+		if (mode != MobCounterConfig.BOSS_OVER) {
+			int bottom = bossBarsBottom(Minecraft.getInstance(), screenH);
+			if (coversBossBars(screenW, bottom, at[0], at[1], sw)) {
+				if (mode == MobCounterConfig.BOSS_HIDE) return;
+				at[1] = bottom + EDGE;
+			}
+		}
+		render(graphics, font, info, partialTick, alpha, at[0], at[1], width, height, scale);
+	}
+
+	/** A sample panel for the move screen. Returns where it was drawn: {x, y, width, height} (on screen). */
+	static int[] drawPreview(GuiGraphicsExtractor graphics, Font font, float partialTick) {
+		List<Line> lines = new ArrayList<>();
+		lines.add(new Text(Component.translatable("entity.minecraft.zombie").withStyle(ChatFormatting.WHITE)));
+		lines.add(new Hearts(17, 20, 0, Component.literal("❤ 17 / 20")));
+		if (MobCounterConfig.get().infoShowMod) lines.add(new Text(Component.literal("Minecraft").withStyle(ChatFormatting.BLUE, ChatFormatting.ITALIC)));
+		// Before any world was joined (settings opened from the title screen) items can't be made yet: no icon then.
+		Icon icon = Items.ZOMBIE_HEAD.builtInRegistryHolder().areComponentsBound() ? new Icon(null, new ItemStack(Items.ZOMBIE_HEAD)) : Icon.NONE;
+		Info info = new Info(icon, lines);
+		int[] size = size(font, info);
+		float scale = MobCounterConfig.get().infoScale;
+		int sw = Math.round(size[0] * scale), sh = Math.round(size[1] * scale);
+		int[] at = placeAt(graphics.guiWidth(), graphics.guiHeight(), sw, sh);
+		render(graphics, font, info, partialTick, 1f, at[0], at[1], size[0], size[1], scale);
+		return new int[]{at[0], at[1], sw, sh};
+	}
+
+	/** Draws the box with its top-left corner at (x, y), {@code scale} times the size of width x height. */
+	private static void render(GuiGraphicsExtractor graphics, Font font, Info info, float partialTick, float alpha,
+			int px, int py, int width, int height, float scale) {
+		Tool tool = toolOf(info);
+		boolean hasIcon = info.icon() != Icon.NONE;
+		int textX = hasIcon ? ICON + 6 : 0;
+		int x = 0, y = 0;
 
 		// Grows a little while it fades in or out (from the top middle).
 		float eased = 1f - (1f - alpha) * (1f - alpha);
-		float scale = 0.92f + 0.08f * eased;
+		float grow = 0.92f + 0.08f * eased;
 		graphics.pose().pushMatrix();
-		graphics.pose().translate(graphics.guiWidth() / 2f, y);
-		graphics.pose().scale(scale);
-		graphics.pose().translate(-graphics.guiWidth() / 2f, -y);
+		graphics.pose().translate(px + width * scale / 2f, py);
+		graphics.pose().scale(scale * grow);
+		graphics.pose().translate(-width / 2f, 0);
 
 		// Background with cut corners, and a border fading from the top colour to the bottom colour.
 		graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, fade(BACKGROUND, alpha));
@@ -555,12 +643,14 @@ final class InfoPanel {
 		graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
 		// Items and mob heads can't be see-through, so they only appear once the box is mostly faded in.
 		boolean solid = alpha >= 0.5f;
+		float[] headAt = null;
 		int contentTop = y + PADDING;
 		int inner = height - 2 * PADDING;
 		if (hasIcon && solid) {
 			int ix = x + PADDING, iy = contentTop + Math.max(0, (inner - ICON) / 2);
 			if (info.icon().head() != null) {
-				MobListHud.drawHead(graphics, info.icon().head(), ix, iy, ICON, partialTick);
+				// Drawn after the box (below), at its real place on screen: the 3D mob renderer ignores scaling.
+				headAt = new float[]{ix, iy};
 			} else if (info.icon().item() != null) {
 				graphics.item(info.icon().item(), ix, iy);
 			}
@@ -599,6 +689,13 @@ final class InfoPanel {
 		}
 		graphics.disableScissor();
 		graphics.pose().popMatrix();
+		if (headAt != null) {
+			float k = scale * grow;
+			int size = Math.max(4, Math.round(ICON * k));
+			int hx = Math.round(px + width * scale / 2f + (headAt[0] - width / 2f) * k);
+			int hy = Math.round(py + headAt[1] * k);
+			MobListHud.drawHead(graphics, info.icon().head(), hx, hy, size, partialTick);
+		}
 	}
 
 	private static void drawTool(GuiGraphicsExtractor graphics, Font font, Tool t, int x, int y, boolean solid, float alpha) {

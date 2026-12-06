@@ -86,9 +86,10 @@ public class FeaturesScreen extends Screen {
 		y = top;
 		labels.add(new Label(Component.translatable("mobcounter.features.tools"), right, y));
 		y += HEADER_H;
-		addRenderableWidget(onOff(right, y, "mobcounter.features.info", cfg.infoPanel, v -> cfg.infoPanel = v));
-		y += rowH;
-		addRenderableWidget(onOff(right, y, "mobcounter.features.info_mod", cfg.infoShowMod, v -> cfg.infoShowMod = v));
+		addRenderableWidget(Button.builder(Component.translatable("mobcounter.features.info_settings"),
+						b -> this.minecraft.gui.setScreen(new InfoSettingsScreen(this)))
+				.tooltip(Tooltip.create(Component.translatable("mobcounter.features.info.tip")))
+				.bounds(right, y, colW, bh).build());
 		y += rowH;
 		// Spawn spots: Off, or on with a range, in one button.
 		Integer[] spawnValues = new Integer[MobCounterConfig.SPAWN_RANGES.length + 1];

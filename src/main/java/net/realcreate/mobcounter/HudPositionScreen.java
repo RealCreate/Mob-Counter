@@ -12,21 +12,35 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lets the player drag the mob counter box anywhere on screen. Arrow keys nudge it by one pixel. */
+/**
+ * Lets the player drag the mob counter box and the info panel anywhere on screen. Click one to select it;
+ * arrow keys nudge the selected one by one pixel.
+ */
 public class HudPositionScreen extends Screen {
 	private static final int OUTLINE = 0xFFFFFF55;
+	private static final int OUTLINE_OTHER = 0x80FFFFFF;
 
 	private final @Nullable Screen parent;
 	private final List<MobScanner.Group> previewGroups = new ArrayList<>();
 	private boolean dragging;
+	/** True when the info panel is selected (dragged / nudged), false for the counter. */
+	private boolean infoSelected;
+	/** Where the sample info panel was drawn last frame: {x, y, width, height}. */
+	private int[] infoRect = {0, 0, 0, 0};
 	private double grabX, grabY;
 	private MobListHud.Layout layout;
 	private Button resetButton;
 	private Button doneButton;
 
 	public HudPositionScreen(@Nullable Screen parent) {
+		this(parent, false);
+	}
+
+	/** {@code info}: start with the info panel selected. */
+	public HudPositionScreen(@Nullable Screen parent, boolean info) {
 		super(Component.translatable("mobcounter.position.title"));
 		this.parent = parent;
+		this.infoSelected = info;
 	}
 
 	@Override
@@ -35,8 +49,14 @@ public class HudPositionScreen extends Screen {
 		previewGroups.addAll(Ui.previewGroups());
 
 		resetButton = addRenderableWidget(Button.builder(Component.translatable("mobcounter.position.reset"), b -> {
-			MobCounterConfig.get().hudX = 0;
-			MobCounterConfig.get().hudY = 0;
+			MobCounterConfig cfg = MobCounterConfig.get();
+			if (infoSelected) {
+				cfg.infoX = 0.5f;
+				cfg.infoY = 0f;
+			} else {
+				cfg.hudX = 0;
+				cfg.hudY = 0;
+			}
 			layout = currentLayout();
 		}).bounds(this.width / 2 - 154, 0, Ui.BOTTOM_BUTTON_W, 20).build());
 		doneButton = addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> this.onClose())
@@ -49,10 +69,29 @@ public class HudPositionScreen extends Screen {
 		return MobListHud.layout(this.font, this.width, this.height, groups, Ui.total(groups));
 	}
 
-	/** True when the box is in the lower half, so the buttons and hint go at the top instead. */
+	/**
+	 * True when the hint and buttons should go at the top: when something is in their way at the bottom and
+	 * nothing is at the top (if both are busy, away from the selected box).
+	 */
 	private boolean boxIsLow() {
 		MobListHud.Layout l = layout != null ? layout : currentLayout();
-		return l.y() + l.height() / 2 > this.height / 2;
+		int[][] boxes = {{l.x(), l.y(), l.width(), l.height()}, infoRect};
+		boolean bottomBusy = false, topBusy = false;
+		for (int[] b : boxes) {
+			if (b[2] <= 0) continue;
+			if (overlapsBand(b, this.height - 60, this.height)) bottomBusy = true;
+			if (overlapsBand(b, 0, 60)) topBusy = true;
+		}
+		if (bottomBusy && !topBusy) return true;
+		if (!bottomBusy) return false;
+		int[] sel = infoSelected ? infoRect : boxes[0];
+		return sel[1] + sel[3] / 2 > this.height / 2;
+	}
+
+	/** True if the box overlaps the strip between y0 and y1 where the centred hint and buttons go. */
+	private boolean overlapsBand(int[] b, int y0, int y1) {
+		int cx0 = this.width / 2 - 160, cx1 = this.width / 2 + 160;
+		return b[1] < y1 && b[1] + b[3] > y0 && b[0] < cx1 && b[0] + b[2] > cx0;
 	}
 
 	/** Puts the buttons on the opposite side of the screen from the box so they never cover it. */
@@ -86,11 +125,21 @@ public class HudPositionScreen extends Screen {
 		graphics.centeredText(this.font, Component.translatable("mobcounter.position.hint2"), this.width / 2, hintY + 12, 0xFFAAAAAA);
 
 		MobListHud.draw(graphics, this.font, layout, partialTick);
-		int x0 = layout.x() - 1, y0 = layout.y() - 1, x1 = layout.x() + layout.width() + 1, y1 = layout.y() + layout.height() + 1;
-		graphics.fill(x0, y0, x1, y0 + 1, OUTLINE);
-		graphics.fill(x0, y1 - 1, x1, y1, OUTLINE);
-		graphics.fill(x0, y0, x0 + 1, y1, OUTLINE);
-		graphics.fill(x1 - 1, y0, x1, y1, OUTLINE);
+		infoRect = InfoPanel.drawPreview(graphics, this.font, partialTick);
+		outline(graphics, layout.x(), layout.y(), layout.width(), layout.height(), infoSelected ? OUTLINE_OTHER : OUTLINE);
+		outline(graphics, infoRect[0], infoRect[1], infoRect[2], infoRect[3], infoSelected ? OUTLINE : OUTLINE_OTHER);
+	}
+
+	private static void outline(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
+		int x0 = x - 1, y0 = y - 1, x1 = x + w + 1, y1 = y + h + 1;
+		graphics.fill(x0, y0, x1, y0 + 1, color);
+		graphics.fill(x0, y1 - 1, x1, y1, color);
+		graphics.fill(x0, y0, x0 + 1, y1, color);
+		graphics.fill(x1 - 1, y0, x1, y1, color);
+	}
+
+	private static boolean inside(double px, double py, int x, int y, int w, int h) {
+		return px >= x && px <= x + w && py >= y && py <= y + h;
 	}
 
 	@Override
@@ -102,7 +151,16 @@ public class HudPositionScreen extends Screen {
 			return false;
 		}
 		MobListHud.Layout l = layout != null ? layout : currentLayout();
-		if (event.x() >= l.x() && event.x() <= l.x() + l.width() && event.y() >= l.y() && event.y() <= l.y() + l.height()) {
+		// The info panel is drawn on top, so it gets the click first.
+		if (inside(event.x(), event.y(), infoRect[0], infoRect[1], infoRect[2], infoRect[3])) {
+			infoSelected = true;
+			dragging = true;
+			grabX = event.x() - infoRect[0];
+			grabY = event.y() - infoRect[1];
+			return true;
+		}
+		if (inside(event.x(), event.y(), l.x(), l.y(), l.width(), l.height())) {
+			infoSelected = false;
 			dragging = true;
 			grabX = event.x() - l.x();
 			grabY = event.y() - l.y();
@@ -129,19 +187,24 @@ public class HudPositionScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		MobListHud.Layout l = layout != null ? layout : currentLayout();
+		int x = infoSelected ? infoRect[0] : l.x(), y = infoSelected ? infoRect[1] : l.y();
 		String name = com.mojang.blaze3d.platform.InputConstants.getKey(event).getName();
 		int step = event.hasShiftDown() ? 10 : 1;
 		switch (name) {
-			case "key.keyboard.left" -> { moveTo(l.x() - step, l.y()); return true; }
-			case "key.keyboard.right" -> { moveTo(l.x() + step, l.y()); return true; }
-			case "key.keyboard.up" -> { moveTo(l.x(), l.y() - step); return true; }
-			case "key.keyboard.down" -> { moveTo(l.x(), l.y() + step); return true; }
+			case "key.keyboard.left" -> { moveTo(x - step, y); return true; }
+			case "key.keyboard.right" -> { moveTo(x + step, y); return true; }
+			case "key.keyboard.up" -> { moveTo(x, y - step); return true; }
+			case "key.keyboard.down" -> { moveTo(x, y + step); return true; }
 			default -> { return super.keyPressed(event); }
 		}
 	}
 
 	/** Moves the box so its top-left corner is at (x, y), stored as a fraction of the free space. */
 	private void moveTo(double x, double y) {
+		if (infoSelected) {
+			InfoPanel.moveTo(x, y, this.width, this.height, infoRect[2], infoRect[3]);
+			return;
+		}
 		MobListHud.Layout l = layout != null ? layout : currentLayout();
 		MobCounterConfig cfg = MobCounterConfig.get();
 		int freeW = this.width - l.width();

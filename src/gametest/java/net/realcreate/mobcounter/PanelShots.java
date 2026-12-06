@@ -53,6 +53,53 @@ public final class PanelShots {
 		context.takeScreenshot("panel-2-just-looked-away-still-shown");
 		context.waitTicks(10);
 		context.takeScreenshot("panel-3-faded-out");
+
+		// --- Boss bars: the panel moves below them, hides, or draws on top; then size and position ---
+		sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ 0 15");
+		sp.getServer().runCommand("bossbar add mobcounter:test \"Test Boss\"");
+		sp.getServer().runCommand("bossbar set mobcounter:test players @a");
+		context.waitTicks(10);
+		int bossBottom = context.computeOnClient(mc -> InfoPanel.bossBarsBottom(mc, mc.getWindow().getGuiScaledHeight()));
+		check(bossBottom == 17, "one boss bar ends at y 17 (" + bossBottom + ")");
+		context.takeScreenshot("panel-boss-1-moved-below");
+		context.runOnClient(mc -> MobCounterConfig.get().infoBossBar = MobCounterConfig.BOSS_HIDE);
+		context.waitTicks(10);
+		context.takeScreenshot("panel-boss-2-hidden");
+		context.runOnClient(mc -> MobCounterConfig.get().infoBossBar = MobCounterConfig.BOSS_OVER);
+		context.waitTicks(10);
+		context.takeScreenshot("panel-boss-3-on-top");
+		sp.getServer().runCommand("bossbar add mobcounter:test2 \"Second Boss\"");
+		sp.getServer().runCommand("bossbar set mobcounter:test2 players @a");
+		context.runOnClient(mc -> MobCounterConfig.get().infoBossBar = MobCounterConfig.BOSS_BELOW);
+		context.waitTicks(10);
+		context.takeScreenshot("panel-boss-4-below-two-bars");
+		sp.getServer().runCommand("bossbar remove mobcounter:test");
+		sp.getServer().runCommand("bossbar remove mobcounter:test2");
+		context.runOnClient(mc -> MobCounterConfig.get().infoScale = 1.5f);
+		context.waitTicks(10);
+		context.takeScreenshot("panel-size-150");
+		context.runOnClient(mc -> MobCounterConfig.get().infoScale = 0.5f);
+		context.waitTicks(10);
+		context.takeScreenshot("panel-size-50");
+		context.runOnClient(mc -> {
+			MobCounterConfig.get().infoScale = 1.0f;
+			MobCounterConfig.get().infoX = 1.0f;
+			MobCounterConfig.get().infoY = 1.0f;
+		});
+		context.waitTicks(10);
+		context.takeScreenshot("panel-moved-bottom-right");
+		context.runOnClient(mc -> {
+			MobCounterConfig.get().infoX = 0.5f;
+			MobCounterConfig.get().infoY = 0f;
+		});
+		context.setScreen(() -> new InfoSettingsScreen(null));
+		context.waitTicks(3);
+		context.takeScreenshot("panel-settings-screen");
+		context.setScreen(() -> new HudPositionScreen(null, true));
+		context.waitTicks(3);
+		context.takeScreenshot("panel-move-screen");
+		context.setScreen(() -> null);
+		context.waitTicks(3);
 		sp.getServer().runCommand("kill @e[tag=panel]");
 
 		sp.getServer().runCommand("execute as @p at @p run summon iron_golem ~ ~ ~4 {NoAI:1b,PersistenceRequired:1b,Tags:[\"panel\"]}");

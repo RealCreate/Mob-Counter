@@ -46,6 +46,9 @@ public final class MobCounterConfig {
 	public static final int[] SPAWN_RANGES = {8, 16, 24, 32};
 	/** Highlight time: 5 s to 10 min in 5 s steps, or {@link #HIGHLIGHT_FOREVER} (until opened or cleared). */
 	public static final int HIGHLIGHT_STEP = 5, HIGHLIGHT_MIN = 5, HIGHLIGHT_MAX = 600, HIGHLIGHT_FOREVER = 0;
+	public static final float INFO_SCALE_MIN = 0.5f, INFO_SCALE_MAX = 1.5f;
+	/** infoBossBar values: move the panel below the boss bars, hide it while they show, or draw it over them. */
+	public static final int BOSS_BELOW = 0, BOSS_HIDE = 1, BOSS_OVER = 2;
 	/** chestXaero values: no waypoints, waypoints for found containers, and also all containers on the world map. */
 	public static final int XAERO_OFF = 0, XAERO_FOUND = 1, XAERO_ALL = 2;
 	/** The profile every config starts with. */
@@ -92,6 +95,13 @@ public final class MobCounterConfig {
 	public boolean infoPanel = true;
 	/** Show the mod a mob or block comes from at the bottom of the info panel. */
 	public boolean infoShowMod = true;
+	/** Size of the info panel (1 = normal), {@link #INFO_SCALE_MIN} to {@link #INFO_SCALE_MAX}. */
+	public float infoScale = 1.0f;
+	/** Where the info panel is, as a fraction of the free space (0.5, 0 = top middle). */
+	public float infoX = 0.5f;
+	public float infoY = 0.0f;
+	/** What the info panel does when it would cover boss bars: {@link #BOSS_BELOW}, {@link #BOSS_HIDE} or {@link #BOSS_OVER}. */
+	public int infoBossBar = BOSS_BELOW;
 	/** Mark blocks where hostile mobs can spawn (red: any time, yellow: only at night). */
 	public boolean spawnSpots = false;
 	public int spawnRange = 16;
@@ -305,6 +315,13 @@ public final class MobCounterConfig {
 		}
 		hudX = Math.clamp(hudX, 0f, 1f);
 		hudY = Math.clamp(hudY, 0f, 1f);
+		if (!Float.isFinite(infoScale)) infoScale = 1.0f;
+		infoScale = Math.clamp(Math.round(infoScale * 10f) / 10f, INFO_SCALE_MIN, INFO_SCALE_MAX);
+		if (!Float.isFinite(infoX)) infoX = 0.5f;
+		if (!Float.isFinite(infoY)) infoY = 0.0f;
+		infoX = Math.clamp(infoX, 0f, 1f);
+		infoY = Math.clamp(infoY, 0f, 1f);
+		if (infoBossBar < BOSS_BELOW || infoBossBar > BOSS_OVER) infoBossBar = BOSS_BELOW;
 		if (!contains(ALERT_RANGES, alertRange)) alertRange = 32;
 		if (!contains(SPAWN_RANGES, spawnRange)) spawnRange = 16;
 		if (chestHighlightSeconds != HIGHLIGHT_FOREVER) {
@@ -355,6 +372,8 @@ public final class MobCounterConfig {
 		splitBabies = d.splitBabies;
 		hudX = d.hudX;
 		hudY = d.hudY;
+		infoX = d.infoX;
+		infoY = d.infoY;
 		compact = d.compact;
 		showChunkCount = d.showChunkCount;
 	}
