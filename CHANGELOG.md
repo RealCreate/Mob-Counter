@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.8.5 – 6 December 2026
+
 ### Added
 - **New main menu for the settings.** Mod Menu and the settings key now open a menu with one button per part of the mod, each with a short description: **Mobs** (counter, colours, ESP, alerts), **Chest tracker**, **Info panel** (the box at the top of the screen showing what you look at) and **Other tools** (spawn spots, lag finder, export, profiles).
 - **Key combinations.** Any Mob Counter key can now be several keys held together: click the key button, hold e.g. Ctrl and B, and let go. Right-click the button to switch between **any order** (`Ctrl + B`) and **in this order** (`Ctrl → B`, Ctrl must be pressed first). Works with mouse buttons too. A **How keys work** page (the **?** buttons, or the main menu) explains it with examples.
