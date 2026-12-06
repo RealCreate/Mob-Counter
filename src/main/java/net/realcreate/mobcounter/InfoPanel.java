@@ -353,7 +353,7 @@ final class InfoPanel {
 		return switch (line) {
 			case Text t -> font.width(t.text());
 			case Bar b -> BAR_W + 4 + font.width(b.label());
-			case Tool t -> TOOL_ICON + 4 + font.width(t.label());
+			case Tool t -> TOOL_ICON + 7 + font.width(t.label());
 		};
 	}
 
@@ -413,10 +413,10 @@ final class InfoPanel {
 				if (t.ok() != null) {
 					// Small tick or cross in the corner of the icon, like WTHIT.
 					String mark = t.ok() ? "✔" : "✖";
-					graphics.text(font, mark, tx + TOOL_ICON - font.width(mark) + 2, ty + TOOL_ICON - font.lineHeight + 2,
+					graphics.text(font, mark, tx + TOOL_ICON - font.width(mark) + 1, ty + TOOL_ICON - font.lineHeight + 2,
 							t.ok() ? 0xFF55FF55 : 0xFFFF5555, true);
 				}
-				graphics.text(font, t.label(), tx + TOOL_ICON + 4, ty + (TOOL_ICON - font.lineHeight) / 2 + 1, Ui.WHITE, true);
+				graphics.text(font, t.label(), tx + TOOL_ICON + 7, ty + (TOOL_ICON - font.lineHeight) / 2 + 1, Ui.WHITE, true);
 			}
 			ty += lineHeight(font, l);
 		}

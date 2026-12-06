@@ -39,7 +39,7 @@ Open **Settings → More features...**.
 
 | Feature | What it does |
 |---|---|
-| **Info panel** | A panel at the top of the screen for whatever you look at (up to 8 blocks away), like WTHIT or Jade. Mobs: name, health bar, armour, baby, saddled, owner of tamed pets, villager job and level, horse speed and jump height. Blocks: name, crop growth, redstone power, honey level, which tool is needed and whether the one in your hand gets the drop. The mod it comes from is shown at the bottom (can be switched off). |
+| **Info panel** | A panel at the top of the screen for whatever you look at (up to 8 blocks away), like WTHIT or Jade. Mobs: name, health bar, armour, baby, saddled, owner of tamed pets, villager job and level, horse speed and jump height. Blocks: name, crop growth, redstone power, honey level, the weakest tool that gets the drop shown as an icon (e.g. a stone pickaxe for iron ore), with ✔ or ✖ for the tool in your hand. The mod it comes from is shown at the bottom (can be switched off). |
 | **Compact mode** | The counter as one short line: the total and a count per mob type, in the mob type colours. |
 | **This chunk line** | An extra line in the counter with the number of mobs and entities in the chunk you're standing in. |
 | **Alerts** | A chat message and a ping when a mob you chose comes near, for example "⚠ Creeper nearby: 8 blocks NE". Choose the mobs with **Alert mobs...** (the ⚠ button next to each mob in the mob list). One alert per mob; a mob alerts again only after it has been gone for 30 seconds. Alert range 16–128 blocks. |
