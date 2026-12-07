@@ -1,8 +1,10 @@
 package net.realcreate.mobcounter;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -12,16 +14,27 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Utilities → Macros: for each macro a key and the text it sends (a chat message or a /command; several
- * separated by ;;). Shows as many macros as fit, with page buttons on small windows.
+ * separated by ;;). The button at the top switches between the macros for all worlds and the ones for only the
+ * world or server you are in (those win there; an empty one falls back to the all-worlds text). Shows as many
+ * macros as fit, with page buttons on small windows.
  */
 public class MacrosScreen extends Screen {
 	private final @Nullable Screen parent;
 	private final KeyBinder keys = new KeyBinder();
 	private int page, pages = 1, pageY;
+	/** The world or server you are in (null on the title screen), and whether its own macros are being edited. */
+	private final @Nullable String world;
+	private final String worldName;
+	private boolean thisWorld;
 
 	public MacrosScreen(@Nullable Screen parent) {
 		super(Component.translatable("mobcounter.macros.title"));
 		this.parent = parent;
+		Minecraft client = Minecraft.getInstance();
+		this.world = Macros.worldKey(client);
+		this.worldName = world == null ? "" : Macros.worldName(client);
+		// In a world that already has its own macros, start on those.
+		this.thisWorld = world != null && MobCounterConfig.get().worldMacros.containsKey(world);
 	}
 
 	@Override
@@ -29,7 +42,14 @@ public class MacrosScreen extends Screen {
 		keys.clear();
 		int w = Math.min(360, this.width - 16);
 		int x = this.width / 2 - w / 2;
-		int top = 36;
+		Button scope = addRenderableWidget(Button.builder(scopeLabel(), b -> {
+					thisWorld = !thisWorld;
+					rebuild();
+				})
+				.tooltip(Tooltip.create(Component.translatable(world == null ? "mobcounter.macros.scope.no_world" : "mobcounter.macros.scope.tip")))
+				.bounds(x, 33, w, 20).build());
+		scope.active = world != null;
+		int top = 57;
 		int bh = 20;
 		int bottom = this.height - bh - 6;
 		int rowH = 22;
@@ -48,9 +68,19 @@ public class MacrosScreen extends Screen {
 			addRenderableWidget(keys.button(x, y, keyW, bh, Macros.KEYS[i], "mobcounter.macros.macro" + (i + 1)));
 			EditBox box = new EditBox(this.font, x + keyW + 4, y + 1, w - keyW - 4, bh - 2, Component.translatable("mobcounter.macros.text"));
 			box.setMaxLength(512);
-			box.setHint(Component.translatable(i == 0 ? "mobcounter.macros.hint_first" : "mobcounter.macros.hint"));
-			box.setValue(Macros.text(i));
-			box.setResponder(v -> Macros.setText(index, v));
+			String shared = Macros.text(i).trim();
+			if (shared.length() > 28) shared = shared.substring(0, 27) + "…";
+			if (thisWorld && world != null) {
+				// Empty here = the all-worlds text is used: show it greyed out as the hint.
+				box.setHint(shared.isEmpty() ? Component.translatable("mobcounter.macros.hint_world")
+						: Component.translatable("mobcounter.macros.hint_uses", shared));
+				box.setValue(Macros.worldText(world, i));
+				box.setResponder(v -> Macros.setWorldText(world, worldName, index, v));
+			} else {
+				box.setHint(Component.translatable(i == 0 ? "mobcounter.macros.hint_first" : "mobcounter.macros.hint"));
+				box.setValue(Macros.text(i));
+				box.setResponder(v -> Macros.setText(index, v));
+			}
 			addRenderableWidget(box);
 			y += rowH;
 		}
@@ -71,6 +101,12 @@ public class MacrosScreen extends Screen {
 		}
 		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
 				.bounds(this.width / 2 - half, bottom, half * 2, bh).build());
+	}
+
+	private Component scopeLabel() {
+		return thisWorld && world != null
+				? Component.translatable("mobcounter.macros.scope.world", worldName)
+				: Component.translatable("mobcounter.macros.scope.all");
 	}
 
 	private void rebuild() {

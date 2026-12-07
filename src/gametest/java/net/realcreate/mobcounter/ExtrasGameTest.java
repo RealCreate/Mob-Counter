@@ -242,6 +242,63 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			check(context.computeOnClient(mc -> mc.getConnection() != null && mc.player != null), "a very long macro message doesn't disconnect");
 			context.takeScreenshot("extra-10-macro-chat");
+			// Per-world macros: this world's text wins; empty falls back to the all-worlds text.
+			context.runOnClient(mc -> {
+				String world = Macros.worldKey(mc);
+				check(world != null, "in a world there is a world key for macros");
+				Macros.setText(2, "/setblock ~ ~3 ~ stone");
+				Macros.setWorldText(world, Macros.worldName(mc), 2, "/setblock ~ ~3 ~ diamond_block");
+				check(Macros.effectiveText(mc, 2).contains("diamond_block"), "this world's macro wins");
+				check(Macros.effectiveText(mc, 3).isEmpty(), "an empty macro stays empty");
+				Macros.run(mc, 2);
+			});
+			context.waitTicks(10);
+			check(sp.getServer().computeOnServer(s -> s.overworld().getBlockState(above).is(Blocks.DIAMOND_BLOCK)), "per-world macro ran");
+			context.runOnClient(mc -> {
+				String world = Macros.worldKey(mc);
+				Macros.setWorldText(world, "x", 2, "");
+				check(Macros.effectiveText(mc, 2).contains("stone"), "an emptied world macro falls back to all worlds");
+				check(!MobCounterConfig.get().worldMacros.containsKey(world), "a world with no macros left is removed");
+				Macros.setText(2, "");
+			});
+			context.setScreen(() -> new MacrosScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("extra-10b-macros-screen");
+			context.setScreen(() -> null);
+
+			// --- Autoclicker ---
+			context.runOnClient(mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.autoclickAttack = true;
+				cfg.autoclickJump = true;
+				cfg.autoclickJumpHold = true;
+				AutoClicker.toggle(mc);
+				check(AutoClicker.running(), "autoclicker starts");
+			});
+			context.waitTicks(5);
+			check(context.computeOnClient(mc -> mc.options.keyJump.isDown()), "autoclicker holds jump");
+			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
+			context.waitTicks(3);
+			check(context.computeOnClient(mc -> !mc.options.keyJump.isDown()), "autoclicker lets go while chat is open");
+			context.setScreen(() -> null);
+			context.waitTicks(3);
+			context.takeScreenshot("extra-11-autoclicker-hud");
+			context.runOnClient(mc -> {
+				AutoClicker.toggle(mc);
+				check(!AutoClicker.running(), "autoclicker stops");
+				check(!mc.options.keyJump.isDown(), "autoclicker lets go of jump when stopped");
+				MobCounterConfig.get().autoclickJump = false;
+				var villager = net.minecraft.world.entity.EntityTypes.VILLAGER.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				var zombie = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				check(AutoClicker.isProtected(villager), "autoclicker never hits villagers");
+				check(!AutoClicker.isProtected(zombie), "autoclicker hits zombies");
+				zombie.setCustomName(net.minecraft.network.chat.Component.literal("Bob"));
+				check(AutoClicker.isProtected(zombie), "autoclicker never hits named mobs");
+			});
+			context.setScreen(() -> new AutoClickerScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("extra-12-autoclicker-settings");
+			context.setScreen(() -> null);
 
 			// --- The new screens inside a world (with item icons), at the common 1080p GUI size ---
 			context.getInput().resizeWindow(1440, 810);

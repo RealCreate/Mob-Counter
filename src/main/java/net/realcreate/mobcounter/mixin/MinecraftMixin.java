@@ -2,11 +2,13 @@ package net.realcreate.mobcounter.mixin;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
+import net.realcreate.mobcounter.AutoClicker;
 import net.realcreate.mobcounter.Freecam;
 import net.realcreate.mobcounter.MobEsp;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -31,6 +33,12 @@ public abstract class MinecraftMixin {
 	@Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$freecamNoAttack(CallbackInfoReturnable<Boolean> cir) {
 		if (Freecam.active()) cir.setReturnValue(false);
+	}
+
+	/** Autoclicker "hold attack": keeps mining / attacking as if the attack button were held. */
+	@ModifyVariable(method = "continueAttack", at = @At("HEAD"), argsOnly = true)
+	private boolean mobcounter$autoclickHold(boolean leftClick) {
+		return leftClick || AutoClicker.holdingAttack();
 	}
 
 	@Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)

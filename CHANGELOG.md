@@ -10,6 +10,18 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Added
+- **Autoclicker** (Utilities → Autoclicker settings..., with its own on/off key). Clicks **attack**, **use** and **jump** for you; each can be held down or clicked every 1 to 40 ticks (the button also shows clicks per second). Replaces Auto Clicker (by Mikey, MIT), with these extras:
+  - Attack can click **when your weapon is fully charged**, for full damage on every hit, as well as at a fixed speed or held down (to keep mining).
+  - **Don't hit players and pets** (on by default): never hits players, tamed animals and horses, villagers, named mobs, iron golems you built, armor stands, item frames, boats or minecarts.
+  - **Only when aiming at a mob**, **Not while blocking** (shield up), **Save the tool** (stops before the item in your hand breaks) and **Stop at low health** (3 hearts).
+  - **Keep going in the pause menu**, for AFK farms with the game in the background. Chat and the inventory still pause it, and it lets go of every key it held.
+  - It is always off after you join a world or server, and a small **Autoclicker: Attack** line shows in the corner you pick while it runs.
+- **Macro keys per world and per server.** The button at the top of the Macro keys screen switches between macros for **all worlds** and macros for **only the world or server you are in**. A macro set for this world wins there; left empty, the all-worlds one is used (shown greyed out in the box). Each server behind a proxy (lobby, survival...) counts as its own, and the same server joined by another address is still the same one, like the chest tracker.
+
+### Changed
+- **Info panel size** changes smoothly: the slider moves freely and goes in 5% steps instead of 10% (the arrow keys move it one step), the panel glides to its new size instead of jumping, and while the mouse is on the slider the panel is shown so you can see the size as you drag.
+
 ## 1.9.1 – 7 December 2026
 
 ### Fixed

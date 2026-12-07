@@ -16,6 +16,8 @@ import org.jspecify.annotations.Nullable;
 public class InfoSettingsScreen extends Screen {
 	private final @Nullable Screen parent;
 	private final KeyBinder keys = new KeyBinder();
+	/** While the mouse is on the Size slider (or it is selected), a sample panel shows the size live. */
+	private @Nullable ScaleSlider sizeSlider;
 
 	public InfoSettingsScreen(@Nullable Screen parent) {
 		super(Component.translatable("mobcounter.info_settings.title"));
@@ -37,6 +39,7 @@ public class InfoSettingsScreen extends Screen {
 		addRenderableWidget(onOff(x, y, w, bh, "mobcounter.features.info_mod", cfg.infoShowMod, v -> cfg.infoShowMod = v));
 		y += rowH;
 		ScaleSlider size = addRenderableWidget(new ScaleSlider(x, y, w, bh));
+		sizeSlider = size;
 		size.setTooltip(Tooltip.create(Component.translatable("mobcounter.info_settings.size.tip")));
 		y += rowH;
 		addRenderableWidget(CycleButton.<Integer>builder(v -> Component.translatable("mobcounter.info_settings.boss." + v), cfg.infoBossBar)
@@ -96,6 +99,9 @@ public class InfoSettingsScreen extends Screen {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, keys.isListening() ? keys.listeningTitle() : this.title,
 				this.width / 2, 8, keys.isListening() ? 0xFFFFFF55 : Ui.WHITE);
+		if (sizeSlider != null && sizeSlider.isHoveredOrFocused() && !keys.isListening()) {
+			InfoPanel.drawPreview(graphics, this.font, partialTick);
+		}
 	}
 
 	@Override
@@ -105,9 +111,13 @@ public class InfoSettingsScreen extends Screen {
 		this.minecraft.gui.setScreen(parent);
 	}
 
-	/** Info panel size: 50% to 150% in 10% steps. */
+	/**
+	 * Info panel size: 50% to 150% in 5% steps. The knob follows the mouse smoothly (it doesn't jump from step to
+	 * step); the arrow keys move it one step at a time.
+	 */
 	private static final class ScaleSlider extends AbstractSliderButton {
 		private static final float MIN = MobCounterConfig.INFO_SCALE_MIN, MAX = MobCounterConfig.INFO_SCALE_MAX;
+		private static final float STEP = MobCounterConfig.INFO_SCALE_STEP;
 
 		ScaleSlider(int x, int y, int w, int h) {
 			super(x, y, w, h, Component.empty(), (MobCounterConfig.get().infoScale - MIN) / (MAX - MIN));
@@ -115,7 +125,20 @@ public class InfoSettingsScreen extends Screen {
 		}
 
 		private float scale() {
-			return Math.round((MIN + (float) this.value * (MAX - MIN)) * 10f) / 10f;
+			return MobCounterConfig.roundInfoScale(MIN + (float) this.value * (MAX - MIN));
+		}
+
+		@Override
+		public boolean keyPressed(KeyEvent event) {
+			int dir = event.isLeft() ? -1 : event.isRight() ? 1 : 0;
+			if (dir != 0 && isFocused()) {
+				float s = Math.clamp(MobCounterConfig.get().infoScale + dir * STEP, MIN, MAX);
+				this.value = (s - MIN) / (MAX - MIN);
+				applyValue();
+				updateMessage();
+				return true;
+			}
+			return super.keyPressed(event);
 		}
 
 		@Override
@@ -126,7 +149,6 @@ public class InfoSettingsScreen extends Screen {
 		@Override
 		protected void applyValue() {
 			float s = scale();
-			this.value = (s - MIN) / (MAX - MIN);
 			if (MobCounterConfig.get().infoScale != s) {
 				MobCounterConfig.get().infoScale = s;
 				MobCounterConfig.save();

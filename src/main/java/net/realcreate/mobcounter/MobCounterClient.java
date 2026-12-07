@@ -42,6 +42,7 @@ public class MobCounterClient implements ClientModInitializer {
 	static KeyMapping xrayKey;
 	static KeyMapping freecamKey;
 	static KeyMapping autofishKey;
+	static KeyMapping autoclickKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -64,6 +65,7 @@ public class MobCounterClient implements ClientModInitializer {
 		xrayKey = register("key.mobcounter.xray", category);
 		freecamKey = register("key.mobcounter.freecam", category);
 		autofishKey = register("key.mobcounter.autofish", category);
+		autoclickKey = register("key.mobcounter.autoclick", category);
 		Macros.register(category);
 		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
@@ -78,6 +80,8 @@ public class MobCounterClient implements ClientModInitializer {
 		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "marker"), Marker::extractHud);
 		HudElementRegistry.attachElementBefore(VanillaHudElements.PLAYER_LIST,
 				Identifier.fromNamespaceAndPath(MOD_ID, "info_panel"), InfoPanel::extract);
+		HudElementRegistry.attachElementBefore(VanillaHudElements.PLAYER_LIST,
+				Identifier.fromNamespaceAndPath(MOD_ID, "autoclicker"), AutoClicker.HUD);
 		// Spawn spots and the marker box are drawn in the world itself.
 		LevelRenderEvents.END_EXTRACTION.register(WorldOverlay::onEndExtraction);
 		// Shulker box preview: the grid drawn in the tooltip.
@@ -100,6 +104,7 @@ public class MobCounterClient implements ClientModInitializer {
 			ChestHighlights.clear();
 			Marker.clear();
 			Freecam.stop(client);
+			AutoClicker.stop(client);
 			Xray.clear();
 		});
 	}
@@ -178,7 +183,7 @@ public class MobCounterClient implements ClientModInitializer {
 	/** Every Mob Counter key, for the clash check. */
 	static List<KeyMapping> allKeys() {
 		List<KeyMapping> keys = new java.util.ArrayList<>(List.of(toggleKey, settingsKey, espKey, entitiesKey, infoKey, spawnKey,
-				lagKey, profileKey, chestKey, fullbrightKey, xrayKey, freecamKey, autofishKey));
+				lagKey, profileKey, chestKey, fullbrightKey, xrayKey, freecamKey, autofishKey, autoclickKey));
 		keys.addAll(List.of(Macros.KEYS));
 		return keys;
 	}
@@ -255,6 +260,9 @@ public class MobCounterClient implements ClientModInitializer {
 			MobCounterConfig.save();
 			overlay(client, cfg.autofish ? "mobcounter.msg.autofish_on" : "mobcounter.msg.autofish_off");
 		}
+		while (KeyCombos.consume(autoclickKey)) {
+			AutoClicker.toggle(client);
+		}
 		Macros.tick(client);
 		while (KeyCombos.consume(settingsKey)) {
 			client.gui.setScreen(new MainMenuScreen(null));
@@ -272,6 +280,7 @@ public class MobCounterClient implements ClientModInitializer {
 		Xray.tick(client);
 		Freecam.tick(client);
 		AutoFish.tick(client);
+		AutoClicker.tick(client);
 		QuickCraft.tick(client);
 
 		if (cfg.enabled || cfg.espEnabled || cfg.hasAlerts() || client.gui.screen() instanceof HudPositionScreen) {

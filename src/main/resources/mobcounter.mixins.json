@@ -19,6 +19,7 @@
 		"ItemStackMixin",
 		"KeyMappingMixin",
 		"LightmapExtractorMixin",
+		"MinecraftAccessor",
 		"MinecraftMixin",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",

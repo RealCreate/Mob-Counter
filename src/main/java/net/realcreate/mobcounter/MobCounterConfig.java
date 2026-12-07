@@ -46,7 +46,7 @@ public final class MobCounterConfig {
 	public static final int[] SPAWN_RANGES = {8, 16, 24, 32};
 	/** Highlight time: 5 s to 10 min in 5 s steps, or {@link #HIGHLIGHT_FOREVER} (until opened or cleared). */
 	public static final int HIGHLIGHT_STEP = 5, HIGHLIGHT_MIN = 5, HIGHLIGHT_MAX = 600, HIGHLIGHT_FOREVER = 0;
-	public static final float INFO_SCALE_MIN = 0.5f, INFO_SCALE_MAX = 1.5f;
+	public static final float INFO_SCALE_MIN = 0.5f, INFO_SCALE_MAX = 1.5f, INFO_SCALE_STEP = 0.05f;
 	/** infoBossBar values: move the panel below the boss bars, hide it while they show, or draw it over them. */
 	public static final int BOSS_BELOW = 0, BOSS_HIDE = 1, BOSS_OVER = 2;
 	/** chestXaero values: no waypoints, waypoints for found containers, and also all containers on the world map. */
@@ -58,7 +58,7 @@ public final class MobCounterConfig {
 	public static final String DEFAULT_PROFILE = "Default";
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
 	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown",
-			"otherPanelChecked", "toggleKeyChecked", "keyCombos", "macros");
+			"otherPanelChecked", "toggleKeyChecked", "keyCombos", "macros", "worldMacros");
 	public static final int[] XRAY_BOX_RANGES = {16, 24, 32, 48, 64};
 	public static final float[] FREECAM_SPEEDS = {0.25f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 5.0f};
 
@@ -185,6 +185,22 @@ public final class MobCounterConfig {
 	public boolean autofishSaveRod = true;
 	/** When the rod is almost broken (or broke), switch to the next fishing rod in the hotbar. */
 	public boolean autofishMultiRod = true;
+	/** Autoclicker: which parts click (the key starts/stops it; it is never on after joining). */
+	public boolean autoclickAttack = true, autoclickUse = false, autoclickJump = false;
+	/** {@link AutoClicker#SPAM}, {@link AutoClicker#CHARGED} or {@link AutoClicker#HOLD}. */
+	public int autoclickAttackMode = AutoClicker.CHARGED;
+	/** Ticks between clicks when clicking (not holding). */
+	public int autoclickAttackDelay = 10, autoclickUseDelay = 4, autoclickJumpDelay = 10;
+	public boolean autoclickUseHold = false, autoclickJumpHold = false;
+	/** Only attack while aiming at a mob; never while the shield is up; don't hit players/pets/villagers/named mobs. */
+	public boolean autoclickMobsOnly = false, autoclickShield = true, autoclickProtect = true;
+	/** Stop before the held tool breaks; stop when health is low. */
+	public boolean autoclickSaveTool = true, autoclickLowHealth = false;
+	/** Keep clicking while the pause menu is open (game in the background). */
+	public boolean autoclickBackground = true;
+	/** The "Autoclicker: ..." line on screen, and its corner (0 top left, 1 top right, 2 bottom left, 3 bottom right). */
+	public boolean autoclickHud = true;
+	public int autoclickHudCorner = 0;
 	/** Leave freecam when you take damage. */
 	public boolean freecamExitOnDamage = true;
 	/** Ctrl-click a recipe in the recipe book to craft it straight into your inventory (Shift too: a full stack). */
@@ -193,6 +209,18 @@ public final class MobCounterConfig {
 	public boolean shulkerPreview = true;
 	/** Text sent by each macro key: chat messages or /commands, several separated by ";;". Not part of profiles. */
 	public List<String> macros = new ArrayList<>();
+	/**
+	 * Macros for one world or server only, by world key (see {@link ChestTracker#worldKey}: the save folder in
+	 * singleplayer, the world's seed fingerprint on servers, so each server behind a proxy has its own). A
+	 * macro left empty here uses the all-worlds text from {@link #macros}. Not part of profiles.
+	 */
+	public Map<String, WorldMacros> worldMacros = new LinkedHashMap<>();
+
+	/** One world's macros, and the world's name to show in the settings. */
+	public static class WorldMacros {
+		public String name = "";
+		public List<String> macros = new ArrayList<>();
+	}
 
 	/** Per-mob settings, keyed by mob id (e.g. "minecraft:zombie"). Missing = use the mob type's settings. */
 	public Map<String, MobSetting> mobs = new LinkedHashMap<>();
@@ -405,7 +433,7 @@ public final class MobCounterConfig {
 		hudX = Math.clamp(hudX, 0f, 1f);
 		hudY = Math.clamp(hudY, 0f, 1f);
 		if (!Float.isFinite(infoScale)) infoScale = 1.0f;
-		infoScale = Math.clamp(Math.round(infoScale * 10f) / 10f, INFO_SCALE_MIN, INFO_SCALE_MAX);
+		infoScale = roundInfoScale(infoScale);
 		if (!Float.isFinite(infoX)) infoX = 0.5f;
 		if (!Float.isFinite(infoY)) infoY = 0.0f;
 		infoX = Math.clamp(infoX, 0f, 1f);
@@ -433,13 +461,31 @@ public final class MobCounterConfig {
 		if (!contains(XRAY_BOX_RANGES, xrayBoxRange)) xrayBoxRange = 32;
 		if (!Float.isFinite(freecamSpeed)) freecamSpeed = 1.0f;
 		freecamSpeed = Math.clamp(freecamSpeed, FREECAM_SPEEDS[0], FREECAM_SPEEDS[FREECAM_SPEEDS.length - 1]);
+		autoclickAttackMode = Math.clamp(autoclickAttackMode, AutoClicker.SPAM, AutoClicker.HOLD);
+		autoclickAttackDelay = Math.clamp(autoclickAttackDelay, AutoClicker.MIN_DELAY, AutoClicker.MAX_DELAY);
+		autoclickUseDelay = Math.clamp(autoclickUseDelay, AutoClicker.MIN_DELAY, AutoClicker.MAX_DELAY);
+		autoclickJumpDelay = Math.clamp(autoclickJumpDelay, AutoClicker.MIN_DELAY, AutoClicker.MAX_DELAY);
+		autoclickHudCorner = Math.clamp(autoclickHudCorner, 0, 3);
 		if (macros == null) macros = new ArrayList<>();
 		macros.replaceAll(m -> m == null ? "" : m);
 		while (macros.size() < Macros.COUNT) macros.add("");
+		if (worldMacros == null) worldMacros = new LinkedHashMap<>();
+		worldMacros.entrySet().removeIf(w -> w.getKey() == null || w.getValue() == null);
+		for (WorldMacros wm : worldMacros.values()) {
+			if (wm.name == null) wm.name = "";
+			if (wm.macros == null) wm.macros = new ArrayList<>();
+			wm.macros.replaceAll(m -> m == null ? "" : m);
+			while (wm.macros.size() < Macros.COUNT) wm.macros.add("");
+		}
 
 		if (profiles == null) profiles = new LinkedHashMap<>();
 		profiles.values().removeIf(java.util.Objects::isNull);
 		if (activeProfile == null || activeProfile.isBlank()) activeProfile = DEFAULT_PROFILE;
+	}
+
+	/** An info panel size rounded to the nearest 5% and kept between 50% and 150%. */
+	static float roundInfoScale(float scale) {
+		return Math.clamp(Math.round(scale / INFO_SCALE_STEP) * INFO_SCALE_STEP, INFO_SCALE_MIN, INFO_SCALE_MAX);
 	}
 
 	private static boolean contains(int[] values, int v) {

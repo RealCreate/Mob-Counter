@@ -121,6 +121,9 @@ final class InfoPanel {
 	private static float alpha;
 	/** The box size right now, moving smoothly towards the size the contents need. */
 	private static float boxW, boxH;
+	/** The size setting as drawn right now: it glides to a new size instead of jumping. */
+	private static float shownScale = -1;
+	private static long lastScaleNanos;
 	private static final long HOLD_NANOS = 150_000_000L;
 	private static final float FADE_IN_SECONDS = 0.10f;
 	private static final float FADE_OUT_SECONDS = 0.15f;
@@ -584,7 +587,7 @@ final class InfoPanel {
 			if (Math.abs(target[1] - boxH) < 0.5f) boxH = target[1];
 		}
 		int width = Math.round(boxW), height = Math.round(boxH);
-		float scale = MobCounterConfig.get().infoScale;
+		float scale = animatedScale(appearing);
 		int sw = Math.round(width * scale), sh = Math.round(height * scale);
 		int screenW = graphics.guiWidth(), screenH = graphics.guiHeight();
 		int[] at = placeAt(screenW, screenH, sw, sh);
@@ -611,11 +614,30 @@ final class InfoPanel {
 		Icon icon = Items.ZOMBIE_HEAD.builtInRegistryHolder().areComponentsBound() ? new Icon(null, new ItemStack(Items.ZOMBIE_HEAD)) : Icon.NONE;
 		Info info = new Info(icon, lines);
 		int[] size = size(font, info);
-		float scale = MobCounterConfig.get().infoScale;
+		float scale = animatedScale(false);
 		int sw = Math.round(size[0] * scale), sh = Math.round(size[1] * scale);
 		int[] at = placeAt(graphics.guiWidth(), graphics.guiHeight(), sw, sh);
 		render(graphics, font, info, partialTick, 1f, at[0], at[1], size[0], size[1], scale);
 		return new int[]{at[0], at[1], sw, sh};
+	}
+
+	/**
+	 * The panel size to draw this frame. When the size setting changes (e.g. while dragging the Size slider) the
+	 * panel grows or shrinks smoothly to it over about a fifth of a second; when it {@code snap}s (the panel is
+	 * just appearing) it is drawn at the set size straight away.
+	 */
+	static float animatedScale(boolean snap) {
+		float target = MobCounterConfig.get().infoScale;
+		long now = System.nanoTime();
+		float dt = lastScaleNanos == 0 ? 0f : Math.min(0.1f, (now - lastScaleNanos) / 1e9f);
+		lastScaleNanos = now;
+		if (snap || shownScale <= 0 || dt <= 0) {
+			shownScale = target;
+		} else {
+			shownScale += (target - shownScale) * (1f - (float) Math.exp(-dt * 18f));
+			if (Math.abs(target - shownScale) < 0.002f) shownScale = target;
+		}
+		return shownScale;
 	}
 
 	/** Draws the box with its top-left corner at (x, y), {@code scale} times the size of width x height. */
