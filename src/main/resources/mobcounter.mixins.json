@@ -5,12 +5,24 @@
 	"client": [
 		"AbstractContainerScreenMixin",
 		"BiomeManagerAccessor",
+		"BlockMixin",
+		"BlockStateBaseMixin",
 		"BossHealthOverlayAccessor",
+		"CameraMixin",
+		"CraftingMenusMixin",
 		"EntityRenderDispatcherMixin",
 		"EntityRendererMixin",
+		"FishingHookAccessor",
+		"FogRendererMixin",
 		"GameRendererMixin",
+		"HudMixin",
+		"ItemStackMixin",
 		"KeyMappingMixin",
-		"MinecraftMixin"
+		"LightmapExtractorMixin",
+		"MinecraftMixin",
+		"MouseHandlerMixin",
+		"ScreenEffectRendererMixin",
+		"SectionCompilerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

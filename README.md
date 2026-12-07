@@ -15,7 +15,7 @@ Mobs: 26 (32 blocks)
 ## Usage
 
 - Switch **Mob counter** on in the settings, or set a key for it (there is no default key: M is used by Xaero's World Map and other map mods). If you had M from an older version and another mod also uses it, it is unset once and a chat message tells you. Whenever one of Mob Counter's keys clashes with another mod, you get a chat message when you join a world.
-- Open the settings from **Mod Menu** (click Mob Counter, then the settings icon), or bind the optional "Open Mob Counter settings" key. The settings start with a menu of the mod's parts: **Mobs**, **Chest tracker**, **Info panel** and **Other tools**.
+- Open the settings from **Mod Menu** (click Mob Counter, then the settings icon), or bind the optional "Open Mob Counter settings" key. The settings start with a menu of the mod's parts: **Mobs**, **Chest tracker**, **Info panel**, **Other tools**, **Visuals**, **X-ray** and **Utilities**.
 
 ## Settings
 
@@ -53,6 +53,24 @@ These are spread over the settings menu: **Mobs → Alerts & more...** (compact 
 | **Profiles** | Save your settings under a name (e.g. "Farming", "Exploring") and switch between them with a click or a key. Each profile keeps its own colours, ranges, ESP and feature settings. |
 
 Optional keys (set them in the settings, or in Controls; in the settings any key can also be a combination like Ctrl + B): info panel on/off, spawn spots on/off, open the lag finder, next profile, open the chest tracker, and show/hide all entities.
+
+## Visuals, X-ray and utilities
+
+Mob Counter also does the jobs of several small mods, each with its own switch, so you can turn off what you don't use.
+
+| Feature | Where | What it does | Replaces |
+|---|---|---|---|
+| **Fullbright** | Visuals | Everything fully lit, even deep caves at night. Optional key. | Full Brightness Toggle |
+| **No Darkness effect** | Visuals | The Darkness effect (Warden, sculk shriekers) no longer dims and pulses the screen, and its fog is gone. | No Darkness |
+| **No water / lava / powder snow fog** | Visuals | See as far under water, in lava and inside powder snow as on land. Each one separately. | Clear Water/Lava/PowderSnow |
+| **Hide screen overlays** | Visuals | No underwater texture, no fire over the screen while burning, no frozen frame in powder snow. | |
+| **X-ray** | X-ray | Only the blocks in your list are drawn, so ores, spawners and chests show through stone. The world is fully lit while it's on. **Blocks and colours...** has a search to add any block, a colour per block, and ready-made lists: Ores, Valuables, Redstone, Storage. Optional key. With Sodium installed some blocks may not hide (use the boxes instead). | XrayMod |
+| **Boxes through walls** | X-ray | A box in each block's colour around every X-ray block near you (16–64 blocks), visible through walls. Works with X-ray off too, and with Sodium. | XrayMod (ESP) |
+| **Freecam** | Utilities | Set a key: the camera leaves your body and flies through walls while your player stays still. Walk keys to move, Jump up, Sneak down, Sprint faster; fly speed 0.25×–5×. Switches off when you die, leave, or (optionally) take damage. | Freecam |
+| **Autofish** | Utilities | Holding a fishing rod, it reels in by itself when a fish bites and (optionally) throws again. **Save the rod** stops before the rod breaks, and **Use the next rod** switches to another fishing rod in your hotbar. Optional key. | XPlus Autofish |
+| **Quickcraft** | Utilities | Hold **Ctrl** and click a recipe in the recipe book: it's crafted straight into your inventory. **Ctrl + Shift**: a full stack. Add **Alt** (or have a full inventory) to drop the result instead. | Quickcraft |
+| **Shulker box preview** | Utilities | Shulker box tooltips show the contents as a 9×3 grid of items, in the box's colour. | Shulker Box Tooltip |
+| **Macro keys** | Utilities → Macro keys... | 10 keys that each send a chat message or a command (`/home`). Several in one macro: separate them with `;;`, e.g. `/spawn;;/time set day`. Keys can be combinations like the other keys. | Macro Keybinds |
 
 ## Mob ESP
 

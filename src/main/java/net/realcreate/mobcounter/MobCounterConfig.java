@@ -58,7 +58,9 @@ public final class MobCounterConfig {
 	public static final String DEFAULT_PROFILE = "Default";
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
 	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown",
-			"otherPanelChecked", "toggleKeyChecked", "keyCombos");
+			"otherPanelChecked", "toggleKeyChecked", "keyCombos", "macros");
+	public static final int[] XRAY_BOX_RANGES = {16, 24, 32, 48, 64};
+	public static final float[] FREECAM_SPEEDS = {0.25f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 5.0f};
 
 	private static MobCounterConfig instance = new MobCounterConfig();
 	/** Message for the player about a broken config file, shown once in chat; null if all was fine. */
@@ -150,6 +152,47 @@ public final class MobCounterConfig {
 	public int espLineWidth = 1;
 	/** ESP on/off per mob type ("ambient" -> false). */
 	public Map<String, Boolean> espKinds = defaultEspKinds();
+
+	// --- Visuals ---
+	/** Everything fully lit, like max brightness but stronger (also on while X-ray is on). */
+	public boolean fullbright = false;
+	/** No dark pulsing from the Darkness effect (Warden, sculk shriekers). */
+	public boolean noDarkness = false;
+	/** No fog when your head is under water / in lava / in powder snow. */
+	public boolean clearWater = false;
+	public boolean clearLava = false;
+	public boolean clearPowderSnow = false;
+	/** No screen overlays: the underwater texture, fire on screen and the frozen frame of powder snow. */
+	public boolean hideOverlays = false;
+
+	// --- X-ray ---
+	/** On: only the blocks in {@link #xrayBlocks} are drawn (needs the chunks to be rebuilt, see {@link Xray}). */
+	public boolean xray = false;
+	/** Blocks X-ray shows, by block id, with the colour of their box ("minecraft:diamond_ore" -> "#55FFFF"). */
+	public Map<String, String> xrayBlocks = Xray.defaultBlocks();
+	/** Boxes through walls around X-ray blocks near you (also works when X-ray is off). */
+	public boolean xrayBoxes = false;
+	public int xrayBoxRange = 32;
+
+	// --- Utilities ---
+	/** Freecam fly speed (1 = normal). */
+	public float freecamSpeed = 1.0f;
+	/** Catch fish by itself: reels in when a fish bites. */
+	public boolean autofish = false;
+	/** Throw the rod out again after catching something. */
+	public boolean autofishRecast = true;
+	/** Stop fishing before the rod breaks. */
+	public boolean autofishSaveRod = true;
+	/** When the rod is almost broken (or broke), switch to the next fishing rod in the hotbar. */
+	public boolean autofishMultiRod = true;
+	/** Leave freecam when you take damage. */
+	public boolean freecamExitOnDamage = true;
+	/** Ctrl-click a recipe in the recipe book to craft it straight into your inventory (Shift too: a full stack). */
+	public boolean quickcraft = true;
+	/** Shulker boxes show their contents as a grid of items in the tooltip. */
+	public boolean shulkerPreview = true;
+	/** Text sent by each macro key: chat messages or /commands, several separated by ";;". Not part of profiles. */
+	public List<String> macros = new ArrayList<>();
 
 	/** Per-mob settings, keyed by mob id (e.g. "minecraft:zombie"). Missing = use the mob type's settings. */
 	public Map<String, MobSetting> mobs = new LinkedHashMap<>();
@@ -375,6 +418,24 @@ public final class MobCounterConfig {
 			chestHighlightSeconds = Math.clamp(snapped, HIGHLIGHT_MIN, HIGHLIGHT_MAX);
 		}
 		if (chestXaero < XAERO_OFF || chestXaero > XAERO_ALL) chestXaero = XAERO_FOUND;
+
+		// X-ray blocks: drop broken colours (keep the block with the default colour).
+		Map<String, String> xb = new LinkedHashMap<>();
+		if (xrayBlocks != null) {
+			xrayBlocks.forEach((id, colour) -> {
+				if (id == null || id.isBlank()) return;
+				xb.put(id, parseColor(colour) != null ? normalise(colour) : Xray.DEFAULT_COLOR);
+			});
+		} else {
+			xb.putAll(Xray.defaultBlocks());
+		}
+		xrayBlocks = xb;
+		if (!contains(XRAY_BOX_RANGES, xrayBoxRange)) xrayBoxRange = 32;
+		if (!Float.isFinite(freecamSpeed)) freecamSpeed = 1.0f;
+		freecamSpeed = Math.clamp(freecamSpeed, FREECAM_SPEEDS[0], FREECAM_SPEEDS[FREECAM_SPEEDS.length - 1]);
+		if (macros == null) macros = new ArrayList<>();
+		macros.replaceAll(m -> m == null ? "" : m);
+		while (macros.size() < Macros.COUNT) macros.add("");
 
 		if (profiles == null) profiles = new LinkedHashMap<>();
 		profiles.values().removeIf(java.util.Objects::isNull);

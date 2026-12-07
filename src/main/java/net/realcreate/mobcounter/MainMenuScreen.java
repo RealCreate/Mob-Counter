@@ -41,7 +41,10 @@ public class MainMenuScreen extends Screen {
 				new Section("mobs", () -> new ItemStack(Items.ZOMBIE_HEAD), SettingsScreen::new),
 				new Section("chests", () -> new ItemStack(Items.CHEST), p -> new ChestSearchScreen(p, ChestSearchScreen.TAB_SETTINGS)),
 				new Section("info", () -> new ItemStack(Items.SPYGLASS), InfoSettingsScreen::new),
-				new Section("tools", () -> new ItemStack(Items.SPAWNER), FeaturesScreen::new));
+				new Section("tools", () -> new ItemStack(Items.SPAWNER), FeaturesScreen::new),
+				new Section("visuals", () -> new ItemStack(Items.GLOWSTONE), VisualsScreen::new),
+				new Section("xray", () -> new ItemStack(Items.DIAMOND_ORE), XraySettingsScreen::new),
+				new Section("utils", () -> new ItemStack(Items.FISHING_ROD), UtilitiesScreen::new));
 	}
 
 	@Override
@@ -49,13 +52,23 @@ public class MainMenuScreen extends Screen {
 		drawn.clear();
 		List<Section> sections = sections();
 		int w = Math.min(280, this.width - 16);
-		int x = this.width / 2 - w / 2 + 12;
-		int bw = w - 24;
+		// Two columns of buttons when one column doesn't fit (small windows, big GUI scale).
+		boolean twoCols = sections.size() * 24 + 60 > this.height && this.width >= 300;
+		int perCol = twoCols ? (sections.size() + 1) / 2 : sections.size();
+		int colW = twoCols ? Math.min(200, (this.width - 16 - 28) / 2) : w;
+		int bw = colW - 24;
 		// Each section: a button and up to two lines of description; leave the description out on short windows.
-		int sectionH = Math.clamp((this.height - 70) / sections.size(), 24, 50);
+		int sectionH = Math.clamp((this.height - 70) / perCol, 22, 50);
 		boolean descriptions = sectionH >= 44;
-		int y = Math.max(24, (this.height - sections.size() * sectionH - 30) / 2 + 8);
-		for (Section s : sections) {
+		int top = Math.max(24, (this.height - perCol * sectionH - 30) / 2 + 8);
+		int y = top;
+		int maxY = top;
+		for (int i = 0; i < sections.size(); i++) {
+			Section s = sections.get(i);
+			int col = twoCols && i >= perCol ? 1 : 0;
+			int row = twoCols ? i % perCol : i;
+			int x = twoCols ? this.width / 2 - colW - 4 + col * (colW + 8) + 20 : this.width / 2 - w / 2 + 12;
+			y = top + row * sectionH;
 			Component name = Component.translatable("mobcounter.menu." + s.id());
 			Component desc = Component.translatable("mobcounter.menu." + s.id() + ".desc");
 			addRenderableWidget(Button.builder(name, b -> this.minecraft.gui.setScreen(s.open().apply(this)))
@@ -65,8 +78,9 @@ public class MainMenuScreen extends Screen {
 			if (lines.size() > 2) lines = lines.subList(0, 2);
 			// On the title screen (no world yet) items can't be made: no icons there.
 			drawn.add(new Drawn(Ui.itemsReady() ? s.icon().get() : null, x - 20, y + 2, lines, x, y + 23));
-			y += sectionH;
+			maxY = Math.max(maxY, y + sectionH);
 		}
+		y = maxY;
 		int half = (w - 4) / 2;
 		int by = Math.min(y + 4, this.height - 24);
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.menu.keys_help"),

@@ -475,6 +475,20 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			checkFits(context, "Key help at " + tag + " (" + gui + ")");
 			context.takeScreenshot("edge-28-key-help-" + tag);
+			Object[][] extra = {
+					{"Visuals", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new VisualsScreen(null), "edge-29-visuals-"},
+					{"X-ray", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new XraySettingsScreen(null), "edge-30-xray-"},
+					{"X-ray blocks", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new XrayBlocksScreen(null), "edge-31-xray-blocks-"},
+					{"Utilities", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new UtilitiesScreen(null), "edge-32-utilities-"},
+					{"Macros", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new MacrosScreen(null), "edge-33-macros-"}};
+			for (Object[] e : extra) {
+				@SuppressWarnings("unchecked")
+				var make = (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) e[1];
+				context.setScreen(make::get);
+				context.waitTicks(3);
+				checkFits(context, e[0] + " at " + tag + " (" + gui + ")");
+				context.takeScreenshot(e[2] + tag);
+			}
 		}
 		context.setScreen(() -> null);
 		context.runOnClient(mc -> mc.options.guiScale().set(0));

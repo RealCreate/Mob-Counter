@@ -10,6 +10,22 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Added
+Mob Counter can now replace several other mods. Each part has its own switch, and three new buttons in the settings menu: **Visuals**, **X-ray** and **Utilities**.
+- **Fullbright** (Visuals): everything fully lit, even deep caves at night, with an optional key. Replaces Full Brightness Toggle.
+- **No Darkness effect** (Visuals): the Warden's and sculk shriekers' Darkness no longer dims and pulses the screen. Replaces No Darkness.
+- **No water, lava and powder snow fog** (Visuals), each with its own switch, plus **Hide screen overlays** (underwater texture, fire on screen, frozen frame). Replaces Clear Water/Lava/PowderSnow.
+- **X-ray**, from the old XrayMod: only the blocks in your list are drawn, so you see ores, spawners and chests through stone; the world is fully lit while it's on. Pick blocks with a search, give each a colour, or load a ready-made list (Ores, Valuables, Redstone, Storage). Optional key.
+- **Boxes through walls** (X-ray): a coloured box around every X-ray block near you, visible through walls, even with X-ray off.
+- **Freecam** (Utilities): fly the camera through walls while your player stays still, with a fly speed setting; it switches off when you take damage (can be turned off). Replaces Freecam.
+- **Autofish** (Utilities): reels in when a fish bites and throws again, can stop before the rod breaks, and can move on to the next rod in your hotbar. Optional key. Replaces XPlus Autofish.
+- **Quickcraft** (Utilities): Ctrl-click a recipe in the recipe book to craft it straight into your inventory (Ctrl + Shift for a full stack, Alt to drop it). Based on Quickcraft by Alex811 (MIT). Replaces Quickcraft.
+- **Shulker box preview** (Utilities): shulker box tooltips show their contents as a grid in the box's colour. Replaces Shulker Box Tooltip.
+- **Macro keys** (Utilities → Macro keys...): 10 keys that send a chat message or command; several in one macro separated by `;;`. Replaces Macro Keybinds.
+
+### Changed
+- The settings menu switches to two columns of buttons on small windows, so all seven parts fit.
+
 ## 1.8.5 – 6 December 2026
 
 ### Added

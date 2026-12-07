@@ -25,7 +25,8 @@ final class WorldOverlay {
 		boolean spots = MobCounterConfig.get().spawnSpots && !SpawnSpots.spots().isEmpty();
 		Marker.Target marker = Marker.get();
 		var chests = ChestHighlights.entries();
-		if (!spots && marker == null && chests.isEmpty()) return;
+		var xray = Xray.found();
+		if (!spots && marker == null && chests.isEmpty() && xray.isEmpty()) return;
 
 		try (var ignored = client.levelRenderer.collectPerFrameRenderThreadGizmos()) {
 			if (spots) {
@@ -35,6 +36,14 @@ final class WorldOverlay {
 					// A thin tile lying on the floor of the spot.
 					Gizmos.cuboid(new AABB(s.x() + 0.15, s.y() + 0.01, s.z() + 0.15, s.x() + 0.85, s.y() + 0.04, s.z() + 0.85),
 							s.always() ? always : night);
+				}
+			}
+			if (!xray.isEmpty()) {
+				// X-ray boxes: an outline in each block's colour, through walls.
+				for (Xray.Found f : xray) {
+					GizmoStyle style = GizmoStyle.strokeAndFill(f.color() | 0xFF000000, 1.5f, Ui.withAlpha(f.color(), 0x30));
+					Gizmos.cuboid(new AABB(f.x() + 0.02, f.y() + 0.02, f.z() + 0.02, f.x() + 0.98, f.y() + 0.98, f.z() + 0.98), style)
+							.setAlwaysOnTop();
 				}
 			}
 			if (!chests.isEmpty()) {
