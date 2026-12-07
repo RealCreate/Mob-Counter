@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.10.0 – 7 December 2026
+
 ### Added
 - **Autoclicker** (Utilities → Autoclicker settings..., with its own on/off key). Clicks **attack**, **use** and **jump** for you; each can be held down or clicked every 1 to 40 ticks (the button also shows clicks per second). Replaces Auto Clicker (by Mikey, MIT), with these extras:
   - Attack can click **when your weapon is fully charged**, for full damage on every hit, as well as at a fixed speed or held down (to keep mining).
