@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.9.1 – 7 December 2026
+
 ### Fixed
 - **Freecam:** clicking while in freecam no longer mines, attacks or uses items on whatever your (left behind) player is looking at.
 - **Quickcraft** only crafts after you Ctrl-click a recipe in the recipe book. Before, holding Ctrl while moving items into the crafting grid by hand (or pressing Ctrl + Q) could craft by surprise.
