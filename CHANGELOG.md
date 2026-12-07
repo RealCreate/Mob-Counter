@@ -17,10 +17,16 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
   - **Only when aiming at a mob**, **Not while blocking** (shield up), **Save the tool** (stops before the item in your hand breaks) and **Stop at low health** (3 hearts).
   - **Keep going in the pause menu**, for AFK farms with the game in the background. Chat and the inventory still pause it, and it lets go of every key it held.
   - It is always off after you join a world or server, and a small **Autoclicker: Attack** line shows in the corner you pick while it runs.
+- **Mouse Tweaks** (Utilities → Mouse Tweaks...), working like the Mouse Tweaks mod (by YaLTeR, BSD-3-Clause), with the same options, names and defaults:
+  - **RMB Tweak:** holding items, hold right-click and move over slots: one item goes into each slot straight away.
+  - **LMB Tweak With Item:** holding items, hold left-click and move over slots with the same item to pick them all up onto your stack; with Shift, they are shift-clicked instead.
+  - **LMB Tweak Without Item:** with nothing held, hold Shift and left-click, then move over slots: each one is shift-clicked.
+  - **Wheel Tweak:** scroll over a stack to move items one at a time: down puts them in the other inventory, up takes matching items from it. In your own inventory it moves between the hotbar and the rest. **Wheel Tweak Search Order**, **Scroll Direction** (including Inventory Position Aware) and **Scroll Scaling** as in Mouse Tweaks.
+  - Works in every inventory except the creative one. If the Mouse Tweaks mod is installed too, Mob Counter's stays off so they don't both act on one click.
 - **Macro keys per world and per server.** The button at the top of the Macro keys screen switches between macros for **all worlds** and macros for **only the world or server you are in**. A macro set for this world wins there; left empty, the all-worlds one is used (shown greyed out in the box). Each server behind a proxy (lobby, survival...) counts as its own, and the same server joined by another address is still the same one, like the chest tracker.
 
 ### Changed
-- **Info panel size** changes smoothly: the slider moves freely and goes in 5% steps instead of 10% (the arrow keys move it one step), the panel glides to its new size instead of jumping, and while the mouse is on the slider the panel is shown so you can see the size as you drag.
+- **Info panel size:** text, hearts and item icons now look smooth at every size. Before, sizes like 85% or 115% made letters and icons jagged and uneven (some pixels twice as wide as others); at 100% (and other sizes that fit the screen pixels exactly) it stays pixel-sharp. The size slider moves freely and goes in 5% steps instead of 10% (the arrow keys move it one step), the panel glides to its new size instead of jumping, and while the mouse is on the slider the panel shows so you can see the size as you drag.
 
 ## 1.9.1 – 7 December 2026
 

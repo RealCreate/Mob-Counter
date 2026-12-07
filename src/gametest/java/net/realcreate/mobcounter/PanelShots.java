@@ -81,6 +81,13 @@ public final class PanelShots {
 		context.runOnClient(mc -> MobCounterConfig.get().infoScale = 0.5f);
 		context.waitTicks(10);
 		context.takeScreenshot("panel-size-50");
+		// In-between sizes are drawn smoothly (not jagged).
+		context.runOnClient(mc -> MobCounterConfig.get().infoScale = 1.15f);
+		context.waitTicks(10);
+		context.takeScreenshot("panel-size-115");
+		context.runOnClient(mc -> MobCounterConfig.get().infoScale = 0.85f);
+		context.waitTicks(10);
+		context.takeScreenshot("panel-size-85");
 		context.runOnClient(mc -> {
 			MobCounterConfig.get().infoScale = 1.0f;
 			MobCounterConfig.get().infoX = 1.0f;
@@ -177,6 +184,12 @@ public final class PanelShots {
 		List<String> chestInfo = panel(context);
 		log("mixed chest: " + chestInfo);
 		context.takeScreenshot("panel-8-chest-contents-as-icons");
+		// Item icons at an in-between size are drawn smoothly too.
+		context.runOnClient(mc -> MobCounterConfig.get().infoScale = 1.15f);
+		context.waitTicks(10);
+		context.takeScreenshot("panel-8b-chest-contents-115");
+		context.runOnClient(mc -> MobCounterConfig.get().infoScale = 1.0f);
+		context.waitTicks(10);
 		sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ 180 35");
 		context.waitTicks(10);
 		context.takeScreenshot("panel-9-barrel-contents");

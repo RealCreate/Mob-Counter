@@ -5,7 +5,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
-/** Main menu → Utilities: freecam, autofish, autoclicker, quickcraft, shulker box preview and macro keys. */
+/** Main menu → Utilities: freecam, autofish, autoclicker, quickcraft, shulker box preview, Mouse Tweaks and macro keys. */
 public class UtilitiesScreen extends RowsScreen {
 	public UtilitiesScreen(@Nullable Screen parent) {
 		super(parent, Component.translatable("mobcounter.utils.title"));
@@ -46,6 +46,7 @@ public class UtilitiesScreen extends RowsScreen {
 		header("mobcounter.utils.inventory");
 		onOff("mobcounter.utils.quickcraft", cfg.quickcraft, v -> cfg.quickcraft = v);
 		onOff("mobcounter.utils.shulker", cfg.shulkerPreview, v -> cfg.shulkerPreview = v);
+		button("mobcounter.utils.mouse_tweaks", () -> this.minecraft.gui.setScreen(new MouseTweaksScreen(this)));
 		header("mobcounter.utils.macros_header");
 		button("mobcounter.utils.macros", () -> this.minecraft.gui.setScreen(new MacrosScreen(this)));
 	}

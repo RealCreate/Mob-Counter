@@ -200,6 +200,14 @@ public final class MobCounterConfig {
 	public boolean autoclickBackground = true;
 	/** The "Autoclicker: ..." line on screen, and its corner (0 top left, 1 top right, 2 bottom left, 3 bottom right). */
 	public boolean autoclickHud = true;
+	/** Mouse Tweaks (same options and defaults as the Mouse Tweaks mod). */
+	public boolean mtRmb = true, mtLmbItem = true, mtLmbEmpty = true, mtWheel = true;
+	/** {@link MouseTweaks#FIRST_TO_LAST} / {@link MouseTweaks#LAST_TO_FIRST}. */
+	public int mtWheelOrder = MouseTweaks.LAST_TO_FIRST;
+	/** {@link MouseTweaks#DIR_NORMAL} (down pushes, up pulls), inverted, or position aware (and inverted). */
+	public int mtScrollDirection = MouseTweaks.DIR_NORMAL;
+	/** {@link MouseTweaks#SCALE_PROPORTIONAL} or {@link MouseTweaks#SCALE_ALWAYS_ONE}. */
+	public int mtScrollScaling = MouseTweaks.SCALE_PROPORTIONAL;
 	public int autoclickHudCorner = 0;
 	/** Leave freecam when you take damage. */
 	public boolean freecamExitOnDamage = true;
@@ -466,6 +474,9 @@ public final class MobCounterConfig {
 		autoclickUseDelay = Math.clamp(autoclickUseDelay, AutoClicker.MIN_DELAY, AutoClicker.MAX_DELAY);
 		autoclickJumpDelay = Math.clamp(autoclickJumpDelay, AutoClicker.MIN_DELAY, AutoClicker.MAX_DELAY);
 		autoclickHudCorner = Math.clamp(autoclickHudCorner, 0, 3);
+		mtWheelOrder = Math.clamp(mtWheelOrder, 0, 1);
+		mtScrollDirection = Math.clamp(mtScrollDirection, 0, 3);
+		mtScrollScaling = Math.clamp(mtScrollScaling, 0, 1);
 		if (macros == null) macros = new ArrayList<>();
 		macros.replaceAll(m -> m == null ? "" : m);
 		while (macros.size() < Macros.COUNT) macros.add("");

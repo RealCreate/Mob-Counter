@@ -300,6 +300,54 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			context.takeScreenshot("extra-12-autoclicker-settings");
 			context.setScreen(() -> null);
 
+			// --- Mouse Tweaks, in your own inventory (wheel: hotbar <-> the rest) ---
+			sp.getServer().runCommand("clear @p");
+			sp.getServer().runCommand("give @p minecraft:dirt 10");
+			context.waitTicks(5);
+			context.runOnClient(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+			context.waitTicks(3);
+			context.runOnClient(mc -> {
+				var screen = (net.minecraft.client.gui.screens.inventory.InventoryScreen) mc.gui.screen();
+				var menu = screen.getMenu();
+				var inv = mc.player.getInventory();
+				java.util.function.IntFunction<net.minecraft.world.inventory.Slot> slotOf = i -> {
+					for (var s : menu.slots) if (s.container == inv && s.getContainerSlot() == i) return s;
+					throw new IllegalStateException("no slot " + i);
+				};
+				var hot = slotOf.apply(0);
+				double[] c = MouseTweaks.slotCenter(screen, hot);
+				// Wheel down over the hotbar stack: one dirt goes to the main inventory (last slot first).
+				check(MouseTweaks.onScroll(screen, c[0], c[1], -1), "wheel tweak handles the scroll");
+				check(inv.getItem(0).getCount() == 9 && inv.getItem(35).getCount() == 1, "wheel down pushed one item (" + inv.getItem(0).getCount() + ", " + inv.getItem(35).getCount() + ")");
+				// Wheel up: it comes back.
+				MouseTweaks.onScroll(screen, c[0], c[1], 1);
+				check(inv.getItem(0).getCount() == 10 && inv.getItem(35).isEmpty(), "wheel up pulled it back");
+				// RMB tweak: pick the stack up, right-drag over two empty slots: one in each.
+				var a = slotOf.apply(9);
+				var b = slotOf.apply(10);
+				var d = slotOf.apply(11);
+				((net.realcreate.mobcounter.mixin.ContainerScreenAccessor) screen).mobcounter$click(hot, hot.index, 0, net.minecraft.world.inventory.ContainerInput.PICKUP);
+				check(menu.getCarried().getCount() == 10, "holding the stack");
+				double[] ca = MouseTweaks.slotCenter(screen, a), cb = MouseTweaks.slotCenter(screen, b), cd = MouseTweaks.slotCenter(screen, d);
+				check(MouseTweaks.onClick(screen, ca[0], ca[1], 1), "RMB tweak handles the right-click");
+				MouseTweaks.onDrag(screen, cb[0], cb[1]);
+				MouseTweaks.onRelease(screen, 1);
+				check(a.getItem().getCount() == 1 && b.getItem().getCount() == 1 && menu.getCarried().getCount() == 8, "RMB drag put one item in each slot");
+				// LMB tweak with item: left-drag from an empty slot over the two single dirts: collected again.
+				MouseTweaks.onClick(screen, cd[0], cd[1], 0);
+				MouseTweaks.onDrag(screen, ca[0], ca[1]);
+				MouseTweaks.onDrag(screen, cb[0], cb[1]);
+				MouseTweaks.onRelease(screen, 0);
+				check(!a.hasItem() && !b.hasItem() && menu.getCarried().getCount() == 10, "LMB drag picked the items up (" + menu.getCarried().getCount() + ")");
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("extra-13-mouse-tweaks-inventory");
+			context.setScreen(() -> new MouseTweaksScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("extra-14-mouse-tweaks-settings");
+			context.setScreen(() -> null);
+			sp.getServer().runCommand("clear @p");
+
 			// --- The new screens inside a world (with item icons), at the common 1080p GUI size ---
 			context.getInput().resizeWindow(1440, 810);
 			context.runOnClient(mc -> {

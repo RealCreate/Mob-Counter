@@ -131,6 +131,7 @@ final class InfoPanel {
 	/** HUD callback. */
 	static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		Minecraft client = Minecraft.getInstance();
+		SmoothText.active = false; // in case a frame was cut off while drawing the panel
 		long now = System.nanoTime();
 		float dt = lastFrameNanos == 0 ? 0f : Math.min(0.1f, (now - lastFrameNanos) / 1e9f);
 		lastFrameNanos = now;
@@ -651,6 +652,8 @@ final class InfoPanel {
 		// Grows a little while it fades in or out (from the top middle).
 		float eased = 1f - (1f - alpha) * (1f - alpha);
 		float grow = 0.92f + 0.08f * eased;
+		// At in-between sizes, text, items and hearts are drawn smoothly instead of jagged (see SmoothText).
+		SmoothText.active = SmoothText.needed(scale * grow);
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(px + width * scale / 2f, py);
 		graphics.pose().scale(scale * grow);
@@ -713,6 +716,7 @@ final class InfoPanel {
 		}
 		graphics.disableScissor();
 		graphics.pose().popMatrix();
+		SmoothText.active = false;
 		if (headAt != null) {
 			float k = scale * grow;
 			int size = Math.max(4, Math.round(ICON * k));
