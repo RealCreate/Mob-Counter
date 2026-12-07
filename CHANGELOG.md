@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.9.0 – 7 December 2026
+
 ### Added
 Mob Counter can now replace several other mods. Each part has its own switch, and three new buttons in the settings menu: **Visuals**, **X-ray** and **Utilities**.
 - **Fullbright** (Visuals): everything fully lit, even deep caves at night, with an optional key. Replaces Full Brightness Toggle.
