@@ -89,6 +89,13 @@ public class ExtrasGameTest implements FabricClientGameTest {
 					"boxes found the diamond ore inside the stone");
 			check(context.computeOnClient(mc -> Xray.found().stream().noneMatch(f -> mc.level.getBlockState(new BlockPos(f.x(), f.y(), f.z())).is(Blocks.STONE))),
 					"no boxes around plain stone");
+			// Lava is in the Ores list, but gets no boxes (a lava lake would use them all up).
+			sp.getServer().runCommand("setblock " + (bx + 1) + " " + (by + 1) + " " + (bz + 1) + " lava");
+			context.runOnClient(mc -> Xray.clear());
+			context.waitTicks(25);
+			check(context.computeOnClient(mc -> Xray.found().stream().noneMatch(f -> mc.level.getBlockState(new BlockPos(f.x(), f.y(), f.z())).is(Blocks.LAVA))),
+					"no boxes around lava");
+			sp.getServer().runCommand("setblock " + (bx + 1) + " " + (by + 1) + " " + (bz + 1) + " stone");
 			context.takeScreenshot("extra-03-xray-off-boxes-through-walls");
 			context.runOnClient(mc -> MobCounterConfig.get().xrayBoxes = false);
 
@@ -138,13 +145,42 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			check(camZ - before[1] > 5, "freecam flew forward (" + Math.round(camZ - before[1]) + " blocks)");
 			check(Math.abs(after[0] - before[0]) + Math.abs(after[1] - before[1]) < 0.3, "the player did not move");
 			context.takeScreenshot("extra-08-freecam");
+			// Clicking in freecam must not break the block the player (back at its place) is looking at.
+			sp.getServer().runCommand("gamemode creative @p");
+			BlockPos target = context.computeOnClient(mc -> mc.player.blockPosition().relative(mc.player.getDirection(), 2));
+			sp.getServer().runCommand("setblock " + target.getX() + " " + target.getY() + " " + target.getZ() + " oak_planks");
+			sp.getServer().runCommand("setblock " + target.getX() + " " + (target.getY() + 1) + " " + target.getZ() + " oak_planks");
+			context.waitTicks(5);
+			context.getInput().holdKeyFor(o -> o.keyAttack, 10);
+			context.waitTicks(5);
+			check(sp.getServer().computeOnServer(srv -> srv.overworld().getBlockState(target).is(Blocks.OAK_PLANKS)
+							&& srv.overworld().getBlockState(target.above()).is(Blocks.OAK_PLANKS)),
+					"clicking in freecam breaks nothing");
+			sp.getServer().runCommand("setblock " + target.getX() + " " + target.getY() + " " + target.getZ() + " air");
+			sp.getServer().runCommand("setblock " + target.getX() + " " + (target.getY() + 1) + " " + target.getZ() + " air");
+			sp.getServer().runCommand("gamemode survival @p");
 			context.runOnClient(Freecam::toggle);
 			check(context.computeOnClient(mc -> !Freecam.active() && mc.player.input instanceof KeyboardInput), "freecam off gives the player its keys back");
 			context.getInput().holdKeyFor(o -> o.keyUp, 10);
 			double[] walked = context.computeOnClient(mc -> new double[]{mc.player.getX(), mc.player.getZ()});
 			check(walked[1] - after[1] > 0.5, "the player walks again after freecam");
 
-			// --- Quickcraft: logs into the grid while Ctrl is held -> planks land in the inventory ---
+			// --- Quickcraft: holding Ctrl while putting logs in the grid by hand crafts nothing ---
+			sp.getServer().runCommand("clear @p");
+			sp.getServer().runCommand("give @p oak_log 1");
+			context.waitTicks(5);
+			context.setScreen(() -> new InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
+			context.waitTicks(5);
+			context.getInput().holdControl();
+			context.runOnClient(ExtrasGameTest::logIntoGrid);
+			context.waitTicks(10);
+			context.getInput().releaseControl();
+			check(context.computeOnClient(mc -> mc.player.getInventory().countItem(Items.OAK_PLANKS)) == 0,
+					"Ctrl without a recipe click crafts nothing");
+			context.setScreen(() -> null);
+			context.waitTicks(5);
+
+			// --- Quickcraft: Ctrl + a recipe click, then the logs land in the grid -> planks in the inventory ---
 			sp.getServer().runCommand("clear @p");
 			sp.getServer().runCommand("give @p oak_log 1");
 			context.waitTicks(5);
@@ -152,11 +188,9 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.getInput().holdControl();
 			context.runOnClient(mc -> {
-				var menu = mc.player.containerMenu;
-				int logSlot = -1;
-				for (int i = 9; i < menu.slots.size(); i++) if (menu.slots.get(i).getItem().is(Items.OAK_LOG)) logSlot = i;
-				mc.gameMode.handleContainerInput(menu.containerId, logSlot, 0, ContainerInput.PICKUP, mc.player);
-				mc.gameMode.handleContainerInput(menu.containerId, 1, 0, ContainerInput.PICKUP, mc.player);
+				// What a click in the recipe book does (the grid is then filled by the server).
+				QuickCraft.onRecipeClicked();
+				logIntoGrid(mc);
 			});
 			context.waitTicks(10);
 			context.getInput().releaseControl();
@@ -200,7 +234,37 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			BlockPos above = context.computeOnClient(mc -> mc.player.blockPosition().above(3));
 			check(sp.getServer().computeOnServer(s -> s.overworld().getBlockState(above).is(Blocks.GOLD_BLOCK)), "macro ran the command");
+			// A chat message over 256 characters is cut instead of getting you disconnected.
+			context.runOnClient(mc -> {
+				Macros.setText(1, "x".repeat(300));
+				Macros.run(mc, 1);
+			});
+			context.waitTicks(10);
+			check(context.computeOnClient(mc -> mc.getConnection() != null && mc.player != null), "a very long macro message doesn't disconnect");
 			context.takeScreenshot("extra-10-macro-chat");
+
+			// --- The new screens inside a world (with item icons), at the common 1080p GUI size ---
+			context.getInput().resizeWindow(1440, 810);
+			context.runOnClient(mc -> {
+				mc.options.guiScale().set(3);
+				net.minecraft.client.Minecraft.getInstance().resizeGui();
+			});
+			context.waitTicks(3);
+			context.setScreen(() -> new MainMenuScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("extra-11-main-menu-in-world");
+			context.runOnClient(mc -> MobCounterConfig.get().autofish = false);
+			context.setScreen(() -> new UtilitiesScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("extra-12-utilities-autofish-off");
+			context.setScreen(() -> new XrayBlocksScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("extra-13-xray-blocks-in-world");
+			context.setScreen(() -> null);
+			context.runOnClient(mc -> mc.options.guiScale().set(0));
+			context.getInput().resizeWindow(854, 480);
+			context.runOnClient(mc -> net.minecraft.client.Minecraft.getInstance().resizeGui());
+			context.waitTicks(3);
 
 			// --- Autofish: casting works with it on (a bite can't be faked in a test) ---
 			sp.getServer().runCommand("give @p fishing_rod");
@@ -214,5 +278,14 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			check(context.computeOnClient(mc -> mc.player.fishing != null), "rod is cast with autofish on");
 			context.runOnClient(mc -> MobCounterConfig.get().autofish = false);
 		}
+	}
+
+	/** Puts the oak log from the inventory into the first crafting grid slot. */
+	private static void logIntoGrid(net.minecraft.client.Minecraft mc) {
+		var menu = mc.player.containerMenu;
+		int logSlot = -1;
+		for (int i = 9; i < menu.slots.size(); i++) if (menu.slots.get(i).getItem().is(Items.OAK_LOG)) logSlot = i;
+		mc.gameMode.handleContainerInput(menu.containerId, logSlot, 0, ContainerInput.PICKUP, mc.player);
+		mc.gameMode.handleContainerInput(menu.containerId, 1, 0, ContainerInput.PICKUP, mc.player);
 	}
 }

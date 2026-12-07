@@ -10,6 +10,22 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Fixed
+- **Freecam:** clicking while in freecam no longer mines, attacks or uses items on whatever your (left behind) player is looking at.
+- **Quickcraft** only crafts after you Ctrl-click a recipe in the recipe book. Before, holding Ctrl while moving items into the crafting grid by hand (or pressing Ctrl + Q) could craft by surprise.
+- **Autofish** no longer stops for good when the chat or inventory is open at the moment it should throw again; it waits until the screen closes. On a laggy server it no longer reels in twice. **Use the next rod** now also works when a rod breaks (not only with Save the rod).
+- **Macro keys:** a chat message longer than 256 characters is cut to 256, instead of getting you disconnected from the server.
+- **X-ray:** a block added to the list sometimes stayed hidden until X-ray was switched off and on. Changing the list or a colour no longer makes the game rebuild the whole world after every click (once, when you close the list). Loading a profile with another X-ray list now updates X-ray right away.
+- **X-ray boxes** are no longer drawn around lava and water: a lava lake used up all the boxes and hid the ores.
+
+### Changed
+- **Settings menu:** each part's short description is shown under its button again (it disappeared once there were seven parts); the menu uses two columns when that is what makes room for it. Shorter descriptions.
+- Key buttons now say what they are, e.g. **Fullbright key: Not Bound** next to **Fullbright: OFF**, instead of two buttons both starting with "Fullbright".
+- Options that only matter when another one is on are greyed out until it is: Throw again / Save the rod / Use the next rod (Autofish), Box range (Boxes through walls).
+- X-ray settings: the first heading is now **See through stone** (it said "X-ray" three times).
+- X-ray block list: the search box shows its hint even while it's selected, and the counter only says "scroll for more" when there is more.
+- Macro keys: shows **Page 1 of 2** when the macros don't all fit.
+
 ## 1.9.0 – 7 December 2026
 
 ### Added

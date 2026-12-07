@@ -30,6 +30,8 @@ abstract class RowsScreen extends Screen {
 	protected final KeyBinder keys = new KeyBinder();
 	private final List<Item> items = new ArrayList<>();
 	private final List<Label> labels = new ArrayList<>();
+	/** Whether the next widget can be clicked (see {@link #onlyIf}). */
+	private boolean nextActive = true;
 
 	/** Makes one widget at the place the layout gives it. */
 	protected interface Maker {
@@ -59,16 +61,40 @@ abstract class RowsScreen extends Screen {
 	}
 
 	protected void widget(Maker maker) {
-		items.add(new Item(null, false, maker));
+		boolean active = nextActive;
+		nextActive = true;
+		items.add(new Item(null, false, active ? maker : (x, y, w, h) -> {
+			AbstractWidget widget = maker.make(x, y, w, h);
+			widget.active = false;
+			return widget;
+		}));
+	}
+
+	/**
+	 * The next widget can only be clicked if {@code active} (greyed out otherwise), e.g. "Throw again" only when
+	 * Autofish is on. The setting it depends on should use {@link #onOffParent} so the screen updates.
+	 */
+	protected void onlyIf(boolean active) {
+		nextActive = active;
 	}
 
 	/** An On/Off button; its tooltip is the translation of {@code key + ".tip"} if there is one. */
 	protected void onOff(String key, boolean value, Consumer<Boolean> setter) {
+		onOff(key, value, setter, false);
+	}
+
+	/** An On/Off button that other rows depend on: the screen is laid out again when it changes. */
+	protected void onOffParent(String key, boolean value, Consumer<Boolean> setter) {
+		onOff(key, value, setter, true);
+	}
+
+	private void onOff(String key, boolean value, Consumer<Boolean> setter, boolean rebuild) {
 		widget((x, y, w, h) -> CycleButton.onOffBuilder(value)
 				.withTooltip(v -> tip(key))
 				.create(x, y, w, h, Component.translatable(key), (b, v) -> {
 					setter.accept(v);
 					MobCounterConfig.save();
+					if (rebuild) this.minecraft.execute(this::rebuild);
 				}));
 	}
 
@@ -97,6 +123,7 @@ abstract class RowsScreen extends Screen {
 		items.clear();
 		labels.clear();
 		keys.clear();
+		nextActive = true;
 		build();
 
 		int widgets = (int) items.stream().filter(i -> i.maker() != null).count();

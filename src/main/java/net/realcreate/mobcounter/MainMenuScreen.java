@@ -19,7 +19,8 @@ import java.util.function.Supplier;
 /**
  * The first settings screen (from Mod Menu or the settings key): one button per part of the mod, each with an
  * icon and a short line saying what it is, so every setting is easy to find:
- * Mobs, Chest tracker, Info panel and Other tools.
+ * Mobs, Chest tracker, Info panel, Other tools, Visuals, X-ray and Utilities. In one column if they fit with their
+ * descriptions, else in two columns; on very small windows only the buttons (the description is in the tooltip).
  */
 public class MainMenuScreen extends Screen {
 	/** {@code icon} makes the item to show; items can only be made once a world is loaded. */
@@ -47,47 +48,72 @@ public class MainMenuScreen extends Screen {
 				new Section("utils", () -> new ItemStack(Items.FISHING_ROD), UtilitiesScreen::new));
 	}
 
+	/** Height of a section with its description (button, two lines of text, gap), and without. */
+	private static final int TALL = 46, SHORT = 24;
+	private static final int GAP = 12;
+
 	@Override
 	protected void init() {
 		drawn.clear();
 		List<Section> sections = sections();
-		int w = Math.min(280, this.width - 16);
-		// Two columns of buttons when one column doesn't fit (small windows, big GUI scale).
-		boolean twoCols = sections.size() * 24 + 60 > this.height && this.width >= 300;
-		int perCol = twoCols ? (sections.size() + 1) / 2 : sections.size();
-		int colW = twoCols ? Math.min(200, (this.width - 16 - 28) / 2) : w;
-		int bw = colW - 24;
-		// Each section: a button and up to two lines of description; leave the description out on short windows.
-		int sectionH = Math.clamp((this.height - 70) / perCol, 22, 50);
-		boolean descriptions = sectionH >= 44;
-		int top = Math.max(24, (this.height - perCol * sectionH - 30) / 2 + 8);
-		int y = top;
+		int n = sections.size();
+		int oneW = Math.min(280, this.width - 16);
+		int twoW = Math.min(220, (this.width - 16 - GAP) / 2);
+		int half = (n + 1) / 2;
+		int room = this.height - 70;
+		// The first layout that fits: descriptions are worth a second column; short buttons only when there's no room.
+		boolean twoCols, descriptions;
+		if (n * TALL <= room && fitsTwoLines(sections, oneW - 20)) {
+			twoCols = false;
+			descriptions = true;
+		} else if (this.width >= 300 && half * TALL <= room && fitsTwoLines(sections, twoW - 20)) {
+			twoCols = true;
+			descriptions = true;
+		} else {
+			twoCols = n * SHORT > room && this.width >= 300;
+			descriptions = false;
+		}
+		int colW = twoCols ? twoW : oneW;
+		int perCol = twoCols ? half : n;
+		int sectionH = descriptions ? Math.min(52, room / perCol) : SHORT;
+		int totalW = twoCols ? 2 * colW + GAP : colW;
+		int left = this.width / 2 - totalW / 2;
+		int top = Math.max(24, (this.height - perCol * sectionH - 30) / 2 + 6);
+		int bw = colW - 20;
 		int maxY = top;
-		for (int i = 0; i < sections.size(); i++) {
+		for (int i = 0; i < n; i++) {
 			Section s = sections.get(i);
-			int col = twoCols && i >= perCol ? 1 : 0;
-			int row = twoCols ? i % perCol : i;
-			int x = twoCols ? this.width / 2 - colW - 4 + col * (colW + 8) + 20 : this.width / 2 - w / 2 + 12;
-			y = top + row * sectionH;
+			int col = i / perCol, row = i % perCol;
+			int cellX = left + col * (colW + GAP);
+			int x = cellX + 20;
+			int y = top + row * sectionH;
 			Component name = Component.translatable("mobcounter.menu." + s.id());
 			Component desc = Component.translatable("mobcounter.menu." + s.id() + ".desc");
 			addRenderableWidget(Button.builder(name, b -> this.minecraft.gui.setScreen(s.open().apply(this)))
 					.tooltip(Tooltip.create(desc))
 					.bounds(x, y, bw, 20).build());
 			List<FormattedCharSequence> lines = descriptions ? this.font.split(desc, bw) : List.of();
-			if (lines.size() > 2) lines = lines.subList(0, 2);
 			// On the title screen (no world yet) items can't be made: no icons there.
-			drawn.add(new Drawn(Ui.itemsReady() ? s.icon().get() : null, x - 20, y + 2, lines, x, y + 23));
+			drawn.add(new Drawn(Ui.itemsReady() ? s.icon().get() : null, cellX, y + 2, lines, x, y + 22));
 			maxY = Math.max(maxY, y + sectionH);
 		}
-		y = maxY;
-		int half = (w - 4) / 2;
-		int by = Math.min(y + 4, this.height - 24);
+		int bottomW = Math.min(280, totalW);
+		int bhalf = (bottomW - 4) / 2;
+		int bx = this.width / 2 - bottomW / 2;
+		int by = Math.min(maxY + (descriptions ? 0 : 6), this.height - 24);
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.menu.keys_help"),
 						b -> this.minecraft.gui.setScreen(new KeyHelpScreen(this)))
-				.bounds(this.width / 2 - w / 2, by, half, 20).build());
+				.bounds(bx, by, bhalf, 20).build());
 		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
-				.bounds(this.width / 2 - w / 2 + w - half, by, half, 20).build());
+				.bounds(bx + bottomW - bhalf, by, bhalf, 20).build());
+	}
+
+	/** Whether every description fits in two lines this wide (else they are left out instead of cut off). */
+	private boolean fitsTwoLines(List<Section> sections, int width) {
+		for (Section s : sections) {
+			if (this.font.split(Component.translatable("mobcounter.menu." + s.id() + ".desc"), width).size() > 2) return false;
+		}
+		return true;
 	}
 
 	@Override

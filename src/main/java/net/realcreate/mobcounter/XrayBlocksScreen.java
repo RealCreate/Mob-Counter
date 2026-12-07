@@ -38,6 +38,8 @@ public class XrayBlocksScreen extends Screen {
 	/** What the visible rows draw next to their buttons: icon and name. */
 	private final List<Row> rows = new ArrayList<>();
 	private List<String> shown = List.of();
+	/** The block list was changed here: the chunks are rebuilt once when the screen closes, not after every click. */
+	private boolean listEdited;
 
 	private record Row(String id, @Nullable ItemStack icon, Component name, int y) {}
 
@@ -72,6 +74,7 @@ public class XrayBlocksScreen extends Screen {
 			Xray.Preset p = presets[i];
 			addRenderableWidget(Button.builder(Component.translatable("mobcounter.xray.preset." + p.id), b -> {
 						Xray.loadPreset(p);
+						listEdited = true;
 						refreshRows();
 					})
 					.tooltip(Tooltip.create(Component.translatable("mobcounter.xray.preset.tip")))
@@ -80,7 +83,8 @@ public class XrayBlocksScreen extends Screen {
 		int half = (listW - gap) / 2;
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.xray.clear"), b -> {
 					MobCounterConfig.get().xrayBlocks = new LinkedHashMap<>();
-					Xray.changed();
+					Xray.listChanged();
+					listEdited = true;
 					refreshRows();
 				})
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.xray.clear.tip")))
@@ -139,7 +143,8 @@ public class XrayBlocksScreen extends Screen {
 				if (list.containsKey(id)) list.remove(id);
 				else list.put(id, Xray.DEFAULT_COLOR);
 				MobCounterConfig.get().xrayBlocks = list;
-				Xray.changed();
+				Xray.listChanged();
+				listEdited = true;
 				refreshRows();
 			}).bounds(bx, y, 52, 20).build();
 			rowWidgets.add(addRenderableWidget(toggle));
@@ -153,7 +158,9 @@ public class XrayBlocksScreen extends Screen {
 											Map<String, String> list = new LinkedHashMap<>(MobCounterConfig.get().xrayBlocks);
 											list.put(id, c);
 											MobCounterConfig.get().xrayBlocks = list;
-											Xray.changed();
+											// Only the box colour: no need to rebuild the chunks.
+											Xray.listChanged();
+											MobCounterConfig.save();
 										})))
 						.tooltip(Tooltip.create(Component.translatable("mobcounter.xray.colour.tip")))
 						.bounds(bx - 24, y, 20, 20).build();
@@ -176,6 +183,10 @@ public class XrayBlocksScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
+		if (search != null && search.getValue().isEmpty() && search.isFocused()) {
+			// The box starts focused (so you can type right away), where Minecraft hides the hint: draw it here.
+			graphics.text(this.font, Component.translatable("mobcounter.xray.search_hint"), search.getX() + 10, search.getY() + 5, Ui.GRAY, false);
+		}
 		int nameW = listW - 52 - 24 - 28;
 		for (Row r : rows) {
 			if (r.icon() != null) graphics.item(r.icon(), listX + 2, r.y() + 2);
@@ -187,13 +198,16 @@ public class XrayBlocksScreen extends Screen {
 					this.width / 2, listTop + 8, Ui.GRAY);
 		} else {
 			int from = scroll + 1, to = Math.min(shown.size(), scroll + visibleRows());
-			graphics.centeredText(this.font, Component.translatable("mobcounter.xray.count", from, to, shown.size()),
-					this.width / 2, listBottom + 2, Ui.GRAY);
+			Component count = shown.size() > visibleRows()
+					? Component.translatable("mobcounter.xray.count", from, to, shown.size())
+					: Component.translatable(query.isBlank() ? "mobcounter.xray.count_all" : "mobcounter.xray.count_found", shown.size());
+			graphics.centeredText(this.font, count, this.width / 2, listBottom + 2, Ui.GRAY);
 		}
 	}
 
 	@Override
 	public void onClose() {
+		if (listEdited) Xray.changed();
 		MobCounterConfig.save();
 		this.minecraft.gui.setScreen(parent);
 	}

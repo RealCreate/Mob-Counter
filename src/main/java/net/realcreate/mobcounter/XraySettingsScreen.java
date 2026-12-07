@@ -23,10 +23,11 @@ public class XraySettingsScreen extends RowsScreen {
 		});
 		button("mobcounter.xray.blocks", () -> this.minecraft.gui.setScreen(new XrayBlocksScreen(this)));
 		header("mobcounter.xray.boxes_header");
-		onOff("mobcounter.xray.boxes", cfg.xrayBoxes, v -> {
+		onOffParent("mobcounter.xray.boxes", cfg.xrayBoxes, v -> {
 			cfg.xrayBoxes = v;
 			Xray.clear();
 		});
+		onlyIf(cfg.xrayBoxes);
 		widget((x, y, w, h) -> CycleButton.<Integer>builder(r -> Component.translatable("mobcounter.settings.blocks", r), cfg.xrayBoxRange)
 				.withValues(Arrays.stream(MobCounterConfig.XRAY_BOX_RANGES).boxed().toArray(Integer[]::new))
 				.withTooltip(v -> tip("mobcounter.xray.box_range"))

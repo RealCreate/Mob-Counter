@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.StringUtil;
 
 /**
  * Macro keys (replaces Macro Keybinds): {@link #COUNT} keys that each send a chat message or a command.
@@ -56,8 +57,12 @@ public final class Macros {
 		for (String part : all.split(SEPARATOR)) {
 			String msg = part.trim();
 			if (msg.isEmpty()) continue;
-			if (msg.startsWith("/")) connection.sendCommand(msg.substring(1));
-			else connection.sendChat(msg);
+			if (msg.startsWith("/")) {
+				connection.sendCommand(msg.substring(1));
+			} else {
+				// Servers disconnect you for a chat message over 256 characters, so it's cut like the chat box does.
+				connection.sendChat(StringUtil.trimChatMessage(msg));
+			}
 		}
 	}
 }

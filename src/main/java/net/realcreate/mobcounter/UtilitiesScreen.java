@@ -32,9 +32,12 @@ public class UtilitiesScreen extends RowsScreen {
 				}));
 		onOff("mobcounter.utils.freecam_damage", cfg.freecamExitOnDamage, v -> cfg.freecamExitOnDamage = v);
 		header("mobcounter.utils.fishing");
-		onOff("mobcounter.utils.autofish", cfg.autofish, v -> cfg.autofish = v);
+		onOffParent("mobcounter.utils.autofish", cfg.autofish, v -> cfg.autofish = v);
+		onlyIf(cfg.autofish);
 		onOff("mobcounter.utils.recast", cfg.autofishRecast, v -> cfg.autofishRecast = v);
+		onlyIf(cfg.autofish);
 		onOff("mobcounter.utils.save_rod", cfg.autofishSaveRod, v -> cfg.autofishSaveRod = v);
+		onlyIf(cfg.autofish);
 		onOff("mobcounter.utils.multi_rod", cfg.autofishMultiRod, v -> cfg.autofishMultiRod = v);
 		key(MobCounterClient.autofishKey, "mobcounter.utils.autofish_key");
 		header("mobcounter.utils.inventory");

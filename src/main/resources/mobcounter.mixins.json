@@ -21,6 +21,7 @@
 		"LightmapExtractorMixin",
 		"MinecraftMixin",
 		"MouseHandlerMixin",
+		"MultiPlayerGameModeMixin",
 		"ScreenEffectRendererMixin",
 		"SectionCompilerMixin"
 	],

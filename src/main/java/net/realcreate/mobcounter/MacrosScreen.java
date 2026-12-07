@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 public class MacrosScreen extends Screen {
 	private final @Nullable Screen parent;
 	private final KeyBinder keys = new KeyBinder();
-	private int page;
+	private int page, pages = 1, pageY;
 
 	public MacrosScreen(@Nullable Screen parent) {
 		super(Component.translatable("mobcounter.macros.title"));
@@ -34,7 +34,12 @@ public class MacrosScreen extends Screen {
 		int bottom = this.height - bh - 6;
 		int rowH = 22;
 		int perPage = Math.max(1, Math.min(Macros.COUNT, (bottom - 4 - top) / rowH));
-		int pages = (Macros.COUNT + perPage - 1) / perPage;
+		if (perPage < Macros.COUNT) {
+			// Room for the "Page 1 of 2" line above the buttons.
+			perPage = Math.max(1, (bottom - 16 - top) / rowH);
+		}
+		pages = (Macros.COUNT + perPage - 1) / perPage;
+		pageY = bottom - 12;
 		page = Math.clamp(page, 0, pages - 1);
 		int keyW = Math.min(130, w / 3);
 		int y = top;
@@ -103,6 +108,9 @@ public class MacrosScreen extends Screen {
 			graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
 		}
 		graphics.centeredText(this.font, Component.translatable("mobcounter.macros.help"), this.width / 2, 21, Ui.GRAY);
+		if (pages > 1) {
+			graphics.centeredText(this.font, Component.translatable("mobcounter.macros.page", page + 1, pages), this.width / 2, pageY, Ui.GRAY);
+		}
 	}
 
 	@Override

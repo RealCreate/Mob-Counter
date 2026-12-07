@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -119,17 +120,16 @@ public final class Xray {
 		return Preset.ORES.blocks();
 	}
 
-	/** Replaces the list with a preset. */
+	/** Replaces the list with a preset (the chunks are rebuilt when the block list screen closes). */
 	static void loadPreset(Preset preset) {
 		MobCounterConfig.get().xrayBlocks = new LinkedHashMap<>(preset.blocks());
-		changed();
+		listChanged();
+		MobCounterConfig.save();
 	}
 
 	/** Call after the block list or the on/off setting changed: rebuilds the lookup and, if needed, the chunks. */
 	static void changed() {
-		builtFrom = null;
-		found = List.of();
-		scanCenter = null;
+		listChanged();
 		MobCounterConfig.save();
 		Minecraft client = Minecraft.getInstance();
 		boolean on = MobCounterConfig.get().xray;
@@ -137,6 +137,18 @@ public final class Xray {
 			meshesHaveXray = on;
 			if (client.level != null) client.levelExtractor.allChanged();
 		}
+	}
+
+	/**
+	 * The block list or a colour changed: the lookup and the boxes are made again right away, but the chunks are
+	 * not rebuilt (that happens once, with {@link #changed()}, when the block list screen closes).
+	 */
+	static void listChanged() {
+		builtFrom = null;
+		// Built now, before any chunk is rebuilt: the chunk building threads read the lookup straight away.
+		lookup();
+		found = List.of();
+		scanCenter = null;
 	}
 
 	private static Map<Block, Integer> lookup() {
@@ -169,7 +181,11 @@ public final class Xray {
 
 	static void tick(Minecraft client) {
 		MobCounterConfig cfg = MobCounterConfig.get();
-		lookup();
+		if (builtFrom != cfg.xrayBlocks) {
+			// Another list (e.g. a profile was loaded): X-ray chunks have to be built again with it.
+			listChanged();
+			if (meshesHaveXray && client.level != null) client.levelExtractor.allChanged();
+		}
 		if (cfg.xray != meshesHaveXray) changed();
 		if (!cfg.xrayBoxes || client.player == null || client.level == null || blocks.isEmpty()) {
 			if (!found.isEmpty() || scanCenter != null) {
@@ -224,7 +240,10 @@ public final class Xray {
 							int wx = (chunkX << 4) + x;
 							long dx = wx - c.getX();
 							if (dx * dx + dy * dy + dz * dz > r2) continue;
-							Integer colour = wanted.get(section.getBlockState(x, y, z).getBlock());
+							Block block = section.getBlockState(x, y, z).getBlock();
+							// No boxes around lava/water: a lava lake would use up all the boxes and hide the ores.
+							if (block instanceof LiquidBlock) continue;
+							Integer colour = wanted.get(block);
 							if (colour != null) scanFound.add(new Found(wx, wy, wz, colour));
 						}
 					}
