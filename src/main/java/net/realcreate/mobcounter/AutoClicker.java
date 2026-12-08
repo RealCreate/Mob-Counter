@@ -53,6 +53,13 @@ public final class AutoClicker {
 
 	private AutoClicker() {}
 
+	/** True while the autoclicker itself is clicking (freecam lets these clicks through to the player). */
+	private static boolean clicking;
+
+	public static boolean clicking() {
+		return clicking;
+	}
+
 	public static boolean running() {
 		return running;
 	}
@@ -94,6 +101,15 @@ public final class AutoClicker {
 
 	static void tick(Minecraft client) {
 		if (!running) return;
+		clicking = true;
+		try {
+			doTick(client);
+		} finally {
+			clicking = false;
+		}
+	}
+
+	private static void doTick(Minecraft client) {
 		MobCounterConfig cfg = MobCounterConfig.get();
 		LocalPlayer player = client.player;
 		if (player == null || client.gameMode == null || client.level == null) {
@@ -114,6 +130,9 @@ public final class AutoClicker {
 		}
 		if (player.isSpectator()) return;
 		MinecraftAccessor mc = (MinecraftAccessor) client;
+		// In freecam (and in menus) vanilla's own click handling doesn't reach the player: we click ourselves.
+		boolean freecam = Freecam.active();
+		boolean ourselves = screen != null || freecam;
 		if (screen != null) {
 			// While any screen is open (pause menu when tabbed out, inventory, chat...) vanilla blocks attacking
 			// by setting its "miss" cooldown to 10000 every tick. Use our own cooldown instead.
@@ -127,7 +146,7 @@ public final class AutoClicker {
 				case HOLD -> {
 					holdAttack = true;
 					// Vanilla only keeps mining while no screen is open; in a menu we do it ourselves.
-					if (screen != null) mc.mobcounter$continueAttack(true);
+					if (ourselves) mc.mobcounter$continueAttack(true);
 				}
 				case CHARGED -> {
 					if (player.getAttackStrengthScale(0.5f) >= 1f && client.missTime <= 0 && !player.isUsingItem()) {
@@ -148,7 +167,7 @@ public final class AutoClicker {
 		// ---- Use
 		if (cfg.autoclickUse) {
 			if (cfg.autoclickUseHold) {
-				if (screen == null) {
+				if (!ourselves) {
 					client.options.keyUse.setDown(true);
 					heldUse = true;
 				} else if (!player.isUsingItem() && --useIn <= 0) {
@@ -161,8 +180,14 @@ public final class AutoClicker {
 			}
 		}
 
-		// ---- Jump
-		if (cfg.autoclickJump) {
+		// ---- Jump (not in freecam: there the jump key flies the camera up)
+		if (freecam) {
+			if (heldJump) {
+				client.options.keyJump.setDown(false);
+				KeyMapping.setAll();
+				heldJump = false;
+			}
+		} else if (cfg.autoclickJump) {
 			if (cfg.autoclickJumpHold) {
 				client.options.keyJump.setDown(true);
 				heldJump = true;

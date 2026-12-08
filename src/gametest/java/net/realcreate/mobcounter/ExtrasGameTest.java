@@ -324,6 +324,29 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				return pigs.isEmpty() ? 0f : pigs.get(0).getHealth();
 			});
 			check(pigHealth < 10f, "autoclicker hits while the inventory is open (pig health " + pigHealth + ")");
+			// And in freecam: it hits what the player was looking at, while the camera is elsewhere.
+			sp.getServer().runCommand("kill @e[type=pig]");
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ ~ 0"); // look straight ahead again
+			context.waitTicks(3);
+			sp.getServer().runCommand("execute as @p at @p run summon pig ^ ^ ^2 {NoAI:1b,Silent:1b,Health:10f,Tags:[\"freecam_pig\"]}");
+			context.waitTicks(3);
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ ~ 35"); // look down at the pig in front
+			context.waitTicks(5);
+			context.runOnClient(mc -> {
+				Freecam.toggle(mc);
+				AutoClicker.toggle(mc);
+			});
+			context.waitTicks(30);
+			context.runOnClient(mc -> {
+				AutoClicker.stop(mc);
+				Freecam.toggle(mc);
+			});
+			float freecamPig = sp.getServer().computeOnServer(s -> {
+				var pigs = s.overworld().getEntities(net.minecraft.world.entity.EntityTypes.PIG, e -> e.entityTags().contains("freecam_pig"));
+				return pigs.isEmpty() ? 0f : pigs.get(0).getHealth();
+			});
+			check(freecamPig < 10f, "autoclicker hits in freecam (pig health " + freecamPig + ")");
+			check(!context.computeOnClient(mc -> Freecam.active()), "freecam off again");
 			sp.getServer().runCommand("kill @e[type=pig]");
 			context.setScreen(() -> new AutoClickerScreen(null));
 			context.waitTicks(3);

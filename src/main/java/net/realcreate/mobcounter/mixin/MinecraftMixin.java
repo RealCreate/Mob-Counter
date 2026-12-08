@@ -28,11 +28,12 @@ public abstract class MinecraftMixin {
 
 	/**
 	 * Freecam: clicks don't reach the player standing back at its place. Otherwise left-click would mine and
-	 * right-click would use whatever the (invisible to you) player happens to be looking at.
+	 * right-click would use whatever the (invisible to you) player happens to be looking at. The autoclicker's
+	 * own clicks still go through (it attacks what the player was looking at when freecam started).
 	 */
 	@Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$freecamNoAttack(CallbackInfoReturnable<Boolean> cir) {
-		if (Freecam.active()) cir.setReturnValue(false);
+		if (Freecam.active() && !AutoClicker.clicking()) cir.setReturnValue(false);
 	}
 
 	/** Autoclicker "hold attack": keeps mining / attacking as if the attack button were held. */
@@ -43,12 +44,12 @@ public abstract class MinecraftMixin {
 
 	@Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$freecamNoMining(boolean leftClick, CallbackInfo ci) {
-		if (Freecam.active()) ci.cancel();
+		if (Freecam.active() && !AutoClicker.clicking()) ci.cancel();
 	}
 
 	@Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$freecamNoUse(CallbackInfo ci) {
-		if (Freecam.active()) ci.cancel();
+		if (Freecam.active() && !AutoClicker.clicking()) ci.cancel();
 	}
 
 	@Inject(method = "pickBlockOrEntity", at = @At("HEAD"), cancellable = true)
