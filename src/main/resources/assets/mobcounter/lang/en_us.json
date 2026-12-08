@@ -434,7 +434,7 @@
 	"mobcounter.autoclick.mobs_only": "Only when aiming at a mob",
 	"mobcounter.autoclick.mobs_only.tip": "Only clicks while the crosshair is on a mob, so you don't mine blocks or swing at the air",
 	"mobcounter.autoclick.protect": "Don't hit players and pets",
-	"mobcounter.autoclick.protect.tip": "Never hits players, tamed animals and horses, villagers, named mobs, iron golems you built, armor stands, item frames, boats and minecarts",
+	"mobcounter.autoclick.protect.tip": "Never hits players, tamed animals and horses, villagers, named mobs, iron golems you built, item frames, boats and minecarts. Armour stands are hit, unless they have a name",
 	"mobcounter.autoclick.shield": "Not while blocking",
 	"mobcounter.autoclick.shield.tip": "Doesn't attack while your shield is up",
 	"mobcounter.autoclick.save_tool": "Save the tool",

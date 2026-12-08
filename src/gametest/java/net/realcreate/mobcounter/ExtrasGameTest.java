@@ -292,6 +292,10 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				var zombie = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				check(AutoClicker.isProtected(villager), "autoclicker never hits villagers");
 				check(!AutoClicker.isProtected(zombie), "autoclicker hits zombies");
+				var stand = net.minecraft.world.entity.EntityTypes.ARMOR_STAND.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				check(!AutoClicker.isProtected(stand), "autoclicker hits armour stands");
+				stand.setCustomName(net.minecraft.network.chat.Component.literal("Dummy"));
+				check(AutoClicker.isProtected(stand), "autoclicker never hits named armour stands");
 				zombie.setCustomName(net.minecraft.network.chat.Component.literal("Bob"));
 				check(AutoClicker.isProtected(zombie), "autoclicker never hits named mobs");
 			});

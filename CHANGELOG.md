@@ -10,6 +10,9 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Changed
+- **Autoclicker:** armour stands now get hit like mobs (before, **Don't hit players and pets** skipped them). A named armour stand is still left alone, like named mobs.
+
 ## 1.11.0 – 8 December 2026
 
 ### Added

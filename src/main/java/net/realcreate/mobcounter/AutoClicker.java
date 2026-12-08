@@ -14,7 +14,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
-import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -189,7 +188,8 @@ public final class AutoClicker {
 
 	/** Things "Don't hit players and pets" never attacks. */
 	static boolean isProtected(Entity e) {
-		if (!(e instanceof LivingEntity) || e instanceof ArmorStand) return true; // item frames, boats, armor stands...
+		// Item frames, boats, minecarts... Armour stands are hit like mobs (unless named, below).
+		if (!(e instanceof LivingEntity)) return true;
 		if (e instanceof Player || e instanceof AbstractVillager) return true;
 		if (e instanceof OwnableEntity own && own.getOwnerReference() != null) return true; // tamed pets and horses
 		if (e instanceof IronGolem golem && golem.isPlayerCreated()) return true;
