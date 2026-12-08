@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.11.0 – 8 December 2026
+
 ### Added
 - **Inventory sorting** (Utilities → Sorting and layout...). A small sort button sits above chests, barrels, shulker boxes, ender chests, dispensers and hoppers, and above your own inventory. One click puts same items together into full stacks, then orders them, with empty slots at the end. Works on any server, as it uses normal slot clicks.
   - **Sort order:** item type (like items together, in the game's own order), name (A-Z) or amount (what you have most of first).
