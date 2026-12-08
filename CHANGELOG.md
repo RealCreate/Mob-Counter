@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.11.2 – 8 December 2026
+
 ### Fixed
 - **Autoclicker** now really keeps attacking while a menu is open and when you tab out of the game. The game blocks attacks while any screen is open, so it didn't hit anything in the pause menu before.
 
