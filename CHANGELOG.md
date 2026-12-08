@@ -10,6 +10,18 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Added
+- **Inventory sorting** (Utilities → Sorting and layout...). A small sort button sits above chests, barrels, shulker boxes, ender chests, dispensers and hoppers, and above your own inventory. One click puts same items together into full stacks, then orders them, with empty slots at the end. Works on any server, as it uses normal slot clicks.
+  - **Sort order:** item type (like items together, in the game's own order), name (A-Z) or amount (what you have most of first).
+  - Your **hotbar is left alone** unless you switch on **Sort the hotbar too**.
+  - **Sort key** (not set by default): in an inventory it sorts the part under the mouse; with no screen open it sorts your inventory.
+- **Saved inventory layout.** Two more buttons in your own inventory, next to the sort button:
+  - **Save layout** remembers what is in each hotbar slot, your armour slots and your offhand.
+  - **Put back** moves those items back to their slots from anywhere in your inventory (armour gets put on, the shield goes to the offhand). Whatever was in the way goes where the item came from.
+  - If the exact item is gone (broken pickaxe, eaten food), **a similar one stands in**: the best pickaxe, sword, axe, food or helmet you have. Can be switched off (**Use similar items**).
+  - **Put back key** (not set by default) works with no screen open too, e.g. right after you respawn and pick your things up.
+- The buttons hide themselves if Inventory Profiles Next is installed, as it has its own in the same place.
+
 ## 1.10.0 – 7 December 2026
 
 ### Added

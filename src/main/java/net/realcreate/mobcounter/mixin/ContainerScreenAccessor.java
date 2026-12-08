@@ -27,6 +27,9 @@ public interface ContainerScreenAccessor {
 	@Accessor("topPos")
 	int mobcounter$top();
 
+	@Accessor("imageWidth")
+	int mobcounter$imageWidth();
+
 	@Accessor("quickCraftSlots")
 	Set<Slot> mobcounter$quickCraftSlots();
 }

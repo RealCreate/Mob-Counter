@@ -5,6 +5,6 @@
 	"name": "Mob Counter tests",
 	"environment": "client",
 	"entrypoints": {
-		"fabric-client-gametest": ["net.realcreate.mobcounter.MobCounterEdgeCaseGameTest", "net.realcreate.mobcounter.MobCounterFeaturesGameTest", "net.realcreate.mobcounter.ChestTrackerGameTest", "net.realcreate.mobcounter.ExtrasGameTest", "net.realcreate.mobcounter.test.MobCounterClientGameTest"]
+		"fabric-client-gametest": ["net.realcreate.mobcounter.MobCounterEdgeCaseGameTest", "net.realcreate.mobcounter.MobCounterFeaturesGameTest", "net.realcreate.mobcounter.ChestTrackerGameTest", "net.realcreate.mobcounter.ExtrasGameTest", "net.realcreate.mobcounter.InventoryToolsGameTest", "net.realcreate.mobcounter.test.MobCounterClientGameTest"]
 	}
 }

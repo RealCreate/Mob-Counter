@@ -3,7 +3,7 @@
 	"id": "mobcounter",
 	"version": "${version}",
 	"name": "Mob Counter",
-	"description": "Shows how many of each mob are near you, with their heads. Also: mob ESP, info panel, chest tracker, X-ray, fullbright, clear water/lava, freecam, autofish, quickcraft, shulker box preview and macro keys. Settings in Mod Menu.",
+	"description": "Shows how many of each mob are near you, with their heads. Also: mob ESP, info panel, chest tracker, X-ray, fullbright, clear water/lava, freecam, autofish, quickcraft, shulker box preview, inventory sorting, saved inventory layout and macro keys. Settings in Mod Menu.",
 	"authors": [
 		"RealCreate"
 	],

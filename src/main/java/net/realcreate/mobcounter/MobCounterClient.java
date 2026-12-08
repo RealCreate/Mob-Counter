@@ -43,6 +43,8 @@ public class MobCounterClient implements ClientModInitializer {
 	static KeyMapping freecamKey;
 	static KeyMapping autofishKey;
 	static KeyMapping autoclickKey;
+	static KeyMapping sortKey;
+	static KeyMapping layoutKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -66,6 +68,8 @@ public class MobCounterClient implements ClientModInitializer {
 		freecamKey = register("key.mobcounter.freecam", category);
 		autofishKey = register("key.mobcounter.autofish", category);
 		autoclickKey = register("key.mobcounter.autoclick", category);
+		sortKey = register("key.mobcounter.sort", category);
+		layoutKey = register("key.mobcounter.layout", category);
 		Macros.register(category);
 		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
@@ -183,7 +187,7 @@ public class MobCounterClient implements ClientModInitializer {
 	/** Every Mob Counter key, for the clash check. */
 	static List<KeyMapping> allKeys() {
 		List<KeyMapping> keys = new java.util.ArrayList<>(List.of(toggleKey, settingsKey, espKey, entitiesKey, infoKey, spawnKey,
-				lagKey, profileKey, chestKey, fullbrightKey, xrayKey, freecamKey, autofishKey, autoclickKey));
+				lagKey, profileKey, chestKey, fullbrightKey, xrayKey, freecamKey, autofishKey, autoclickKey, sortKey, layoutKey));
 		keys.addAll(List.of(Macros.KEYS));
 		return keys;
 	}
@@ -262,6 +266,13 @@ public class MobCounterClient implements ClientModInitializer {
 		}
 		while (KeyCombos.consume(autoclickKey)) {
 			AutoClicker.toggle(client);
+		}
+		// In an inventory these two are handled by the screen (InventoryTools.onKey); here: no screen open.
+		while (KeyCombos.consume(sortKey)) {
+			if (client.gui.screen() == null) InventoryTools.sortOwnInventory(client);
+		}
+		while (KeyCombos.consume(layoutKey)) {
+			if (client.gui.screen() == null) InventoryTools.arrange(client);
 		}
 		Macros.tick(client);
 		while (KeyCombos.consume(settingsKey)) {

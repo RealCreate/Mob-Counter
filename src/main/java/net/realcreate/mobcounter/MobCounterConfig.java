@@ -58,7 +58,8 @@ public final class MobCounterConfig {
 	public static final String DEFAULT_PROFILE = "Default";
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
 	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown",
-			"otherPanelChecked", "toggleKeyChecked", "keyCombos", "macros", "worldMacros");
+			"otherPanelChecked", "toggleKeyChecked", "keyCombos", "macros", "worldMacros",
+			"inventoryLayout");
 	public static final int[] XRAY_BOX_RANGES = {16, 24, 32, 48, 64};
 	public static final float[] FREECAM_SPEEDS = {0.25f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 5.0f};
 
@@ -215,6 +216,16 @@ public final class MobCounterConfig {
 	public boolean quickcraft = true;
 	/** Shulker boxes show their contents as a grid of items in the tooltip. */
 	public boolean shulkerPreview = true;
+	/** Sort buttons above chests and your inventory; sort order ({@link InventoryTools#ORDER_TYPE}...); sort the hotbar too. */
+	public boolean sortButtons = true, sortHotbar = false;
+	public int sortOrder = InventoryTools.ORDER_TYPE;
+	/** Save layout / put back buttons in your inventory; use a similar item when the saved one is gone. */
+	public boolean layoutButtons = true, layoutSimilar = true;
+	/**
+	 * The saved inventory layout: inventory slot ("0"-"8" hotbar, "36"-"39" armour, "40" offhand) to item id.
+	 * Not part of profiles.
+	 */
+	public Map<String, String> inventoryLayout = new LinkedHashMap<>();
 	/** Text sent by each macro key: chat messages or /commands, several separated by ";;". Not part of profiles. */
 	public List<String> macros = new ArrayList<>();
 	/**
@@ -477,6 +488,9 @@ public final class MobCounterConfig {
 		mtWheelOrder = Math.clamp(mtWheelOrder, 0, 1);
 		mtScrollDirection = Math.clamp(mtScrollDirection, 0, 3);
 		mtScrollScaling = Math.clamp(mtScrollScaling, 0, 1);
+		sortOrder = Math.clamp(sortOrder, 0, 2);
+		if (inventoryLayout == null) inventoryLayout = new LinkedHashMap<>();
+		inventoryLayout.entrySet().removeIf(slot -> slot.getKey() == null || slot.getValue() == null || slot.getValue().isBlank());
 		if (macros == null) macros = new ArrayList<>();
 		macros.replaceAll(m -> m == null ? "" : m);
 		while (macros.size() < Macros.COUNT) macros.add("");
