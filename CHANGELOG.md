@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.11.3 – 8 December 2026
+
 ### Fixed
 - **Autoclicker** now works in **freecam**: it keeps attacking and using what your player was looking at when freecam started, while you fly the camera around. (Jump is skipped in freecam, as the jump key flies the camera up.)
 
