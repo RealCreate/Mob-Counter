@@ -10,6 +10,12 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Fixed
+- **Autoclicker** now really keeps attacking while a menu is open and when you tab out of the game. The game blocks attacks while any screen is open, so it didn't hit anything in the pause menu before.
+
+### Changed
+- **Keep going in menus** (was "Keep going in the pause menu") now covers every screen: the pause menu (also when you tab out), your inventory, chat and so on. Switch it off to make the autoclicker wait while a menu is open. In singleplayer the pause menu pauses the whole game; open the world to LAN to keep it going there.
+
 ## 1.11.1 – 8 December 2026
 
 ### Changed

@@ -279,7 +279,11 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			check(context.computeOnClient(mc -> mc.options.keyJump.isDown()), "autoclicker holds jump");
 			context.setScreen(() -> new net.minecraft.client.gui.screens.ChatScreen("", false));
 			context.waitTicks(3);
-			check(context.computeOnClient(mc -> !mc.options.keyJump.isDown()), "autoclicker lets go while chat is open");
+			check(context.computeOnClient(mc -> mc.options.keyJump.isDown()), "autoclicker keeps going while chat is open");
+			context.runOnClient(mc -> MobCounterConfig.get().autoclickBackground = false);
+			context.waitTicks(3);
+			check(context.computeOnClient(mc -> !mc.options.keyJump.isDown()), "with 'Keep going in menus' off it lets go in chat");
+			context.runOnClient(mc -> MobCounterConfig.get().autoclickBackground = true);
 			context.setScreen(() -> null);
 			context.waitTicks(3);
 			context.takeScreenshot("extra-11-autoclicker-hud");
@@ -299,6 +303,28 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				zombie.setCustomName(net.minecraft.network.chat.Component.literal("Bob"));
 				check(AutoClicker.isProtected(zombie), "autoclicker never hits named mobs");
 			});
+			// It keeps attacking while a menu is open (vanilla blocks attacks while any screen is open).
+			sp.getServer().runCommand("execute as @p at @p run summon pig ^ ^ ^2 {NoAI:1b,Silent:1b,Health:10f}");
+			context.waitTicks(3);
+			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ facing entity @e[type=pig,limit=1,sort=nearest] feet");
+			context.waitTicks(5);
+			context.runOnClient(mc -> {
+				MobCounterConfig cfg = MobCounterConfig.get();
+				cfg.autoclickAttack = true;
+				cfg.autoclickAttackMode = AutoClicker.SPAM;
+				cfg.autoclickAttackDelay = 10;
+				mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+				AutoClicker.toggle(mc);
+			});
+			context.waitTicks(30);
+			context.runOnClient(mc -> AutoClicker.stop(mc));
+			context.setScreen(() -> null);
+			float pigHealth = sp.getServer().computeOnServer(s -> {
+				var pigs = s.overworld().getEntities(net.minecraft.world.entity.EntityTypes.PIG, e -> true);
+				return pigs.isEmpty() ? 0f : pigs.get(0).getHealth();
+			});
+			check(pigHealth < 10f, "autoclicker hits while the inventory is open (pig health " + pigHealth + ")");
+			sp.getServer().runCommand("kill @e[type=pig]");
 			context.setScreen(() -> new AutoClickerScreen(null));
 			context.waitTicks(3);
 			context.takeScreenshot("extra-12-autoclicker-settings");

@@ -6,7 +6,6 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -29,8 +28,8 @@ import java.util.List;
  * stops it; it is always off after joining a world, so it never surprises you.
  *
  * <p>Extras over the original: it never hits players, pets, villagers, named mobs, iron golems you built or
- * armor stands; it stops before your tool or weapon breaks and (optionally) when your health is low; and it can
- * keep going while the pause menu is open (the game in the background), for AFK farms.
+ * named armour stands; it stops before your tool or weapon breaks and (optionally) when your health is low; and it
+ * can keep going while a menu is open or the game is in the background (tabbed out), for AFK farms.
  */
 public final class AutoClicker {
 	/** attack mode values: click every few ticks, click when the weapon is charged, or hold the button. */
@@ -49,6 +48,8 @@ public final class AutoClicker {
 	/** True while "hold attack" should keep mining / attacking (read by MinecraftMixin). */
 	private static boolean holdAttack;
 	private static boolean toolWarned;
+	/** The attack cooldown after a miss, kept by us while a screen is open (vanilla resets it there). */
+	private static int menuMissTime;
 
 	private AutoClicker() {}
 
@@ -105,15 +106,19 @@ public final class AutoClicker {
 			return;
 		}
 		var screen = client.gui.screen();
-		boolean background = screen instanceof PauseScreen && cfg.autoclickBackground;
-		if (screen != null && !background) {
-			// Chat, inventory...: wait until it closes.
+		if (screen != null && !cfg.autoclickBackground) {
+			// "Keep going in menus" is off: wait until the screen closes.
 			holdAttack = false;
 			release(client);
 			return;
 		}
 		if (player.isSpectator()) return;
 		MinecraftAccessor mc = (MinecraftAccessor) client;
+		if (screen != null) {
+			// While any screen is open (pause menu when tabbed out, inventory, chat...) vanilla blocks attacking
+			// by setting its "miss" cooldown to 10000 every tick. Use our own cooldown instead.
+			client.missTime = Math.max(0, menuMissTime - 1);
+		}
 
 		// ---- Attack
 		holdAttack = false;
@@ -121,7 +126,7 @@ public final class AutoClicker {
 			switch (cfg.autoclickAttackMode) {
 				case HOLD -> {
 					holdAttack = true;
-					// Vanilla only keeps mining while no screen is open; in the pause menu we do it ourselves.
+					// Vanilla only keeps mining while no screen is open; in a menu we do it ourselves.
 					if (screen != null) mc.mobcounter$continueAttack(true);
 				}
 				case CHARGED -> {
@@ -137,6 +142,8 @@ public final class AutoClicker {
 				}
 			}
 		}
+
+		menuMissTime = screen != null ? client.missTime : 0;
 
 		// ---- Use
 		if (cfg.autoclickUse) {
