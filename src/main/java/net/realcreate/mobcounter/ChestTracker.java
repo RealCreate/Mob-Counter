@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.stream.JsonWriter;
 import com.mojang.serialization.JsonOps;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -16,6 +17,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -34,10 +36,19 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -46,6 +57,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 /**
  * Remembers what is in the chests, barrels, shulker boxes and other containers you open, per world/server
@@ -69,13 +88,16 @@ public final class ChestTracker {
 		String blockId;
 		String title;
 		long updated;
-		List<ItemStack> items;
+		/** Never changed once the record exists (the list and its stacks): the save thread reads them too. */
+		final List<ItemStack> items;
+		/** The registries the items belong to, needed to write them (a proxy can send new ones on a server switch). */
+		final RegistryAccess registries;
 		/** Saved items this game can't read (kept unchanged in the file). */
 		List<JsonElement> unreadable = List.of();
 		/** How many checks in a row found the container missing (it is forgotten only after several). */
 		int missing, otherMissing;
 
-		Record(BlockPos pos, String dim, @Nullable BlockPos other, String blockId, String title, long updated, List<ItemStack> items) {
+		Record(BlockPos pos, String dim, @Nullable BlockPos other, String blockId, String title, long updated, List<ItemStack> items, RegistryAccess registries) {
 			this.pos = pos;
 			this.dim = dim;
 			this.other = other;
@@ -83,6 +105,7 @@ public final class ChestTracker {
 			this.title = title;
 			this.updated = updated;
 			this.items = items;
+			this.registries = registries;
 		}
 
 		public BlockPos pos() {
@@ -158,12 +181,13 @@ public final class ChestTracker {
 	/** One search result: an item, how many in total, and the containers holding it (nearest first). */
 	public record ItemHit(ItemStack item, int total, List<Record> chests, boolean insideShulker) {}
 
-	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+	private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 	private static final int FILE_VERSION = 1;
 	/** How long after right-clicking a block a container screen may open and still belong to it. */
 	private static final int OPEN_WINDOW_TICKS = 40;
 	private static final int CHECK_INTERVAL = 20;
-	private static final int SAVE_DELAY_TICKS = 100;
+	/** Changes are collected this long (30 s) before they are saved. */
+	private static final int SAVE_INTERVAL_TICKS = 600;
 
 	/** Dimension id -> (position -> record) for the current world. */
 	private static final Map<String, Map<Long, Record>> worlds = new HashMap<>();
@@ -247,10 +271,16 @@ public final class ChestTracker {
 			}
 			forgetMissing(client.level);
 		}
-		if (dirty && --saveCountdown <= 0) saveNow();
+		if (dirty && --saveCountdown <= 0 && !saving(loadedKey)) saveNow();
 	}
 
 	static void onDisconnect() {
+		Minecraft client = Minecraft.getInstance();
+		if (!client.isSameThread()) {
+			// A dropped connection can be reported on the network thread; the records belong to the game thread.
+			client.execute(ChestTracker::onDisconnect);
+			return;
+		}
 		saveNow();
 		worlds.clear();
 		loadedKey = null;
@@ -259,6 +289,13 @@ public final class ChestTracker {
 		openPos = null;
 		lastUsed = null;
 		changes++;
+	}
+
+	/** The game is closing: save, and wait until everything is on disk (the save thread ends with the game). */
+	static void onStopping() {
+		stopping = true;
+		saveNow();
+		flush();
 	}
 
 	// ---------------------------------------------------------------- the records
@@ -314,7 +351,7 @@ public final class ChestTracker {
 		if (other != null) map.remove(other.asLong());
 		String blockId = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
 		Record r = new Record(pos.immutable(), dimId(level), other == null ? null : other.immutable(), blockId, title,
-				System.currentTimeMillis(), new ArrayList<>(items));
+				System.currentTimeMillis(), List.copyOf(items), level.registryAccess());
 		map.put(pos.asLong(), r);
 		ChestHighlights.onOpened(r);
 		markDirty();
@@ -420,10 +457,12 @@ public final class ChestTracker {
 		markDirty();
 	}
 
-	private static void markDirty() {
+	static void markDirty() {
+		// The countdown isn't restarted by further changes, so a busy player's changes are saved too.
+		if (!dirty) saveCountdown = SAVE_INTERVAL_TICKS;
 		dirty = true;
-		saveCountdown = SAVE_DELAY_TICKS;
 		changes++;
+		if (stopping) saveNow();
 	}
 
 	// ---------------------------------------------------------------- search
@@ -562,6 +601,11 @@ public final class ChestTracker {
 	}
 
 	static Path file(String key) {
+		return folder().resolve(key + ".json.gz");
+	}
+
+	/** Where versions up to 1.12.0 kept it (not compressed). Moved to the backups once saved in the new file. */
+	static Path oldFile(String key) {
 		return folder().resolve(key + ".json");
 	}
 
@@ -570,75 +614,183 @@ public final class ChestTracker {
 		return folder().resolve("backups").resolve(key);
 	}
 
-	private static final int BACKUPS_KEPT = 7;
+	private static final int BACKUPS_KEPT = 5;
 
-	static void saveNow() {
-		if (!dirty || loadedKey == null) return;
-		Minecraft client = Minecraft.getInstance();
-		if (client.level == null) return;
-		Path file = file(loadedKey);
-		try {
-			write(file, worlds, RegistryOps.create(JsonOps.INSTANCE, client.level.registryAccess()));
-			dirty = false;
-		} catch (IOException e) {
-			MobCounterClient.LOGGER.warn("Could not save chest tracker data to {}", file, e);
-			saveCountdown = SAVE_DELAY_TICKS * 6;
+	/**
+	 * Does all the writing, one job at a time and in order, so the game never waits for the disk. It only gets
+	 * {@link Saved} copies, never the records themselves.
+	 */
+	static final ExecutorService SAVER = Executors.newSingleThreadExecutor(job -> {
+		Thread t = new Thread(job, "MobCounter chest saver");
+		t.setDaemon(true);
+		t.setPriority(Thread.NORM_PRIORITY - 1);
+		return t;
+	});
+	/** The last save handed to {@link #SAVER} for each world. */
+	private static final Map<String, Future<?>> saves = new HashMap<>();
+	private static boolean stopping;
+	/** The loaded world came from an old uncompressed file, which goes to the backups after the next save. */
+	private static boolean migrating;
+
+	/** What the save thread gets of a record: the parts that can change are copied, the item list never changes. */
+	private record Saved(BlockPos pos, @Nullable BlockPos other, String blockId, String title, long updated,
+			List<ItemStack> items, List<JsonElement> unreadable, RegistryAccess registries) {
+		Saved(Record r) {
+			this(r.pos, r.other, r.blockId, r.title, r.updated, r.items, r.unreadable, r.registries);
 		}
 	}
 
-	private static void write(Path file, Map<String, Map<Long, Record>> data, RegistryOps<JsonElement> ops) throws IOException {
-		JsonObject root = new JsonObject();
-		root.addProperty("version", FILE_VERSION);
-		JsonObject dims = new JsonObject();
-		data.forEach((dim, map) -> {
-			JsonArray list = new JsonArray();
-			for (Record r : map.values()) {
-				JsonObject o = new JsonObject();
-				o.add("pos", posJson(r.pos));
-				if (r.other != null) o.add("other", posJson(r.other));
-				o.addProperty("block", r.blockId);
-				o.addProperty("title", r.title);
-				o.addProperty("updated", r.updated);
-				JsonArray items = new JsonArray();
-				for (ItemStack s : r.items) {
-					ItemStack.CODEC.encodeStart(ops, s).result().ifPresent(items::add);
-				}
-				// Items this game couldn't read (e.g. from a datapack or mod of another server) are kept as they were.
-				for (JsonElement raw : r.unreadable) items.add(raw);
-				o.add("items", items);
-				list.add(o);
-			}
-			dims.add(dim, list);
+	/** Hands the current records to the save thread, if they changed. Doesn't wait for the file to be written. */
+	static void saveNow() {
+		if (!dirty || loadedKey == null) return;
+		String key = loadedKey;
+		boolean fromOldFile = migrating;
+		Map<String, List<Saved>> data = new LinkedHashMap<>();
+		worlds.forEach((dim, map) -> {
+			List<Saved> list = new ArrayList<>(map.size());
+			for (Record r : map.values()) list.add(new Saved(r));
+			data.put(dim, list);
 		});
-		root.add("dimensions", dims);
+		dirty = false;
+		saves.put(key, SAVER.submit(() -> save(key, data, fromOldFile)));
+		if (stopping) flush();
+	}
+
+	/** On the save thread. */
+	private static void save(String key, Map<String, List<Saved>> data, boolean fromOldFile) {
+		try {
+			write(file(key), data);
+		} catch (Throwable e) {
+			MobCounterClient.LOGGER.warn("Could not save chest tracker data to {}", file(key), e);
+			Minecraft.getInstance().execute(() -> {
+				if (!key.equals(loadedKey)) return;
+				dirty = true; // try again later
+				saveCountdown = SAVE_INTERVAL_TICKS;
+			});
+			return;
+		}
+		if (fromOldFile) retireOldFile(key);
+	}
+
+	private static boolean saving(String key) {
+		Future<?> save = saves.get(key);
+		return save != null && !save.isDone();
+	}
+
+	/** Waits for a save of this world that is still being written, so its file can be read. */
+	private static void waitForSave(String key) {
+		Future<?> save = saves.remove(key);
+		if (save != null) await(save);
+	}
+
+	/** Waits until everything handed to the save thread so far is done. */
+	static void flush() {
+		await(SAVER.submit(() -> {}));
+	}
+
+	private static void await(Future<?> job) {
+		try {
+			job.get(60, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		} catch (ExecutionException | TimeoutException e) {
+			MobCounterClient.LOGGER.warn("Chest tracker data was not saved in time", e);
+		}
+	}
+
+	/**
+	 * Writes compact, compressed JSON, one container at a time (so the whole text is never in memory). The file is
+	 * replaced only once the new one is completely on disk.
+	 */
+	private static void write(Path file, Map<String, List<Saved>> data) throws IOException {
 		Files.createDirectories(file.getParent());
 		Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-		Files.writeString(tmp, GSON.toJson(root));
+		try (FileChannel channel = FileChannel.open(tmp, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+				GZIPOutputStream gzip = new GZIPOutputStream(Channels.newOutputStream(channel), 1 << 16);
+				JsonWriter out = GSON.newJsonWriter(new BufferedWriter(new OutputStreamWriter(gzip, StandardCharsets.UTF_8), 1 << 16))) {
+			RegistryAccess registries = null;
+			RegistryOps<JsonElement> ops = null;
+			out.beginObject();
+			out.name("version").value(FILE_VERSION);
+			out.name("dimensions").beginObject();
+			for (var dim : data.entrySet()) {
+				out.name(dim.getKey()).beginArray();
+				for (Saved r : dim.getValue()) {
+					if (ops == null || r.registries != registries) {
+						registries = r.registries;
+						ops = RegistryOps.create(JsonOps.INSTANCE, registries);
+					}
+					GSON.toJson(json(r, ops), out);
+				}
+				out.endArray();
+			}
+			out.endObject();
+			out.endObject();
+			out.flush();
+			gzip.finish();
+			channel.force(true);
+		}
 		Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+	}
+
+	private static JsonObject json(Saved r, RegistryOps<JsonElement> ops) {
+		JsonObject o = new JsonObject();
+		o.add("pos", posJson(r.pos));
+		if (r.other != null) o.add("other", posJson(r.other));
+		o.addProperty("block", r.blockId);
+		o.addProperty("title", r.title);
+		o.addProperty("updated", r.updated);
+		JsonArray items = new JsonArray();
+		for (ItemStack s : r.items) {
+			ItemStack.CODEC.encodeStart(ops, s).result().ifPresent(items::add);
+		}
+		// Items this game couldn't read (e.g. from a datapack or mod of another server) are kept as they were.
+		for (JsonElement raw : r.unreadable) items.add(raw);
+		o.add("items", items);
+		return o;
 	}
 
 	static void load(Minecraft client, String key) {
 		worlds.clear();
 		loadedKey = key;
 		dirty = false;
+		migrating = false;
 		changes++;
 		legacy = null;
 		legacyChecked = false;
-		Path file = file(key);
-		if (!Files.exists(file) || client.level == null) return;
-		backup(key, file);
-		Map<String, Map<Long, Record>> data = read(file, RegistryOps.create(JsonOps.INSTANCE, client.level.registryAccess()));
-		if (data != null) worlds.putAll(data);
+		if (client.level == null) return;
+		waitForSave(key);
+		RegistryAccess registries = client.level.registryAccess();
+		Path file = file(key), old = oldFile(key);
+		if (Files.exists(file)) {
+			SAVER.execute(() -> backup(key));
+			Map<String, Map<Long, Record>> data = read(file, registries);
+			if (data != null) worlds.putAll(data);
+		}
+		if (Files.exists(old)) {
+			// Normally there is only one of the two files. With both (e.g. after going back to an older version of
+			// the mod for a while), the most recently checked containers win.
+			Map<String, Map<Long, Record>> data = read(old, registries);
+			if (data != null) {
+				merge(data);
+				migrating = true;
+				markDirty();
+				saveNow();
+			}
+		}
 	}
 
 	/**
 	 * Reads a database file, or returns null if it can't be read at all. A file that can't be read is kept
 	 * as "*.broken" (the next save would otherwise replace it).
 	 */
-	static @Nullable Map<String, Map<Long, Record>> read(Path file, RegistryOps<JsonElement> ops) {
+	static @Nullable Map<String, Map<Long, Record>> read(Path file, RegistryAccess registries) {
+		RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, registries);
 		Map<String, Map<Long, Record>> data = new HashMap<>();
-		try {
-			JsonObject root = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+		try (InputStream in = Files.newInputStream(file);
+				BufferedReader text = new BufferedReader(new InputStreamReader(
+						file.toString().endsWith(".gz") ? new GZIPInputStream(in, 1 << 16) : in, StandardCharsets.UTF_8), 1 << 16)) {
+			JsonObject root = JsonParser.parseReader(text).getAsJsonObject();
 			JsonObject dims = root.getAsJsonObject("dimensions");
 			for (String dim : dims.keySet()) {
 				Map<Long, Record> map = new LinkedHashMap<>();
@@ -655,7 +807,7 @@ public final class ChestTracker {
 							else unreadable.add(i);
 						}
 						Record r = new Record(pos, dim, other, o.get("block").getAsString(),
-								o.has("title") ? o.get("title").getAsString() : "", o.get("updated").getAsLong(), items);
+								o.has("title") ? o.get("title").getAsString() : "", o.get("updated").getAsLong(), List.copyOf(items), registries);
 						r.unreadable = unreadable;
 						map.put(pos.asLong(), r);
 					} catch (RuntimeException bad) {
@@ -675,20 +827,50 @@ public final class ChestTracker {
 		}
 	}
 
-	/** Copies the file to backups/<key>/<date>.json once a day, keeping the newest few. */
-	private static void backup(String key, Path file) {
+	private static final java.util.regex.Pattern BACKUP_NAME = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}\\.json(\\.gz)?");
+
+	/** Copies the file to backups/<key>/<date>.json.gz once a day, keeping the newest few. On the save thread. */
+	private static void backup(String key) {
 		try {
 			Path dir = backupFolder(key);
 			Files.createDirectories(dir);
-			Path today = dir.resolve(java.time.LocalDate.now() + ".json");
-			if (!Files.exists(today)) Files.copy(file, today);
-			try (var list = Files.list(dir)) {
-				List<Path> old = list.filter(f -> f.getFileName().toString().endsWith(".json")).sorted(Comparator.reverseOrder()).toList();
-				for (int i = BACKUPS_KEPT; i < old.size(); i++) Files.deleteIfExists(old.get(i));
+			Path today = dir.resolve(java.time.LocalDate.now() + ".json.gz");
+			if (!Files.exists(today)) {
+				Path tmp = dir.resolve(today.getFileName() + ".tmp");
+				Files.copy(file(key), tmp, StandardCopyOption.REPLACE_EXISTING);
+				Files.move(tmp, today, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 			}
+			deleteOldBackups(dir);
 		} catch (IOException e) {
-			MobCounterClient.LOGGER.warn("Could not back up {}", file, e);
+			MobCounterClient.LOGGER.warn("Could not back up {}", file(key), e);
 		}
+	}
+
+	/** The old uncompressed file is saved in the new format now: keep it as today's backup. On the save thread. */
+	private static void retireOldFile(String key) {
+		try {
+			if (!Files.exists(oldFile(key))) return;
+			Path dir = backupFolder(key);
+			Files.createDirectories(dir);
+			Files.move(oldFile(key), dir.resolve(java.time.LocalDate.now() + ".json"), StandardCopyOption.REPLACE_EXISTING);
+			deleteOldBackups(dir);
+		} catch (IOException e) {
+			MobCounterClient.LOGGER.warn("Could not move {} to the backups", oldFile(key), e);
+		}
+	}
+
+	/** Keeps the backups of the newest {@link #BACKUPS_KEPT} days. */
+	private static void deleteOldBackups(Path dir) throws IOException {
+		List<Path> backups;
+		try (var list = Files.list(dir)) {
+			backups = list.filter(f -> BACKUP_NAME.matcher(f.getFileName().toString()).matches()).toList();
+		}
+		List<String> days = backups.stream().map(ChestTracker::backupDay).distinct().sorted(Comparator.reverseOrder()).limit(BACKUPS_KEPT).toList();
+		for (Path f : backups) if (!days.contains(backupDay(f))) Files.deleteIfExists(f);
+	}
+
+	private static String backupDay(Path backup) {
+		return backup.getFileName().toString().substring(0, 10);
 	}
 
 	// ---------------------------------------------------------------- lists from older versions (by address)
@@ -714,7 +896,7 @@ public final class ChestTracker {
 		try (var list = Files.list(folder())) {
 			return list.filter(f -> {
 				String n = f.getFileName().toString();
-				return n.startsWith("mp_") && n.startsWith(WORLD_PREFIX) != bySeed && n.endsWith(".json");
+				return n.startsWith("mp_") && n.startsWith(WORLD_PREFIX) != bySeed && (n.endsWith(".json") || n.endsWith(".json.gz"));
 			}).sorted().toList();
 		} catch (IOException e) {
 			return List.of();
@@ -732,11 +914,13 @@ public final class ChestTracker {
 	private static void loadLegacy(ClientLevel level) {
 		if (legacy != null) return;
 		legacy = new LinkedHashMap<>();
-		RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, level.registryAccess());
 		Map<String, List<String>> imported = readImported();
 		for (Path f : legacyFiles()) {
-			if (imported.getOrDefault(f.getFileName().toString(), List.of()).contains(loadedKey)) continue;
-			Map<String, Map<Long, Record>> data = read(f, ops);
+			String name = importedName(f);
+			if (imported.getOrDefault(name, List.of()).contains(loadedKey)) continue;
+			waitForSave(name.substring(0, name.length() - ".json".length()));
+			if (!Files.exists(f)) continue; // that save moved it to the backups; its new file is in the list or read next time
+			Map<String, Map<Long, Record>> data = read(f, level.registryAccess());
 			if (data != null) legacy.put(f, data);
 		}
 	}
@@ -796,6 +980,12 @@ public final class ChestTracker {
 		return folder().resolve("imported.json");
 	}
 
+	/** A list's name in imported.json: always "<key>.json", so lists imported before they were compressed still count. */
+	private static String importedName(Path f) {
+		String name = f.getFileName().toString();
+		return name.endsWith(".gz") ? name.substring(0, name.length() - ".gz".length()) : name;
+	}
+
 	private static Map<String, List<String>> readImported() {
 		Map<String, List<String>> out = new HashMap<>();
 		try {
@@ -814,7 +1004,7 @@ public final class ChestTracker {
 
 	private static void markImported(Path f) {
 		Map<String, List<String>> imported = readImported();
-		List<String> keys = imported.computeIfAbsent(f.getFileName().toString(), k -> new ArrayList<>());
+		List<String> keys = imported.computeIfAbsent(importedName(f), k -> new ArrayList<>());
 		if (!keys.contains(loadedKey)) keys.add(loadedKey);
 		JsonObject o = new JsonObject();
 		imported.forEach((k, v) -> {

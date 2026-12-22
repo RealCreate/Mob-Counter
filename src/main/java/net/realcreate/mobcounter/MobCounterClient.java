@@ -3,6 +3,7 @@ package net.realcreate.mobcounter;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -111,6 +112,7 @@ public class MobCounterClient implements ClientModInitializer {
 			AutoClicker.stop(client);
 			Xray.clear();
 		});
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChestTracker.onStopping());
 	}
 
 	/** A key with no default key; the player can set one in the settings or in Controls. */
