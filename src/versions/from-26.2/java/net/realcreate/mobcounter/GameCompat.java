@@ -8,14 +8,16 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.pig.Pig;
 import org.jspecify.annotations.Nullable;
 
 /** Game code that changed in 26.2: there is one of these for 26.1 and one for 26.2 and newer. */
 public final class GameCompat {
-	public static final EntityType<?> ZOMBIE = EntityTypes.ZOMBIE, SKELETON = EntityTypes.SKELETON, SQUID = EntityTypes.SQUID,
-			VILLAGER = EntityTypes.VILLAGER, ARMOR_STAND = EntityTypes.ARMOR_STAND;
+	public static final EntityType<? extends Mob> ZOMBIE = EntityTypes.ZOMBIE, SKELETON = EntityTypes.SKELETON, SQUID = EntityTypes.SQUID,
+			VILLAGER = EntityTypes.VILLAGER;
+	public static final EntityType<?> ARMOR_STAND = EntityTypes.ARMOR_STAND;
 	public static final EntityType<Cow> COW = EntityTypes.COW;
 	public static final EntityType<Pig> PIG = EntityTypes.PIG;
 

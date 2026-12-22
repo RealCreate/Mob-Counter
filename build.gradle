@@ -2,12 +2,13 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-// Pass -Ptarget=<minecraft version> to compile against another version than the default one.
-// The versions of everything else for each Minecraft version are in gradle.properties, as <name>_<minecraft version>.
+// Pass -Ptarget=<minecraft version> to compile against another version than the default one, e.g. -Ptarget=26.4.1.
 def mcVersion = project.findProperty("target") ?: project.minecraft_version
+// The versions of everything else are in gradle.properties, as <name>_26.4 (also used for 26.4.1 and so on).
+def mcMain = mcVersion.tokenize(".").take(2).join(".")
 def forTarget = { String name ->
-	def value = project.findProperty("${name}_${mcVersion}")
-	if (value == null) throw new GradleException("No ${name}_${mcVersion} in gradle.properties: Minecraft ${mcVersion} is not set up as a target.")
+	def value = project.findProperty("${name}_${mcMain}")
+	if (value == null) throw new GradleException("No ${name}_${mcMain} in gradle.properties: Minecraft ${mcVersion} is not set up as a target.")
 	value
 }
 def fabricApiVersion = forTarget("fabric_api_version")

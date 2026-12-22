@@ -1,32 +1,30 @@
 name: Compatibility
 
-# Compiles the mod against each Minecraft 26.x version.
+# Builds the three jars (26.1, 26.2 + 26.3, 26.4) and runs the in-game tests with them on every Minecraft 26.x
+# version they are for. The release workflow uses this too.
 on:
   push:
     branches: ['claude/**']
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Mod version to build'
+        type: string
+        required: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: compat-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  versions:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          curl -s https://piston-meta.mojang.com/mc/game/version_manifest_v2.json | jq -r '.latest, (.versions[]|select(.id|startswith("26"))|.id+" "+.type+" "+.releaseTime)' | grep -v snapshot-
-          for m in net/fabricmc/fabric-api/fabric-api net/fabricmc/fabric-loader net/fabricmc/fabric-loom; do echo "== $m"; curl -s https://maven.fabricmc.net/$m/maven-metadata.xml | grep -o '<version>[^<]*' | tail -60; done
-          for p in modmenu xaeros-minimap xaeros-world-map; do echo "== $p"; curl -s "https://api.modrinth.com/v2/project/$p/version?loaders=%5B%22fabric%22%5D" | jq -r '.[:40][]|.version_number+"  "+.version_type+"  "+(.game_versions|join(","))'; done
-
-  compile:
+  build:
+    name: Build for ${{ matrix.minecraft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        minecraft: ['26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1']
+        # The version each jar is compiled against.
+        minecraft: ['26.1.2', '26.2', '26.4.1']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -34,13 +32,56 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - name: Compile
+      - name: Build
         run: |
-          MC=${{ matrix.minecraft }}
-          latest() { curl -s -G "https://api.modrinth.com/v2/project/$1/version" --data-urlencode 'loaders=["fabric"]' --data-urlencode "game_versions=[\"$MC\"]" | jq -r '.[0].version_number'; }
-          ARGS=()
-          if ! grep -q "^fabric_api_version_$MC=" gradle.properties; then
-            ARGS=("-Pfabric_api_version_$MC=$(latest fabric-api)" "-Pmodmenu_version_$MC=$(latest modmenu | sed 's/^v//')" "-Pxaero_minimap_version_$MC=$(latest xaeros-minimap)" "-Pxaero_worldmap_version_$MC=$(latest xaeros-world-map)")
-          fi
-          echo "${ARGS[@]}"
-          ./gradlew build --continue -Ptarget=$MC "${ARGS[@]}"
+          ./gradlew build -Ptarget=${{ matrix.minecraft }} -Pversion=${{ inputs.version || '0.0.0-test' }}
+          mkdir dist
+          cp build/libs/mob-counter-*-mc*.jar dist/
+          ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jar-${{ matrix.minecraft }}
+          path: dist/
+
+  # The exact jars that get released, running on every version they are for. The tests start the real game
+  # headless: Xvfb for the window, and Vulkan drivers because 26.3 and newer can't open an OpenGL window on Xvfb.
+  test:
+    name: In-game test on ${{ matrix.minecraft }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { minecraft: '26.1', jar: '26.1.2' }
+          - { minecraft: '26.1.1', jar: '26.1.2' }
+          - { minecraft: '26.1.2', jar: '26.1.2' }
+          - { minecraft: '26.2', jar: '26.2' }
+          - { minecraft: '26.3', jar: '26.2' }
+          - { minecraft: '26.4', jar: '26.4.1' }
+          - { minecraft: '26.4.1', jar: '26.4.1' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: jar-${{ matrix.jar }}
+          path: dist
+      - name: Install packages for the in-game tests
+        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
+      - name: In-game test
+        run: ./gradlew runProductionClientGameTest -Ptarget=${{ matrix.minecraft }} -PmodJar=$(ls $PWD/dist/*.jar)
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.minecraft }}
+          path: |
+            run/screenshots/
+            run/logs/latest.log
+            run/crash-reports/
+          if-no-files-found: ignore

@@ -4,6 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
@@ -65,6 +66,11 @@ public final class MouseTweaks {
 
 	private static boolean shift() {
 		return Minecraft.getInstance().hasShiftDown();
+	}
+
+	/** The button as inventory clicks count them, the same in every version: 0 left, 1 right, -1 any other. */
+	public static int slotButton(MouseButtonEvent event) {
+		return Ui.isLeftClick(event) ? 0 : Ui.isRightClick(event) ? 1 : -1;
 	}
 
 	/** Mouse button pressed. True = handled here (vanilla doesn't see it). */

@@ -5,7 +5,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.realcreate.mobcounter.InventoryTools;
 import net.realcreate.mobcounter.MouseTweaks;
-import net.realcreate.mobcounter.Ui;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,11 +21,11 @@ public abstract class AbstractContainerScreenMixin {
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$mtClick(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
 		// The sort / layout buttons first (see InventoryTools).
-		if (InventoryTools.onClick(self(), event.x(), event.y(), Ui.slotButton(event))) {
+		if (InventoryTools.onClick(self(), event.x(), event.y(), MouseTweaks.slotButton(event))) {
 			cir.setReturnValue(true);
 			return;
 		}
-		if (MouseTweaks.onClick(self(), event.x(), event.y(), Ui.slotButton(event))) cir.setReturnValue(true);
+		if (MouseTweaks.onClick(self(), event.x(), event.y(), MouseTweaks.slotButton(event))) cir.setReturnValue(true);
 	}
 
 	@Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
@@ -36,7 +35,7 @@ public abstract class AbstractContainerScreenMixin {
 
 	@Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$mtRelease(MouseButtonEvent event, CallbackInfoReturnable<Boolean> cir) {
-		if (MouseTweaks.onRelease(self(), Ui.slotButton(event))) cir.setReturnValue(true);
+		if (MouseTweaks.onRelease(self(), MouseTweaks.slotButton(event))) cir.setReturnValue(true);
 	}
 
 	@Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)

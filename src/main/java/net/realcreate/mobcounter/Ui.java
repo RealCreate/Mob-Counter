@@ -60,11 +60,6 @@ final class Ui {
 		return event.button() == InputConstants.getKey("key.mouse.right").getValue();
 	}
 
-	/** The button as inventory clicks count them, the same in every version: 0 left, 1 right, -1 any other. */
-	public static int slotButton(MouseButtonEvent event) {
-		return isLeftClick(event) ? 0 : isRightClick(event) ? 1 : -1;
-	}
-
 	/** Names of the other keybinds that use the same key, e.g. ["Open Map"]. */
 	static List<Component> conflicts(KeyMapping key) {
 		List<Component> names = new ArrayList<>();
