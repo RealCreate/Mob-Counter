@@ -16,7 +16,7 @@ import java.util.List;
  * Lets the player drag the mob counter box and the info panel anywhere on screen. Click one to select it;
  * arrow keys nudge the selected one by one pixel.
  */
-public class HudPositionScreen extends Screen {
+public class HudPositionScreen extends ModScreen {
 	private static final int OUTLINE = 0xFFFFFF55;
 	private static final int OUTLINE_OTHER = 0x80FFFFFF;
 
@@ -102,20 +102,20 @@ public class HudPositionScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	protected void drawBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		// Keep the game visible (no blur) so the box can be lined up with the rest of the HUD.
 		if (this.minecraft.level == null) {
-			super.extractBackground(graphics, mouseX, mouseY, partialTick);
+			super.drawBackground(graphics, mouseX, mouseY, partialTick);
 		} else {
 			graphics.fill(0, 0, this.width, this.height, 0x30000000);
 		}
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		layout = currentLayout();
 		placeControls();
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 
 		int hintY = boxIsLow() ? 8 : this.height - 56;
 		int hintW = Math.max(this.font.width(Component.translatable("mobcounter.position.hint")),
@@ -222,6 +222,6 @@ public class HudPositionScreen extends Screen {
 	@Override
 	public void onClose() {
 		MobCounterConfig.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

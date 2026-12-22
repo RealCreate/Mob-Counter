@@ -35,7 +35,7 @@ import java.util.Locale;
  * The grid and list scroll with the mouse wheel, by dragging the scrollbar, or by holding the mouse button on
  * the items and moving the mouse up or down (a click without moving still picks the item).
  */
-public class ChestSearchScreen extends Screen {
+public class ChestSearchScreen extends ModScreen {
 	static final int TAB_ITEMS = 0, TAB_CONTAINERS = 1, TAB_SETTINGS = 2;
 	private static final int SCROLLBAR_W = 5;
 	/** How far (in GUI pixels) the mouse must move while held on the items before it scrolls instead of clicking. */
@@ -174,7 +174,7 @@ public class ChestSearchScreen extends Screen {
 				}));
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.colour")
 								.append(" ").append(SettingsScreen.swatchText(cfg.chestHighlightColor)),
-						b -> this.minecraft.gui.setScreen(new ColourPickerScreen(this,
+						b -> GameCompat.setScreen(new ColourPickerScreen(this,
 								Component.translatable("mobcounter.colour.title", Component.translatable("mobcounter.chests.colour")),
 								cfg.chestHighlightColor, Component.translatable("mobcounter.colour.default"),
 								Component.translatable("mobcounter.colour.default_tip"), colour -> {
@@ -356,7 +356,7 @@ public class ChestSearchScreen extends Screen {
 			entries.add(new ChestHighlights.Entry(r, (n > 0 ? n + "× " : "") + name));
 		}
 		ChestHighlights.show(this.minecraft, entries, hit.item());
-		this.minecraft.gui.setScreen(null);
+		GameCompat.setScreen(null);
 		if (elsewhere != null && this.minecraft.player != null) {
 			this.minecraft.player.sendOverlayMessage(entries.isEmpty()
 					? Component.translatable("mobcounter.chests.only_in", hit.item().getHoverName(),
@@ -366,7 +366,7 @@ public class ChestSearchScreen extends Screen {
 	}
 
 	private void pickContainer(ChestTracker.Record r) {
-		this.minecraft.gui.setScreen(null);
+		GameCompat.setScreen(null);
 		if (!here(r)) {
 			if (this.minecraft.player != null) {
 				this.minecraft.player.sendOverlayMessage(Component.translatable("mobcounter.chests.container_in",
@@ -423,9 +423,9 @@ public class ChestSearchScreen extends Screen {
 	}
 
 	private void confirmForget() {
-		this.minecraft.gui.setScreen(new ConfirmScreen(yes -> {
+		GameCompat.setScreen(new ConfirmScreen(yes -> {
 			if (yes) ChestTracker.forgetAll();
-			this.minecraft.gui.setScreen(this);
+			GameCompat.setScreen(this);
 		}, Component.translatable("mobcounter.chests.forget.title"), Component.translatable("mobcounter.chests.forget.message")));
 	}
 
@@ -566,8 +566,8 @@ public class ChestSearchScreen extends Screen {
 	// ---------------------------------------------------------------- drawing
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, keys.isListening() ? keys.listeningTitle() : this.title,
 				this.width / 2, 6, keys.isListening() ? 0xFFFFFF55 : Ui.WHITE);
 		Component sub = !MobCounterConfig.get().chestTracker
@@ -746,6 +746,6 @@ public class ChestSearchScreen extends Screen {
 	@Override
 	public void onClose() {
 		this.minecraft.options.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

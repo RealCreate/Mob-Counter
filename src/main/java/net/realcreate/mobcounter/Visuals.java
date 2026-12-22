@@ -26,7 +26,7 @@ public final class Visuals {
 	/** Whether the fog the camera is in right now should be cleared. */
 	public static boolean clearFog(Camera camera) {
 		MobCounterConfig cfg = MobCounterConfig.get();
-		FogType type = camera.getFluidInCamera();
+		FogType type = UiCompat.fluidInCamera(camera);
 		if (type == FogType.WATER) return cfg.clearWater;
 		if (type == FogType.LAVA) return cfg.clearLava;
 		if (type == FogType.POWDER_SNOW) return cfg.clearPowderSnow;

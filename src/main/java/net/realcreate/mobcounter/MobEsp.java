@@ -96,10 +96,10 @@ public final class MobEsp {
 		MobCounterConfig cfg = MobCounterConfig.get();
 		Minecraft client = Minecraft.getInstance();
 		if (!cfg.espEnabled || (!cfg.espTracers && !cfg.espBoxes) || client.player == null
-				|| client.gui.hud.isHidden() || targets.isEmpty()) {
+				|| GameCompat.hudHidden() || targets.isEmpty()) {
 			return;
 		}
-		Projector projector = new Projector(client.gameRenderer.mainCamera(), graphics.guiWidth(), graphics.guiHeight(),
+		Projector projector = new Projector(GameCompat.camera(), graphics.guiWidth(), graphics.guiHeight(),
 				hasWorldProjection() ? worldProjection : null);
 		float partialTick = delta.getGameTimeDeltaPartialTick(false);
 		float cx = graphics.guiWidth() / 2.0f;
@@ -171,7 +171,7 @@ public final class MobEsp {
 
 	/** Projector for this frame (with camera shake when available). */
 	static Projector projector(Minecraft client, GuiGraphicsExtractor graphics) {
-		return new Projector(client.gameRenderer.mainCamera(), graphics.guiWidth(), graphics.guiHeight(),
+		return new Projector(GameCompat.camera(), graphics.guiWidth(), graphics.guiHeight(),
 				hasWorldProjection() ? worldProjection : null);
 	}
 

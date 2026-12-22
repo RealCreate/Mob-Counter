@@ -62,7 +62,7 @@ final class KeyBinder {
 
 	/** A small "?" button that explains how keys and combinations work. */
 	static Button helpButton(Screen screen, int x, int y, int size) {
-		return Button.builder(Component.literal("?"), b -> Minecraft.getInstance().gui.setScreen(new KeyHelpScreen(screen)))
+		return Button.builder(Component.literal("?"), b -> GameCompat.setScreen(new KeyHelpScreen(screen)))
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.keys.help.button")))
 				.bounds(x, y, size, size).build();
 	}
@@ -155,7 +155,7 @@ final class KeyBinder {
 			press(InputConstants.Type.MOUSE.getOrCreate(event.button()));
 			return true;
 		}
-		if (event.button() == 1) {
+		if (Ui.isRightClick(event)) {
 			for (Row row : rows) {
 				if (row.button().isMouseOver(event.x(), event.y()) && KeyCombos.toggleOrdered(row.key())) {
 					refresh();

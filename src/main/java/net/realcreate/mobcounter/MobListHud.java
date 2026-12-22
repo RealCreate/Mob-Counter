@@ -38,8 +38,8 @@ public final class MobListHud {
 	/** HUD callback. */
 	static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		Minecraft client = Minecraft.getInstance();
-		if (!MobCounterConfig.get().enabled || client.player == null || client.gui.hud.isHidden()
-				|| client.gui.screen() instanceof HudPositionScreen
+		if (!MobCounterConfig.get().enabled || client.player == null || GameCompat.hudHidden()
+				|| GameCompat.screen() instanceof HudPositionScreen
 				// The F3 screen fills the top corners with text; hide the box instead of drawing over it.
 				|| client.getDebugOverlay().showDebugScreen()) {
 			return;

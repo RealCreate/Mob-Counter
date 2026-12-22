@@ -15,6 +15,22 @@ def modMenuVersion = forTarget("modmenu_version")
 def xaeroMinimapVersion = forTarget("xaero_minimap_version")
 def xaeroWorldMapVersion = forTarget("xaero_worldmap_version")
 
+// One jar can't cover all of 26.x: 26.2 and 26.4 each changed code the mod builds on. The code that differs is in
+// src/versions, the rest (nearly everything) in src/main. Each jar works on a group of Minecraft versions:
+def mcMinor = mcVersion.tokenize(".")[1] as int
+def versionDirs = [mcMinor < 2 ? "only-26.1" : "from-26.2", mcMinor < 4 ? "until-26.3" : "from-26.4"]
+def jarGroup = mcMinor < 2 ? "26.1" : mcMinor < 4 ? "26.2-26.3" : "26.4"
+def minecraftRange = ["26.1": '"~26.1"', "26.2-26.3": '["~26.2", "~26.3"]', "26.4": '"~26.4"'][jarGroup]
+
+sourceSets {
+	main {
+		versionDirs.each {
+			java.srcDir "src/versions/$it/java"
+			resources.srcDir "src/versions/$it/resources"
+		}
+	}
+}
+
 base {
 	archivesName = project.archives_base_name
 }
@@ -91,10 +107,12 @@ tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.Client
 
 processResources {
 	def version = project.version
+	def minecraft = minecraftRange
 	inputs.property "version", version
+	inputs.property "minecraft", minecraft
 
 	filesMatching("fabric.mod.json") {
-		expand "version": version
+		expand "version": version, "minecraft": minecraft
 	}
 }
 
@@ -110,6 +128,8 @@ java {
 }
 
 jar {
+	// e.g. mob-counter-1.12.0-mc26.4.jar
+	archiveClassifier = "mc" + jarGroup
 	def projectName = project.name
 	inputs.property "projectName", projectName
 

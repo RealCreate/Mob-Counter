@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 /** Settings for the info panel: on/off, mod name, size, what to do with boss bars, position and key. */
-public class InfoSettingsScreen extends Screen {
+public class InfoSettingsScreen extends ModScreen {
 	private final @Nullable Screen parent;
 	private final KeyBinder keys = new KeyBinder();
 	/** While the mouse is on the Size slider (or it is selected), a sample panel shows the size live. */
@@ -51,7 +51,7 @@ public class InfoSettingsScreen extends Screen {
 				}));
 		y += rowH;
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.info_settings.move"),
-						b -> this.minecraft.gui.setScreen(new HudPositionScreen(this, true)))
+						b -> GameCompat.setScreen(new HudPositionScreen(this, true)))
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.info_settings.move.tip")))
 				.bounds(x, y, w, bh).build());
 		y += rowH;
@@ -95,11 +95,11 @@ public class InfoSettingsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, keys.isListening() ? keys.listeningTitle() : this.title,
 				this.width / 2, 8, keys.isListening() ? 0xFFFFFF55 : Ui.WHITE);
-		if (sizeSlider != null && sizeSlider.isHoveredOrFocused() && !keys.isListening()) {
+		if (sizeSlider != null && UiCompat.isHighlighted(sizeSlider) && !keys.isListening()) {
 			InfoPanel.drawPreview(graphics, this.font, partialTick);
 		}
 	}
@@ -108,7 +108,7 @@ public class InfoSettingsScreen extends Screen {
 	public void onClose() {
 		MobCounterConfig.save();
 		this.minecraft.options.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 
 	/**

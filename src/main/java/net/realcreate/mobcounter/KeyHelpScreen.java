@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Explains how to set keys and key combinations ("Ctrl + B", "G → H"), with examples. */
-public class KeyHelpScreen extends Screen {
+public class KeyHelpScreen extends ModScreen {
 	private static final String[] SECTIONS = {"single", "combo", "order", "remove", "where"};
 
 	private final @Nullable Screen parent;
@@ -54,8 +54,8 @@ public class KeyHelpScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
 		int w = Math.min(320, this.width - 24);
 		int x = this.width / 2 - w / 2;
@@ -70,6 +70,6 @@ public class KeyHelpScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

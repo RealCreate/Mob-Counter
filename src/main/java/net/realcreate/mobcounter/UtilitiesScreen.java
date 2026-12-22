@@ -42,14 +42,14 @@ public class UtilitiesScreen extends RowsScreen {
 		key(MobCounterClient.autofishKey, "mobcounter.utils.autofish_key");
 		header("mobcounter.utils.autoclick_header");
 		key(MobCounterClient.autoclickKey, "mobcounter.utils.autoclick_key");
-		button("mobcounter.utils.autoclick", () -> this.minecraft.gui.setScreen(new AutoClickerScreen(this)));
+		button("mobcounter.utils.autoclick", () -> GameCompat.setScreen(new AutoClickerScreen(this)));
 		header("mobcounter.utils.inventory");
 		onOff("mobcounter.utils.quickcraft", cfg.quickcraft, v -> cfg.quickcraft = v);
 		onOff("mobcounter.utils.shulker", cfg.shulkerPreview, v -> cfg.shulkerPreview = v);
-		button("mobcounter.utils.mouse_tweaks", () -> this.minecraft.gui.setScreen(new MouseTweaksScreen(this)));
-		button("mobcounter.utils.inventory_tools", () -> this.minecraft.gui.setScreen(new InventoryToolsScreen(this)));
+		button("mobcounter.utils.mouse_tweaks", () -> GameCompat.setScreen(new MouseTweaksScreen(this)));
+		button("mobcounter.utils.inventory_tools", () -> GameCompat.setScreen(new InventoryToolsScreen(this)));
 		header("mobcounter.utils.macros_header");
-		button("mobcounter.utils.macros", () -> this.minecraft.gui.setScreen(new MacrosScreen(this)));
+		button("mobcounter.utils.macros", () -> GameCompat.setScreen(new MacrosScreen(this)));
 	}
 
 	private static String trim(float v) {

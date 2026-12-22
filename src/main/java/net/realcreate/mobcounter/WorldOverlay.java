@@ -28,7 +28,7 @@ final class WorldOverlay {
 		var xray = Xray.found();
 		if (!spots && marker == null && chests.isEmpty() && xray.isEmpty()) return;
 
-		try (var ignored = client.levelRenderer.collectPerFrameRenderThreadGizmos()) {
+		try (var ignored = GameCompat.gizmos()) {
 			if (spots) {
 				GizmoStyle always = GizmoStyle.strokeAndFill(ALWAYS_LINE, 1.0f, ALWAYS_FILL);
 				GizmoStyle night = GizmoStyle.strokeAndFill(NIGHT_LINE, 1.0f, NIGHT_FILL);

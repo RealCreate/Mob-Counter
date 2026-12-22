@@ -21,7 +21,7 @@ public class XraySettingsScreen extends RowsScreen {
 			cfg.xray = v;
 			Xray.changed();
 		});
-		button("mobcounter.xray.blocks", () -> this.minecraft.gui.setScreen(new XrayBlocksScreen(this)));
+		button("mobcounter.xray.blocks", () -> GameCompat.setScreen(new XrayBlocksScreen(this)));
 		header("mobcounter.xray.boxes_header");
 		onOffParent("mobcounter.xray.boxes", cfg.xrayBoxes, v -> {
 			cfg.xrayBoxes = v;

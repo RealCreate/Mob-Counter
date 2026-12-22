@@ -34,13 +34,13 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 	private static void open(ClientGameTestContext context, BlockPos pos) {
 		context.runOnClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
 				new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)));
-		context.waitFor(mc -> mc.gui.screen() instanceof AbstractContainerScreen<?>, 100);
+		context.waitFor(mc -> GameCompat.screen() instanceof AbstractContainerScreen<?>, 100);
 		context.waitTicks(5);
 	}
 
 	private static void close(ClientGameTestContext context) {
 		context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
-		context.waitFor(mc -> mc.gui.screen() == null, 100);
+		context.waitFor(mc -> GameCompat.screen() == null, 100);
 		context.waitTicks(2);
 	}
 
@@ -87,7 +87,7 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 			context.getInput().typeChars("iron");
 			context.waitTicks(3);
 			context.takeScreenshot("chest-03-search-iron");
-			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchAndPick("iron"));
+			context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).searchAndPick("iron"));
 			context.waitTicks(5);
 			check(context.computeOnClient(mc -> ChestHighlights.entries().size() == 2 && Marker.get() != null), "picking a result highlights both chests and points at the nearest");
 			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~-4 0 20");
@@ -130,7 +130,7 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 			// --- Searching for something inside a shulker box marks the shulker box ---
 			context.setScreen(() -> new ChestSearchScreen(null));
 			context.waitTicks(3);
-			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchAndPick("diamond"));
+			context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).searchAndPick("diamond"));
 			context.waitTicks(3);
 			open(context, single);
 			int shulkerMarked = context.computeOnClient(mc -> countMarkedSlots(mc));
@@ -190,21 +190,21 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 			context.setScreen(() -> new ChestSearchScreen(null));
 			context.waitTicks(3);
 			context.runOnClient(mc -> {
-				ChestSearchScreen screen = (ChestSearchScreen) mc.gui.screen();
+				ChestSearchScreen screen = (ChestSearchScreen) GameCompat.screen();
 				screen.showAllDimensions(true);
 			});
 			context.waitTicks(2);
-			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchFor(""));
+			context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).searchFor(""));
 			context.waitTicks(3);
-			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).showTab(1));
+			context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).showTab(1));
 			context.waitTicks(3);
 			context.takeScreenshot("chest-07-containers-all-dimensions-from-nether");
-			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).showTab(0));
+			context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).showTab(0));
 			context.waitTicks(3);
-			context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchAndPick("gold"));
+			context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).searchAndPick("gold"));
 			context.waitTicks(3);
 			context.takeScreenshot("chest-08-picked-item-in-other-dimension");
-			check(context.computeOnClient(mc -> ChestHighlights.entries().isEmpty() && mc.gui.screen() == null),
+			check(context.computeOnClient(mc -> ChestHighlights.entries().isEmpty() && GameCompat.screen() == null),
 					"picking an item that is only in another dimension highlights nothing here (and says where it is)");
 			context.runOnClient(mc -> ChestSearchScreen.resetForTest());
 			sp.getServer().runCommand("execute in minecraft:overworld run tp @p " + xyz(me) + " 0 30");
@@ -272,7 +272,7 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 
 	/** How many slots of the open container screen are marked as holding the searched item. */
 	private static int countMarkedSlots(Minecraft mc) {
-		if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return -1;
+		if (!(GameCompat.screen() instanceof AbstractContainerScreen<?> screen)) return -1;
 		int n = 0;
 		for (var slot : screen.getMenu().slots) if (ChestHighlights.slotMatches(slot)) n++;
 		return n;

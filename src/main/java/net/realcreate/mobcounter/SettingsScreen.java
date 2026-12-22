@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * The Mob Counter settings: display switches on the left, colours per mob type on the right, then one row of
  * buttons to the other screens (move, ESP, more features), the keybinds, and Reset/Done. Two columns that shrink to fit small windows, and a live preview of the counter when there is room beside them.
  */
-public class SettingsScreen extends Screen {
+public class SettingsScreen extends ModScreen {
 	private static final int MAX_COL_W = 160;
 	private static final int HEADER_H = 14;
 
@@ -128,12 +128,12 @@ public class SettingsScreen extends Screen {
 		int fullW = 2 * colW + gap;
 		int third = (fullW - 8) / 3;
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.move"),
-				b -> this.minecraft.gui.setScreen(new HudPositionScreen(this))).bounds(left, y, third, bh).build());
+				b -> GameCompat.setScreen(new HudPositionScreen(this))).bounds(left, y, third, bh).build());
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.esp",
 						cfg.espEnabled ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF),
-				b -> this.minecraft.gui.setScreen(new EspSettingsScreen(this))).bounds(left + third + 4, y, third, bh).build());
+				b -> GameCompat.setScreen(new EspSettingsScreen(this))).bounds(left + third + 4, y, third, bh).build());
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.settings.features"),
-				b -> this.minecraft.gui.setScreen(new FeaturesScreen(this, false))).bounds(left + fullW - third, y, third, bh)
+				b -> GameCompat.setScreen(new FeaturesScreen(this, false))).bounds(left + fullW - third, y, third, bh)
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.settings.features.tip"))).build());
 		y += rowH + 2;
 
@@ -164,7 +164,7 @@ public class SettingsScreen extends Screen {
 
 	/** Asks before resetting; nothing changes if the player says no. */
 	private void confirmReset() {
-		this.minecraft.gui.setScreen(new ConfirmScreen(yes -> {
+		GameCompat.setScreen(new ConfirmScreen(yes -> {
 			if (yes) {
 				MobCounterConfig.get().resetDisplay();
 				for (KeyMapping key : keys.keys()) key.setKey(key.getDefaultKey());
@@ -173,7 +173,7 @@ public class SettingsScreen extends Screen {
 				MobScanner.forceRescan();
 				changed();
 			}
-			this.minecraft.gui.setScreen(this);
+			GameCompat.setScreen(this);
 		}, Component.translatable("mobcounter.settings.reset_confirm.title"),
 				Component.translatable("mobcounter.settings.reset_confirm.message")));
 	}
@@ -188,7 +188,7 @@ public class SettingsScreen extends Screen {
 		box.setTooltip(Tooltip.create(Component.translatable("mobcounter.settings.hex_tip")));
 
 		Button swatch = Button.builder(swatchText(getter.get()), b ->
-				this.minecraft.gui.setScreen(new ColourPickerScreen(this,
+				GameCompat.setScreen(new ColourPickerScreen(this,
 						Component.translatable("mobcounter.colour.title", label), getter.get(), false,
 						colour -> {
 							if (colour != null) {
@@ -242,8 +242,8 @@ public class SettingsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		if (keys.isListening()) {
 			graphics.centeredText(this.font, keys.listeningTitle(), this.width / 2, 8, 0xFFFFFF55);
 		} else {
@@ -275,6 +275,6 @@ public class SettingsScreen extends Screen {
 	public void onClose() {
 		MobCounterConfig.save();
 		this.minecraft.options.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

@@ -14,7 +14,7 @@ import java.util.List;
  * Lag finder: the chunks with the most entities among the ones your game has loaded, with a "Mark" button
  * that draws a box and a tracer line to the chunk, and buttons to refresh and export.
  */
-public class LagFinderScreen extends Screen {
+public class LagFinderScreen extends ModScreen {
 	private static final int ROW_H = 22;
 	private static final int MAX_W = 420;
 
@@ -67,8 +67,8 @@ public class LagFinderScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
 		graphics.centeredText(this.font, Component.translatable("mobcounter.lag.summary", total, reports.size()),
 				this.width / 2, 22, Ui.GRAY);
@@ -101,6 +101,6 @@ public class LagFinderScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

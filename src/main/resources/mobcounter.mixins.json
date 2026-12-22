@@ -4,7 +4,6 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"AbstractContainerScreenMixin",
-		"BiomeManagerAccessor",
 		"BlitRenderStateMixin",
 		"BlockMixin",
 		"BlockStateBaseMixin",
@@ -21,7 +20,6 @@
 		"GuiRendererMixin",
 		"GuiTextRenderStateMixin",
 		"GameRendererMixin",
-		"HudMixin",
 		"ItemStackMixin",
 		"KeyMappingMixin",
 		"LightmapExtractorMixin",

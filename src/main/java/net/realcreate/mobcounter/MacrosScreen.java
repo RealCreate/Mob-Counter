@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  * world or server you are in (those win there; an empty one falls back to the all-worlds text). Shows as many
  * macros as fit, with page buttons on small windows.
  */
-public class MacrosScreen extends Screen {
+public class MacrosScreen extends ModScreen {
 	private final @Nullable Screen parent;
 	private final KeyBinder keys = new KeyBinder();
 	private int page, pages = 1, pageY;
@@ -136,8 +136,8 @@ public class MacrosScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		if (keys.isListening()) {
 			graphics.centeredText(this.font, keys.listeningTitle(), this.width / 2, 8, 0xFFFFFF55);
 		} else {
@@ -153,6 +153,6 @@ public class MacrosScreen extends Screen {
 	public void onClose() {
 		MobCounterConfig.save();
 		this.minecraft.options.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

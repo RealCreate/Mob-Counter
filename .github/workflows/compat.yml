@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        minecraft: ['26.1.2', '26.2', '26.4.1']
+        minecraft: ['26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', '26.4.1']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -43,16 +43,4 @@ jobs:
             ARGS=("-Pfabric_api_version_$MC=$(latest fabric-api)" "-Pmodmenu_version_$MC=$(latest modmenu | sed 's/^v//')" "-Pxaero_minimap_version_$MC=$(latest xaeros-minimap)" "-Pxaero_worldmap_version_$MC=$(latest xaeros-world-map)")
           fi
           echo "${ARGS[@]}"
-          ./gradlew compileJava compileGametestJava --continue -Ptarget=$MC "${ARGS[@]}"
-      # Temporary, while porting: method and field names of the classes the mod hooks into.
-      - name: Signatures
-        if: always()
-        run: |
-          MC=${{ matrix.minecraft }}
-          CP=$(find ~/.gradle .gradle -name "*.jar" \( -path "*$MC*" -o -name "fabric-rendering*" -o -name "fabric-key*" -o -name "fabric-screen*" \) | grep -v sources | tr '\n' ':')
-          set +e
-          for c in net.minecraft.network.protocol.game.{CommonPlayerSpawnInfo,ClientboundLoginPacket,ClientboundRespawnPacket} net.minecraft.client.renderer.RenderPipelines net.minecraft.client.gui.Gui net.minecraft.client.Options; do echo "@@@ $c"; javap -p -cp "$CP" "$c" 2>&1 | grep -iE 'seed|SpawnInfo|GUI_|hideGui|not found|hidden'; done
-          echo "@@@ forUI"; javap -p -c -cp "$CP" net.minecraft.client.resources.sounds.SimpleSoundInstance | grep -A22 'forUI('
-          echo "@@@ ctor"; javap -p -c -cp "$CP" net.minecraft.client.gui.components.inventory.SlotWidget 2>/dev/null | grep -A45 'SlotWidget(net' | cut -c1-140
-          echo "@@@ contents"; javap -p -c -cp "$CP" net.minecraft.client.gui.screens.inventory.AbstractContainerScreen | sed -n '/void extractContents/,/return/p' | grep -E 'Method|Field' | cut -c1-190
-          echo "@@@ cull"; javap -p -c -cp "$CP" net.minecraft.client.renderer.LevelRenderer | grep -E '^  [a-z].*\(|smartCull|isSpectator' | grep -B1 -E 'smartCull|isSpectator' | cut -c1-200
+          ./gradlew build --continue -Ptarget=$MC "${ARGS[@]}"

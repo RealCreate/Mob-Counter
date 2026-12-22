@@ -133,7 +133,7 @@ public final class KeyCombos {
 			downSince.clear();
 			return;
 		}
-		boolean free = client.gui.screen() == null && client.player != null;
+		boolean free = GameCompat.screen() == null && client.player != null;
 		if (!free) {
 			// Nothing fires behind a screen; keys still held when it closes must be let go first.
 			downSince.clear();

@@ -12,7 +12,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -28,7 +27,7 @@ import java.util.Optional;
  * ESP settings: on/off and style (outline, tracers, boxes), range and line width, which mob types get
  * ESP, and a searchable, scrolling list of every mob where each one can be switched on/off and given its own colour.
  */
-public class EspSettingsScreen extends Screen {
+public class EspSettingsScreen extends ModScreen {
 	private static final int MAX_WIDTH = 330;
 	private static final int ROW_H = 22;
 	private static final int LIST_ROW_H = 20;
@@ -63,7 +62,7 @@ public class EspSettingsScreen extends Screen {
 		if (catalogue == null || !language.equals(catalogueLanguage)) {
 			// Before any world is joined, spawn eggs can't be looked up yet: list every non-misc mob with a
 			// colour square instead, and build the full list again next time.
-			boolean eggsReady = Ui.spawnEgg(EntityTypes.ZOMBIE) != null;
+			boolean eggsReady = Ui.spawnEgg(GameCompat.ZOMBIE) != null;
 			List<MobEntry> list = new ArrayList<>();
 			for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
 				Optional<ItemStack> egg = eggsReady ? Ui.spawnEgg(type) : Optional.empty();
@@ -204,7 +203,7 @@ public class EspSettingsScreen extends Screen {
 			reset.active = cfg.mob(e.id()) != null;
 
 			Button swatch = Button.builder(SettingsScreen.swatchText(MobCounterConfig.formatColor(cfg.colorFor(e.id(), e.kind()))), b ->
-					this.minecraft.gui.setScreen(new ColourPickerScreen(this,
+					GameCompat.setScreen(new ColourPickerScreen(this,
 							Component.translatable("mobcounter.colour.title", e.name()),
 							MobCounterConfig.formatArgb(cfg.colorFor(e.id(), e.kind())), true,
 							colour -> {
@@ -306,8 +305,8 @@ public class EspSettingsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		MobCounterConfig cfg = MobCounterConfig.get();
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
 		graphics.text(this.font, Component.translatable("mobcounter.esp.mobs", filtered.size()), left, listTop - 15, Ui.HEADER, true);
@@ -348,6 +347,6 @@ public class EspSettingsScreen extends Screen {
 	public void onClose() {
 		MobCounterConfig.get().cleanMobs();
 		MobCounterConfig.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

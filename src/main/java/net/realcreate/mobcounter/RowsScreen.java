@@ -23,7 +23,7 @@ import java.util.function.Consumer;
  * otherwise two columns (split at a heading), with smaller rows on small windows. Subclasses only list
  * their rows in {@link #build()}. Used by the Visuals, X-ray and Utilities screens.
  */
-abstract class RowsScreen extends Screen {
+abstract class RowsScreen extends ModScreen {
 	private static final int HEADER_H = 14;
 
 	protected final @Nullable Screen parent;
@@ -225,8 +225,8 @@ abstract class RowsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		if (keys.isListening()) {
 			graphics.centeredText(this.font, keys.listeningTitle(), this.width / 2, 8, 0xFFFFFF55);
 		} else {
@@ -239,6 +239,6 @@ abstract class RowsScreen extends Screen {
 	public void onClose() {
 		MobCounterConfig.save();
 		this.minecraft.options.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

@@ -135,7 +135,7 @@ public final class Xray {
 		boolean on = MobCounterConfig.get().xray;
 		if (on || meshesHaveXray) {
 			meshesHaveXray = on;
-			if (client.level != null) client.levelExtractor.allChanged();
+			if (client.level != null) GameCompat.rebuildChunks();
 		}
 	}
 
@@ -184,7 +184,7 @@ public final class Xray {
 		if (builtFrom != cfg.xrayBlocks) {
 			// Another list (e.g. a profile was loaded): X-ray chunks have to be built again with it.
 			listChanged();
-			if (meshesHaveXray && client.level != null) client.levelExtractor.allChanged();
+			if (meshesHaveXray && client.level != null) GameCompat.rebuildChunks();
 		}
 		if (cfg.xray != meshesHaveXray) changed();
 		if (!cfg.xrayBoxes || client.player == null || client.level == null || blocks.isEmpty()) {

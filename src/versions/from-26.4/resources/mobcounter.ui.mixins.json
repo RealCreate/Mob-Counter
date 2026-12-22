@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "net.realcreate.mobcounter.versions.ui",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ContainerDrawMixin",
+		"ContainerSlotsAccessor",
+		"ContainerTooltipMixin",
+		"SlotWidgetMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

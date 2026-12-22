@@ -26,7 +26,7 @@ import java.util.Map;
  * Which blocks X-ray shows, and the colour of their boxes. With the search box empty it lists the chosen blocks;
  * typing shows every block that matches, with Add/Remove. The buttons at the bottom load a ready-made list.
  */
-public class XrayBlocksScreen extends Screen {
+public class XrayBlocksScreen extends ModScreen {
 	private static final int ROW_H = 22;
 
 	private final @Nullable Screen parent;
@@ -152,7 +152,7 @@ public class XrayBlocksScreen extends Screen {
 				String colour = chosen.get(id);
 				Integer argb = MobCounterConfig.parseColor(colour);
 				Button pick = Button.builder(Component.literal("■").withColor(argb != null ? argb & 0xFFFFFF : 0xFFFFFF), b ->
-								this.minecraft.gui.setScreen(new ColourPickerScreen(this, Component.translatable("mobcounter.xray.colour", name),
+								GameCompat.setScreen(new ColourPickerScreen(this, Component.translatable("mobcounter.xray.colour", name),
 										colour, null, null, c -> {
 											if (c == null) return;
 											Map<String, String> list = new LinkedHashMap<>(MobCounterConfig.get().xrayBlocks);
@@ -180,8 +180,8 @@ public class XrayBlocksScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
 		if (search != null && search.getValue().isEmpty() && search.isFocused()) {
 			// The box starts focused (so you can type right away), where Minecraft hides the hint: draw it here.
@@ -209,6 +209,6 @@ public class XrayBlocksScreen extends Screen {
 	public void onClose() {
 		if (listEdited) Xray.changed();
 		MobCounterConfig.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

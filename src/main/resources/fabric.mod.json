@@ -22,11 +22,13 @@
 		]
 	},
 	"mixins": [
-		"mobcounter.mixins.json"
+		"mobcounter.mixins.json",
+		"mobcounter.game.mixins.json",
+		"mobcounter.ui.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.19.3",
-		"minecraft": ["~26.2", "~26.3"],
+		"minecraft": ${minecraft},
 		"java": ">=25",
 		"fabric-api": "*"
 	},

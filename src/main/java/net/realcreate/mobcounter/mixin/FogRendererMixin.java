@@ -1,8 +1,7 @@
 package net.realcreate.mobcounter.mixin;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.realcreate.mobcounter.Visuals;
@@ -15,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(FogRenderer.class)
 public abstract class FogRendererMixin {
 	@Inject(method = "setupFog", at = @At("RETURN"))
-	private void mobcounter$clearFog(Camera camera, int renderDistanceInChunks, DeltaTracker deltaTracker, float darkenWorldAmount,
-			ClientLevel level, CallbackInfoReturnable<FogData> cir) {
+	private void mobcounter$clearFog(CallbackInfoReturnable<FogData> cir, @Local(argsOnly = true) Camera camera,
+			@Local(argsOnly = true) int renderDistanceInChunks) {
 		if (!Visuals.clearFog(camera)) return;
 		FogData fog = cir.getReturnValue();
 		float far = renderDistanceInChunks * 16;

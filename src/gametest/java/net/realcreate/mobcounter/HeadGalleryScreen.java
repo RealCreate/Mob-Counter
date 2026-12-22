@@ -16,7 +16,7 @@ import java.util.List;
  * Test-only screen: the head icon of every vanilla mob, big (to see the framing) and at the real HUD size,
  * so a screenshot shows which ones look wrong.
  */
-public class HeadGalleryScreen extends Screen {
+public class HeadGalleryScreen extends ModScreen {
 	private static final int BIG = 40;
 	private static final int CELL_W = 58;
 	private static final int CELL_H = 58;
@@ -79,7 +79,7 @@ public class HeadGalleryScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	protected void drawScreen(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		g.fill(0, 0, this.width, this.height, 0xFF202020);
 		int cols = cols();
 		int start = page * perPage();
