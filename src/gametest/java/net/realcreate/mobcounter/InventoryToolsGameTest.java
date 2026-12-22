@@ -56,7 +56,7 @@ public class InventoryToolsGameTest implements FabricClientGameTest {
 			MobCounterConfig.load();
 		});
 		try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(s -> s.setAllowCommands(true)).create()) {
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			sp.getServer().runCommand("gamerule spawn_mobs false");
 			sp.getServer().runCommand("time set 6000");
 			sp.getServer().runCommand("gamemode survival @p");
@@ -77,12 +77,17 @@ public class InventoryToolsGameTest implements FabricClientGameTest {
 			context.waitFor(mc -> GameCompat.screen() instanceof AbstractContainerScreen<?>, 100);
 			context.waitTicks(5);
 			context.takeScreenshot("inv-01-chest-before");
-			context.runOnClient(mc -> {
+			// A real left click on the sort button: button numbers differ between versions, so this also checks those.
+			double[] button = context.computeOnClient(mc -> {
 				var screen = (AbstractContainerScreen<?>) GameCompat.screen();
-				List<Slot> slots = InventoryTools.containerSlots(screen.getMenu());
-				check(slots.size() == 27, "chest has 27 sortable slots");
-				check(InventoryTools.sort(mc, screen.getMenu(), slots), "chest sort ran");
+				check(InventoryTools.containerSlots(screen.getMenu()).size() == 27, "chest has 27 sortable slots");
+				double[] c = InventoryTools.sortButtonCenter(screen);
+				double scale = mc.getWindow().getGuiScale();
+				return new double[]{c[0] * scale, c[1] * scale};
 			});
+			context.getInput().setCursorPos(button[0], button[1]);
+			context.waitTicks(2);
+			context.getInput().pressMouse(InputConstants.getKey("key.mouse.left").getValue());
 			context.waitTicks(10); // let the server answer: if it disagreed, the slots would change back
 			context.takeScreenshot("inv-02-chest-sorted");
 			context.runOnClient(mc -> {

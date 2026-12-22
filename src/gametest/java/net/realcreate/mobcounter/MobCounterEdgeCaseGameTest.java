@@ -52,7 +52,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		smallWindowTests(context);
 
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			sp.getServer().runCommand("difficulty normal");
 			sp.getServer().runCommand("time set 18000");
 			sp.getServer().runCommand("gamerule spawn_mobs false");
@@ -245,7 +245,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			// --- Head icons for awkward mobs ---
 			sp.getServer().runCommand("execute as @p at @p run tp @s ~-100 ~ ~");
 			context.waitTicks(60);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			String[] awkward = {"horse", "donkey", "llama", "camel", "goat", "enderman", "wither_skeleton", "cat", "panda", "ghast"};
 			for (int k = 0; k < awkward.length; k++) {
 				sp.getServer().runCommand("execute as @p at @p run summon " + awkward[k] + " ~" + (-12 + 3 * k) + " ~ ~12 {NoAI:1b,PersistenceRequired:1b,Silent:1b}");
@@ -256,7 +256,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			// --- Mob farm: ~45 types, ~270 mobs; hostile types come first ---
 			sp.getServer().runCommand("execute as @p at @p run tp @s ~200 ~ ~200");
 			context.waitTicks(80);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.runOnClient(mc -> {
 				mc.options.framerateLimit().set(260);
 				mc.options.enableVsync().set(false);

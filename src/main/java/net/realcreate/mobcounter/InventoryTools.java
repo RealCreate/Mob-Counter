@@ -131,6 +131,12 @@ public final class InventoryTools {
 		return out;
 	}
 
+	/** Middle of the container's sort button on screen (used by the game test to click it with the mouse). */
+	static double[] sortButtonCenter(AbstractContainerScreen<?> screen) {
+		Button b = buttons(screen).getFirst();
+		return new double[]{b.x + SIZE / 2.0, b.y + SIZE / 2.0};
+	}
+
 	/** Draws the buttons (called after the screen's slots are drawn). */
 	public static void extract(AbstractContainerScreen<?> screen, GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		for (Button b : buttons(screen)) {

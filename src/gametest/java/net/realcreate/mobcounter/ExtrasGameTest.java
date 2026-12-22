@@ -45,7 +45,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 		});
 
 		try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(s -> s.setAllowCommands(true)).create()) {
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			sp.getServer().runCommand("gamerule spawn_mobs false");
 			sp.getServer().runCommand("gamerule advance_time false");
 			sp.getServer().runCommand("time set 18000");
@@ -62,7 +62,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("setblock " + (bx + 2) + " " + (by + 3) + " " + (bz + 2) + " spawner");
 			sp.getServer().runCommand("tp @p " + (bx + 0.5) + " " + (by + 2) + " " + (bz - 4.5) + " 0 10");
 			context.waitTicks(20);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.takeScreenshot("extra-01-stone-wall-before-xray");
 
 			context.runOnClient(mc -> {
@@ -70,7 +70,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				Xray.changed();
 			});
 			context.waitTicks(5);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.waitTicks(5);
 			check(context.computeOnClient(mc -> Xray.active()), "X-ray is on");
 			check(context.computeOnClient(mc -> Visuals.fullbright()), "fullbright is on while X-ray is on");
@@ -83,7 +83,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				MobCounterConfig.get().xrayBoxRange = 16;
 			});
 			context.waitTicks(25);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			BlockPos diamond = new BlockPos(bx, by + 2, bz + 3);
 			check(context.computeOnClient(mc -> Xray.found().stream().anyMatch(f -> f.x() == diamond.getX() && f.y() == diamond.getY() && f.z() == diamond.getZ())),
 					"boxes found the diamond ore inside the stone");
@@ -103,7 +103,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("fill " + (p.getX() - 20) + " " + (p.getY() + 8) + " " + (p.getZ() - 20) + " " + (p.getX() + 20) + " " + (p.getY() + 8) + " " + (p.getZ() + 20) + " stone");
 			sp.getServer().runCommand("tp @p " + (p.getX() - 10.5) + " " + p.getY() + " " + (p.getZ() - 10.5) + " -45 20");
 			context.waitTicks(20);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.takeScreenshot("extra-04-dark-under-roof");
 			context.runOnClient(mc -> MobCounterConfig.get().fullbright = true);
 			context.waitTicks(5);
@@ -116,7 +116,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("tp @p " + (p.getX() - 19.5) + " " + (p.getY() + 1) + " " + (p.getZ() + 11.5) + " 0 0");
 			sp.getServer().runCommand("effect give @p water_breathing infinite 0 true");
 			context.waitTicks(20);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.runOnClient(mc -> MobCounterConfig.get().fullbright = true);
 			context.waitTicks(3);
 			context.takeScreenshot("extra-06-under-water-normal");

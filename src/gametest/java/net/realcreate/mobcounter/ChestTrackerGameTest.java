@@ -48,7 +48,7 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		if (!net.realcreate.mobcounter.TestFilter.runs("chest")) return;
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			sp.getServer().runCommand("gamerule spawn_mobs false");
 			sp.getServer().runCommand("time set 6000");
 			sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ 0 30");

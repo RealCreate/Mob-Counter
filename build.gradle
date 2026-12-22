@@ -37,14 +37,24 @@ base {
 }
 
 repositories {
-	maven {
-		name = "Terraformers (Mod Menu)"
-		url = "https://maven.terraformersmc.com/releases/"
+	// "exclusive": other repositories (Maven Central) aren't asked for these at all.
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Terraformers (Mod Menu)"
+				url = "https://maven.terraformersmc.com/releases/"
+			}
+		}
+		filter { includeGroup "com.terraformersmc" }
 	}
-	maven {
-		name = "Modrinth (Xaero's maps)"
-		url = "https://api.modrinth.com/maven"
-		content { includeGroup "maven.modrinth" }
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth (Xaero's maps)"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter { includeGroup "maven.modrinth" }
 	}
 }
 
