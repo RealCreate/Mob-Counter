@@ -2,13 +2,18 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-// Pass -Ptarget=26.3 to compile against 26.3 instead of 26.2.
-def use263 = project.findProperty("target") == "26.3"
-def mcVersion = use263 ? project.minecraft_version_263 : project.minecraft_version
-def fabricApiVersion = use263 ? project.fabric_api_version_263 : project.fabric_api_version
-def modMenuVersion = use263 ? project.modmenu_version_263 : project.modmenu_version
-def xaeroMinimapVersion = use263 ? project.xaero_minimap_version_263 : project.xaero_minimap_version
-def xaeroWorldMapVersion = use263 ? project.xaero_worldmap_version_263 : project.xaero_worldmap_version
+// Pass -Ptarget=<minecraft version> to compile against another version than the default one.
+// The versions of everything else for each Minecraft version are in gradle.properties, as <name>_<minecraft version>.
+def mcVersion = project.findProperty("target") ?: project.minecraft_version
+def forTarget = { String name ->
+	def value = project.findProperty("${name}_${mcVersion}")
+	if (value == null) throw new GradleException("No ${name}_${mcVersion} in gradle.properties: Minecraft ${mcVersion} is not set up as a target.")
+	value
+}
+def fabricApiVersion = forTarget("fabric_api_version")
+def modMenuVersion = forTarget("modmenu_version")
+def xaeroMinimapVersion = forTarget("xaero_minimap_version")
+def xaeroWorldMapVersion = forTarget("xaero_worldmap_version")
 
 base {
 	archivesName = project.archives_base_name
