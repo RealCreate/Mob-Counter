@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.12.1 – 22 December 2026
+
 ### Fixed
 - **Chest tracker freezes:** with many remembered containers, saving the list froze the game for up to a second. It is now saved in the background.
 
