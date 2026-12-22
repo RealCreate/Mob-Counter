@@ -6,7 +6,8 @@ import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 
 /**
  * Makes the {@link OrePredictor} for this Minecraft version. There is none for 26.3 and newer: Minecraft rewrote its
- * world generation code in 26.3, and again in 26.4.
+ * world generation code in 26.3, and again in 26.4. This class still has to check, because the jar made for 26.2 also
+ * runs on 26.3.
  */
 final class OrePredictors {
 	private static final boolean AVAILABLE = before263();
