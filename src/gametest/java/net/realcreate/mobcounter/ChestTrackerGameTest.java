@@ -244,11 +244,8 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 			check(context.computeOnClient(mc -> ChestTracker.search(mc, "cake", true).isEmpty()), "the lobby's old list is not copied in");
 			check(context.computeOnClient(mc -> {
 				ChestTracker.saveNow();
-				try {
-					return java.nio.file.Files.readString(ChestTracker.file(world)).contains("othermod:widget");
-				} catch (java.io.IOException e) {
-					return false;
-				}
+				ChestTracker.flush();
+				return readSaved(world).contains("othermod:widget");
 			}), "an item this game can't read is kept in the file, not thrown away");
 			check(java.nio.file.Files.exists(folder.resolve("mp_my.server.net.json")), "the old list file is kept");
 			context.runOnClient(mc -> {
@@ -264,9 +261,108 @@ public class ChestTrackerGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 
+			savingInBackground(context);
+
 			context.runOnClient(mc -> ChestHighlights.clear());
 			context.runOnClient(mc -> ChestTracker.forgetAll());
 			context.runOnClient(mc -> ChestTracker.saveNow());
+		}
+	}
+
+	/** A big list from an older version: converted, and saved without the game waiting for it. */
+	private static void savingInBackground(ClientGameTestContext context) {
+		String world = ChestTracker.WORLD_PREFIX + "saving";
+		java.nio.file.Path file = ChestTracker.file(world), old = ChestTracker.oldFile(world), backups = ChestTracker.backupFolder(world);
+		int chests = 5000;
+		BlockPos first = new BlockPos(100000, 64, 100000);
+		String stack = "{\"id\":\"minecraft:diamond_sword\",\"count\":1,\"components\":{\"minecraft:enchantments\":{\"minecraft:sharpness\":5}}}";
+		String items = String.join(",", java.util.Collections.nCopies(27, stack)) + ",{\"id\":\"othermod:widget\",\"count\":1}";
+		StringBuilder json = new StringBuilder("{\"version\":1,\"dimensions\":{\"minecraft:overworld\":[");
+		for (int i = 0; i < chests; i++) {
+			if (i > 0) json.append(',');
+			json.append("{\"pos\":[").append(first.getX() + 2 * i).append(",64,100000],\"block\":\"minecraft:chest\",\"title\":\"\",\"updated\":1,\"items\":[")
+					.append(items).append("]}");
+		}
+		writeFile(old, json.append("]}}").toString());
+		for (int day = 1; day <= 7; day++) writeFile(backups.resolve("2020-01-0" + day + ".json"), "{}");
+
+		// The save thread is held up, like by a very slow disk: the game has to go on.
+		var disk = holdSaver();
+		context.runOnClient(mc -> ChestTracker.keyForTest = world);
+		context.waitTicks(5);
+		check(context.computeOnClient(mc -> ChestTracker.records(mc.level).size()) == chests, "a list from an older version is loaded");
+		check(!java.nio.file.Files.exists(file) && java.nio.file.Files.exists(old), "the game goes on while the list isn't written yet");
+		disk.countDown();
+		context.runOnClient(mc -> ChestTracker.flush());
+		String saved = readSaved(world);
+		check(saved.contains("minecraft:sharpness") && saved.contains("othermod:widget"), "the list is converted to the compressed file");
+		check(!java.nio.file.Files.exists(old), "the old file is moved away");
+		try (var list = java.nio.file.Files.list(backups)) {
+			List<String> names = list.map(f -> f.getFileName().toString()).sorted().toList();
+			check(names.size() == 5 && names.getFirst().equals("2020-01-04.json"), "the old file is a backup now, and only the last 5 are kept " + names);
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
+
+		// What is being saved doesn't change with the records.
+		var disk2 = holdSaver();
+		long[] nanos = context.computeOnClient(mc -> {
+			ChestTracker.markDirty();
+			long t = System.nanoTime();
+			ChestTracker.saveNow();
+			long game = System.nanoTime() - t;
+			ChestTracker.forgetAll();
+			t = System.nanoTime();
+			disk2.countDown();
+			ChestTracker.flush();
+			return new long[] {game, System.nanoTime() - t};
+		});
+		log("saving " + chests + " chests: " + nanos[0] / 1000 + " us on the game thread, " + nanos[1] / 1000 + " us in the background");
+		check(nanos[0] < nanos[1], "the work is done in the background");
+		check(context.computeOnClient(mc -> {
+			ChestTracker.load(mc, world);
+			ChestTracker.Record back = ChestTracker.find(mc.level, first);
+			return ChestTracker.records(mc.level).size() == chests && back != null && back.items().size() == 27
+					&& back.items().getFirst().isEnchanted();
+		}), "a save keeps the list as it was when it started");
+
+		// Nothing changed: nothing is written.
+		check(context.computeOnClient(mc -> {
+			ChestTracker.flush();
+			deleteFile(file);
+			ChestTracker.saveNow();
+			ChestTracker.flush();
+			return !java.nio.file.Files.exists(file);
+		}), "without changes nothing is saved");
+
+		context.runOnClient(mc -> {
+			ChestTracker.keyForTest = null;
+			for (java.io.File f : backups.toFile().listFiles()) deleteFile(f.toPath());
+			deleteFile(backups);
+		});
+		context.waitTicks(5);
+	}
+
+	private static void deleteFile(java.nio.file.Path f) {
+		try {
+			java.nio.file.Files.delete(f);
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	/** Keeps the save thread busy until the latch is released. */
+	private static java.util.concurrent.CountDownLatch holdSaver() {
+		var latch = new java.util.concurrent.CountDownLatch(1);
+		ChestTracker.SAVER.submit(() -> latch.await(50, java.util.concurrent.TimeUnit.SECONDS));
+		return latch;
+	}
+
+	private static String readSaved(String world) {
+		try (var in = new java.util.zip.GZIPInputStream(java.nio.file.Files.newInputStream(ChestTracker.file(world)))) {
+			return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
 		}
 	}
 

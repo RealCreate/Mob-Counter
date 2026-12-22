@@ -10,6 +10,14 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Fixed
+- **Chest tracker freezes:** with many remembered containers, saving the list froze the game for up to a second. It is now saved in the background.
+
+### Changed
+- **Smaller chest tracker files:** lists are now compressed (`<world>.json.gz`). Your existing lists are converted the first time you join each world, and the old file is moved to the backups.
+- **Fewer chest tracker saves:** changes are saved at most every 30 seconds, and when you leave the world or close the game.
+- **Chest tracker backups:** the last 5 daily backups are kept (was 7).
+
 ## 1.12.0 – 22 December 2026
 
 ### Added
