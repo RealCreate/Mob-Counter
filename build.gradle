@@ -105,7 +105,7 @@ tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.Client
 	jvmArgs.add("-Dfabric.client.gametest")
 	jvmArgs.add("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
 	useXVFB = true
-	// -Ptests=chest,feat runs only those game tests (edge, feat, chest, client).
+	// -Ptests=chest,feat runs only those game tests (edge, feat, chest, seed, client).
 	if (project.findProperty("tests")) {
 		jvmArgs.add("-Dmobcounter.tests=" + project.property("tests"))
 	}

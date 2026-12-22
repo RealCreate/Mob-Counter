@@ -10,6 +10,9 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Added
+- **Ores from the seed (X-ray):** boxes around ores on servers that hide them (anti-xray). Enter the world's seed in **X-ray** → **Enter this world's seed...** and switch on **Ores from the seed**. The mod works out where that seed puts the ores on your X-ray list, for the Overworld and the Nether, without asking the server. You need the seed; the mod can't find it out. It's a prediction, so ores that were mined and covered up again still show, and it doesn't fit worlds with data packs or plugins that change ores, amplified or large biomes worlds, or chunks from before 1.18.
+
 ## 1.12.1 – 22 December 2026
 
 ### Fixed

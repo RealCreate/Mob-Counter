@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
-/** Main menu → X-ray: on/off, which blocks, the boxes through walls and the key. */
+/** Main menu → X-ray: on/off, which blocks, the boxes through walls, the world's seed and the key. */
 public class XraySettingsScreen extends RowsScreen {
 	public XraySettingsScreen(@Nullable Screen parent) {
 		super(parent, Component.translatable("mobcounter.xray.title"));
@@ -27,13 +27,22 @@ public class XraySettingsScreen extends RowsScreen {
 			cfg.xrayBoxes = v;
 			Xray.clear();
 		});
-		onlyIf(cfg.xrayBoxes);
+		onOffParent("mobcounter.xray.seed_ores", cfg.xraySeedOres, v -> {
+			cfg.xraySeedOres = v;
+			SeedOres.clear();
+		});
+		String seedKey = SeedOres.seedKey(this.minecraft);
+		onlyIf(seedKey != null);
+		button(seedKey == null ? "mobcounter.xray.seed_no_world" : cfg.xraySeeds.containsKey(seedKey) ? "mobcounter.xray.seed_set"
+				: "mobcounter.xray.seed_enter", () -> GameCompat.setScreen(new SeedScreen(this, seedKey)));
+		onlyIf(cfg.xrayBoxes || cfg.xraySeedOres);
 		widget((x, y, w, h) -> CycleButton.<Integer>builder(r -> Component.translatable("mobcounter.settings.blocks", r), cfg.xrayBoxRange)
 				.withValues(Arrays.stream(MobCounterConfig.XRAY_BOX_RANGES).boxed().toArray(Integer[]::new))
 				.withTooltip(v -> tip("mobcounter.xray.box_range"))
 				.create(x, y, w, h, Component.translatable("mobcounter.xray.box_range"), (b, v) -> {
 					cfg.xrayBoxRange = v;
 					Xray.clear();
+					SeedOres.refresh();
 					MobCounterConfig.save();
 				}));
 		keysHeader();

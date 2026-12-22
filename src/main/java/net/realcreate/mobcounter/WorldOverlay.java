@@ -8,6 +8,8 @@ import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+
 /**
  * Things drawn in the world itself (with depth, so they sit on the blocks): spawn spots and the marker.
  * Uses Minecraft's own "gizmo" shapes, which work the same on every 26.x version. Called once per frame, while
@@ -26,7 +28,8 @@ final class WorldOverlay {
 		Marker.Target marker = Marker.get();
 		var chests = ChestHighlights.entries();
 		var xray = Xray.found();
-		if (!spots && marker == null && chests.isEmpty() && xray.isEmpty()) return;
+		var seedOres = SeedOres.found();
+		if (!spots && marker == null && chests.isEmpty() && xray.isEmpty() && seedOres.isEmpty()) return;
 
 		try (var ignored = GameCompat.gizmos()) {
 			if (spots) {
@@ -38,14 +41,8 @@ final class WorldOverlay {
 							s.always() ? always : night);
 				}
 			}
-			if (!xray.isEmpty()) {
-				// X-ray boxes: an outline in each block's colour, through walls.
-				for (Xray.Found f : xray) {
-					GizmoStyle style = GizmoStyle.strokeAndFill(f.color() | 0xFF000000, 1.5f, Ui.withAlpha(f.color(), 0x30));
-					Gizmos.cuboid(new AABB(f.x() + 0.02, f.y() + 0.02, f.z() + 0.02, f.x() + 0.98, f.y() + 0.98, f.z() + 0.98), style)
-							.setAlwaysOnTop();
-				}
-			}
+			xrayBoxes(xray);
+			xrayBoxes(seedOres);
 			if (!chests.isEmpty()) {
 				// Found containers: a glowing box through walls, and what is in it above.
 				int colour = MobCounterConfig.get().highlightColor();
@@ -71,6 +68,15 @@ final class WorldOverlay {
 				Gizmos.billboardText(marker.label().getString() + "  (" + Math.round(distance) + "m)", textPos,
 						TextGizmo.Style.forColorAndCentered(line).withScale(scale)).setAlwaysOnTop();
 			}
+		}
+	}
+
+	/** X-ray boxes: an outline in each block's colour, through walls. */
+	private static void xrayBoxes(List<Xray.Found> boxes) {
+		for (Xray.Found f : boxes) {
+			GizmoStyle style = GizmoStyle.strokeAndFill(f.color() | 0xFF000000, 1.5f, Ui.withAlpha(f.color(), 0x30));
+			Gizmos.cuboid(new AABB(f.x() + 0.02, f.y() + 0.02, f.z() + 0.02, f.x() + 0.98, f.y() + 0.98, f.z() + 0.98), style)
+					.setAlwaysOnTop();
 		}
 	}
 }
