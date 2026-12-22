@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        minecraft: ['26.1.2', '26.2', '26.3', '26.4', '26.4.1']
+        minecraft: ['26.3', '26.4.1']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -50,7 +50,13 @@ jobs:
         run: |
           MC=${{ matrix.minecraft }}
           CP=$(find ~/.gradle .gradle -name "*.jar" \( -path "*$MC*" -o -name "fabric-rendering*" -o -name "fabric-key*" -o -name "fabric-screen*" \) | grep -v sources | tr '\n' ':')
-          for c in com.mojang.blaze3d.systems.RenderSystem com.mojang.blaze3d.platform.InputConstants net.minecraft.client.{Camera,Minecraft,MouseHandler,KeyMapping,DeltaTracker} net.minecraft.client.gui.{Gui,Hud,GuiGraphicsExtractor,GuiPipeline} net.minecraft.client.gui.components.{AbstractWidget,Renderable,AbstractSliderButton,BossHealthOverlay,Tooltip} net.minecraft.client.gui.components.events.GuiEventListener net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screens.inventory.AbstractContainerScreen net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent net.minecraft.client.gui.render.{GuiRenderer,TextureSetup} net.minecraft.client.renderer.{RenderPipelines,GuiPipeline,GameRenderer,LevelRenderer,LightmapRenderStateExtractor,ScreenEffectRenderer,ProjectionMatrixBuffer} net.minecraft.client.renderer.extract.LevelExtractor net.minecraft.client.renderer.state.gui.{BlitRenderState,GlyphRenderState,GuiItemRenderState,GuiTextRenderState} net.minecraft.client.renderer.state.LightmapRenderState net.minecraft.client.renderer.state.level.CameraRenderState net.minecraft.client.renderer.entity.{EntityRenderDispatcher,EntityRenderer} net.minecraft.client.renderer.fog.{FogRenderer,FogData} net.minecraft.client.renderer.chunk.SectionCompiler net.minecraft.client.multiplayer.{ClientLevel,MultiPlayerGameMode} net.minecraft.client.resources.sounds.SimpleSoundInstance net.minecraft.util.{Mth,Util} net.minecraft.world.item.{DyeColor,ItemStack} net.minecraft.world.inventory.{CraftingMenu,InventoryMenu} net.minecraft.world.level.biome.BiomeManager net.minecraft.world.level.Level net.minecraft.world.level.block.Block net.minecraft.world.entity.projectile.FishingHook 'net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase' net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement; do
+          JAR=$(echo "$CP" | tr ':' '\n' | grep -i 'minecraft.*'"$MC" | head -20); echo "$JAR"
+          CLS=$(for j in $JAR; do unzip -l "$j" | grep -oE '[a-zA-Z0-9_/$]+\.class'; done | sed 's/.class$//;s#/#.#g' | sort -u)
+          echo "@@@ names"; echo "$CLS" | grep -iE 'dye|SlotWidget|SlotGroup|BiomeManager|BiomeResolver|MouseButton|components.inventory' | grep -vE 'data(gen|fix)|\$[0-9]'
+          for c in net.minecraft.client.gui.components.inventory.{SlotWidget,SlotGroup} 'net.minecraft.world.inventory.Slot$Section' net.minecraft.world.inventory.Slot net.minecraft.client.input.{MouseButtonEvent,MouseButtonInfo} net.minecraft.client.gui.components.Updatable net.minecraft.client.multiplayer.ClientPacketListener net.minecraft.world.level.block.ShulkerBoxBlock net.minecraft.world.level.LevelReader; do
             echo "@@@ $c"; javap -p -cp "$CP" "$c" 2>&1 | tail -n +2
           done
-          for t in "net.minecraft.client.renderer.GameRenderer ProjectionMatrixBuffer.getBuffer|renderItemInHand|Method.*renderLevel" "net.minecraft.client.renderer.chunk.SectionCompiler getBlockState|ModelBlockRenderer" "net.minecraft.client.MouseHandler LocalPlayer.turn" "net.minecraft.client.gui.render.GuiRenderer lambda.prepareText|submitBlit"; do set -- $t; echo "@@@ calls $1"; javap -p -c -cp "$CP" "$1" | grep -E "^  [a-z].*\(|$2" | grep -E -B1 "Method" ; done
+          for c in $(echo "$CLS" | grep -E 'Dye(Color|Colou?rs)[A-Za-z]*$|DyeColor|BiomeManager|BiomeResolver' | grep -vE 'data(gen|fix)'); do echo "@@@ $c"; javap -p -cp "$CP" "$c" 2>&1 | tail -n +2 | head -60; done
+          echo "@@@ const"; javap -constants -cp "$CP" com.mojang.blaze3d.platform.InputConstants | grep MOUSE_BUTTON
+          for c in net.minecraft.client.gui.screens.inventory.AbstractContainerScreen net.minecraft.client.gui.components.inventory.SlotWidget net.minecraft.client.gui.components.inventory.SlotGroup; do echo "@@@ calls $c"; javap -p -c -cp "$CP" $c 2>/dev/null | grep -E '^  [a-z].*\(|SlotWidget|SlotGroup|\.button' | cut -c1-230; done
+          echo "@@@ biome users"; for c in net.minecraft.client.multiplayer.ClientLevel net.minecraft.client.multiplayer.ClientPacketListener net.minecraft.client.renderer.chunk.RenderSectionRegion; do javap -p -c -cp "$CP" $c | grep -iE 'BiomeManager|Seed' | sed "s/^/$c /" | cut -c1-260; done
