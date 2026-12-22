@@ -3,7 +3,6 @@ package net.realcreate.mobcounter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.state.BlockState;
@@ -106,12 +105,12 @@ final class SpawnSpots {
 				for (int y = minY; y <= maxY; y++) {
 					pos.set(x, y, z);
 					BlockState feet = level.getBlockState(pos);
-					if (!NaturalSpawner.isValidEmptySpawnBlock(level, pos, feet, feet.getFluidState(), EntityTypes.ZOMBIE)) continue;
+					if (!NaturalSpawner.isValidEmptySpawnBlock(level, pos, feet, feet.getFluidState(), GameCompat.ZOMBIE)) continue;
 					head.set(x, y + 1, z);
 					BlockState headState = level.getBlockState(head);
-					if (!NaturalSpawner.isValidEmptySpawnBlock(level, head, headState, headState.getFluidState(), EntityTypes.ZOMBIE)) continue;
+					if (!NaturalSpawner.isValidEmptySpawnBlock(level, head, headState, headState.getFluidState(), GameCompat.ZOMBIE)) continue;
 					below.set(x, y - 1, z);
-					if (!level.getBlockState(below).isValidSpawn(level, below, EntityTypes.ZOMBIE)) continue;
+					if (!level.getBlockState(below).isValidSpawn(level, below, GameCompat.ZOMBIE)) continue;
 
 					int blockLight = level.getBrightness(LightLayer.BLOCK, pos);
 					if (blockLight > blockLimit) continue;

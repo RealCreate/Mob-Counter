@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "net.realcreate.mobcounter.versions.game",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"CameraCullMixin",
+		"HudMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

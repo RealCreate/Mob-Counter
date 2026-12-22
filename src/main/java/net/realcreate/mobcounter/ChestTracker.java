@@ -237,7 +237,7 @@ public final class ChestTracker {
 			saveNow();
 			load(client, key);
 		}
-		if (openScreen != null && client.gui.screen() == openScreen) snapshot(openScreen);
+		if (openScreen != null && GameCompat.screen() == openScreen) snapshot(openScreen);
 
 		if (--checkCountdown <= 0) {
 			checkCountdown = CHECK_INTERVAL;
@@ -519,7 +519,8 @@ public final class ChestTracker {
 	 * you join and different for each world). So the servers behind one proxy address (lobby, survival,
 	 * creative...) each get their own database, and joining the same server by different addresses (local
 	 * IP, domain name) still finds the same one.</li>
-	 * <li>A server that hides its seed (sends 0): the address, like older versions.</li>
+	 * <li>Minecraft 26.4 and newer (servers no longer send the seed) and servers that hide it (send 0): the
+	 * address, like older versions.</li>
 	 * </ul>
 	 */
 	static String worldKey(Minecraft client) {
@@ -546,7 +547,7 @@ public final class ChestTracker {
 	private static long seedFingerprint(Minecraft client) {
 		if (client.level == null) return 0;
 		try {
-			return ((net.realcreate.mobcounter.mixin.BiomeManagerAccessor) client.level.getBiomeManager()).mobcounter$seed();
+			return UiCompat.worldSeed(client);
 		} catch (RuntimeException e) {
 			return 0;
 		}
@@ -699,17 +700,21 @@ public final class ChestTracker {
 	 * containers are really here is copied into this world's database. The old file is kept: a list from behind
 	 * a proxy can hold containers of several worlds, and each of them gets its copy when you visit it.
 	 * (Containers of another world copied in by mistake are forgotten as you pass their spot.)
+	 *
+	 * <p>Without a seed (Minecraft 26.4 and newer) it works the other way round: the list is kept by address, and
+	 * the lists saved by seed on 26.3 and older are the ones checked against the containers around you.
 	 */
 	private static @Nullable Map<Path, Map<String, Map<Long, Record>>> legacy;
 	private static boolean legacyChecked;
 
-	/** Old address-based files (not yet moved into a world's database). */
+	/** Lists saved the other way: by address when this world is known by its seed, and by seed when it isn't. */
 	static List<Path> legacyFiles() {
 		if (!Files.isDirectory(folder())) return List.of();
+		boolean bySeed = loadedKey != null && loadedKey.startsWith(WORLD_PREFIX);
 		try (var list = Files.list(folder())) {
 			return list.filter(f -> {
 				String n = f.getFileName().toString();
-				return n.startsWith("mp_") && !n.startsWith(WORLD_PREFIX) && n.endsWith(".json");
+				return n.startsWith("mp_") && n.startsWith(WORLD_PREFIX) != bySeed && n.endsWith(".json");
 			}).sorted().toList();
 		} catch (IOException e) {
 			return List.of();
@@ -742,7 +747,7 @@ public final class ChestTracker {
 	 * and at least one is. Returns how many containers were added.
 	 */
 	static int adoptLegacy(ClientLevel level, boolean all) {
-		if (loadedKey == null || !loadedKey.startsWith(WORLD_PREFIX)) return 0;
+		if (loadedKey == null || !loadedKey.startsWith("mp_")) return 0;
 		loadLegacy(level);
 		int added = 0;
 		var it = legacy.entrySet().iterator();

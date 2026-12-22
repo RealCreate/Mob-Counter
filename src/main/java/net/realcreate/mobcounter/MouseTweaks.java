@@ -4,6 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
@@ -60,11 +61,16 @@ public final class MouseTweaks {
 	}
 
 	private static void click(AbstractContainerScreen<?> screen, Slot slot, int button, ContainerInput input) {
-		acc(screen).mobcounter$click(slot, slot.index, button, input);
+		ContainerCompat.click(screen, slot, button, input);
 	}
 
 	private static boolean shift() {
 		return Minecraft.getInstance().hasShiftDown();
+	}
+
+	/** The button as inventory clicks count them, the same in every version: 0 left, 1 right, -1 any other. */
+	public static int slotButton(MouseButtonEvent event) {
+		return Ui.isLeftClick(event) ? 0 : Ui.isRightClick(event) ? 1 : -1;
 	}
 
 	/** Mouse button pressed. True = handled here (vanilla doesn't see it). */
@@ -73,7 +79,7 @@ public final class MouseTweaks {
 		lastSlot = null;
 		if (!works(screen)) return false;
 		MobCounterConfig cfg = MobCounterConfig.get();
-		Slot slot = acc(screen).mobcounter$slotAt(x, y);
+		Slot slot = ContainerCompat.slotAt(screen, x, y);
 		ItemStack carried = screen.getMenu().getCarried();
 		if (button == 1 && cfg.mtRmb && !carried.isEmpty() && slot != null && canPlaceOne(slot, carried)) {
 			click(screen, slot, 1, ContainerInput.PICKUP);
@@ -96,7 +102,7 @@ public final class MouseTweaks {
 	/** Mouse moved with a button held. True = handled here. */
 	public static boolean onDrag(AbstractContainerScreen<?> screen, double x, double y) {
 		if (!(rmbDrag || lmbItemDrag || lmbEmptyDrag) || !works(screen)) return false;
-		Slot slot = acc(screen).mobcounter$slotAt(x, y);
+		Slot slot = ContainerCompat.slotAt(screen, x, y);
 		boolean mine = rmbDrag || tookOver || lmbEmptyDrag;
 		if (slot == null || slot == lastSlot) return mine;
 		lastSlot = slot;
@@ -115,8 +121,7 @@ public final class MouseTweaks {
 		}
 		if (!tookOver) {
 			// From here on this drag collects items, so vanilla's "spread over the slots" drag stops.
-			acc(screen).mobcounter$setQuickCrafting(false);
-			acc(screen).mobcounter$quickCraftSlots().clear();
+			ContainerCompat.stopQuickCraft(screen);
 			tookOver = true;
 		}
 		if (shift()) {
@@ -146,7 +151,7 @@ public final class MouseTweaks {
 	public static boolean onScroll(AbstractContainerScreen<?> screen, double x, double y, double amount) {
 		MobCounterConfig cfg = MobCounterConfig.get();
 		if (!cfg.mtWheel || !works(screen) || amount == 0) return false;
-		Slot slot = acc(screen).mobcounter$slotAt(x, y);
+		Slot slot = ContainerCompat.slotAt(screen, x, y);
 		if (slot == null || !slot.hasItem() || slot instanceof ResultSlot) return false;
 		if (!screen.getMenu().getCarried().isEmpty()) return false;
 		ItemStack stack = slot.getItem();

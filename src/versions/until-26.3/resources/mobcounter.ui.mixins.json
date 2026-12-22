@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "net.realcreate.mobcounter.versions.ui",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BiomeManagerAccessor",
+		"ContainerScreenMixin",
+		"ContainerSlotsAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

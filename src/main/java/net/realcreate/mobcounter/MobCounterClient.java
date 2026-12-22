@@ -78,14 +78,14 @@ public class MobCounterClient implements ClientModInitializer {
 
 		// The counter and the info panel are drawn just before the player list, so holding Tab covers them.
 		HudElementRegistry.attachElementBefore(VanillaHudElements.PLAYER_LIST,
-				Identifier.fromNamespaceAndPath(MOD_ID, "mob_list"), MobListHud::extract);
+				Identifier.fromNamespaceAndPath(MOD_ID, "mob_list"), UiCompat.hud(MobListHud::extract));
 		// Tracers and boxes go underneath the rest of the HUD (crosshair, hotbar, chat).
-		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "esp"), MobEsp::extractHud);
-		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "marker"), Marker::extractHud);
+		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "esp"), UiCompat.hud(MobEsp::extractHud));
+		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "marker"), UiCompat.hud(Marker::extractHud));
 		HudElementRegistry.attachElementBefore(VanillaHudElements.PLAYER_LIST,
-				Identifier.fromNamespaceAndPath(MOD_ID, "info_panel"), InfoPanel::extract);
+				Identifier.fromNamespaceAndPath(MOD_ID, "info_panel"), UiCompat.hud(InfoPanel::extract));
 		HudElementRegistry.attachElementBefore(VanillaHudElements.PLAYER_LIST,
-				Identifier.fromNamespaceAndPath(MOD_ID, "autoclicker"), AutoClicker.HUD);
+				Identifier.fromNamespaceAndPath(MOD_ID, "autoclicker"), UiCompat.hud(AutoClicker.HUD));
 		// Spawn spots and the marker box are drawn in the world itself.
 		LevelRenderEvents.END_EXTRACTION.register(WorldOverlay::onEndExtraction);
 		// Shulker box preview: the grid drawn in the tooltip.
@@ -234,7 +234,7 @@ public class MobCounterClient implements ClientModInitializer {
 			overlay(client, cfg.spawnSpots ? "mobcounter.msg.spawn_on" : "mobcounter.msg.spawn_off");
 		}
 		while (KeyCombos.consume(lagKey)) {
-			if (client.level != null) client.gui.setScreen(new LagFinderScreen(null));
+			if (client.level != null) GameCompat.setScreen(new LagFinderScreen(null));
 		}
 		while (KeyCombos.consume(profileKey)) {
 			String name = MobCounterConfig.nextProfile();
@@ -246,7 +246,7 @@ public class MobCounterClient implements ClientModInitializer {
 			}
 		}
 		while (KeyCombos.consume(chestKey)) {
-			if (client.level != null) client.gui.setScreen(ChestSearchScreen.forSearching(null));
+			if (client.level != null) GameCompat.setScreen(ChestSearchScreen.forSearching(null));
 		}
 		while (KeyCombos.consume(fullbrightKey)) {
 			Visuals.toggleFullbright(client);
@@ -269,14 +269,14 @@ public class MobCounterClient implements ClientModInitializer {
 		}
 		// In an inventory these two are handled by the screen (InventoryTools.onKey); here: no screen open.
 		while (KeyCombos.consume(sortKey)) {
-			if (client.gui.screen() == null) InventoryTools.sortOwnInventory(client);
+			if (GameCompat.screen() == null) InventoryTools.sortOwnInventory(client);
 		}
 		while (KeyCombos.consume(layoutKey)) {
-			if (client.gui.screen() == null) InventoryTools.arrange(client);
+			if (GameCompat.screen() == null) InventoryTools.arrange(client);
 		}
 		Macros.tick(client);
 		while (KeyCombos.consume(settingsKey)) {
-			client.gui.setScreen(new MainMenuScreen(null));
+			GameCompat.setScreen(new MainMenuScreen(null));
 		}
 
 		if (client.player != null) {
@@ -294,7 +294,7 @@ public class MobCounterClient implements ClientModInitializer {
 		AutoClicker.tick(client);
 		QuickCraft.tick(client);
 
-		if (cfg.enabled || cfg.espEnabled || cfg.hasAlerts() || client.gui.screen() instanceof HudPositionScreen) {
+		if (cfg.enabled || cfg.espEnabled || cfg.hasAlerts() || GameCompat.screen() instanceof HudPositionScreen) {
 			MobScanner.tick(client);
 		} else {
 			MobEsp.clear();

@@ -58,7 +58,7 @@ public final class Marker {
 	static void extractHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		Minecraft client = Minecraft.getInstance();
 		Target t = target;
-		if (t == null || client.player == null || client.gui.hud.isHidden()) return;
+		if (t == null || client.player == null || GameCompat.hudHidden()) return;
 		MobEsp.Projector projector = MobEsp.projector(client, graphics);
 		float[] end = projector.towards(t.pos().x, t.pos().y, t.pos().z);
 		MobEsp.drawLine(graphics, graphics.guiWidth() / 2.0f, graphics.guiHeight() / 2.0f, end[0], end[1], 2,

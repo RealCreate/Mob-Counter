@@ -82,7 +82,7 @@ public final class Macros {
 	static void tick(Minecraft client) {
 		for (int i = 0; i < COUNT; i++) {
 			while (KeyCombos.consume(KEYS[i])) {
-				if (client.gui.screen() == null) run(client, i);
+				if (GameCompat.screen() == null) run(client, i);
 			}
 		}
 	}

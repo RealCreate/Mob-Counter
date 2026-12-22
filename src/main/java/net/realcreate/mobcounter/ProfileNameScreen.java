@@ -9,7 +9,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 /** Asks for a name, then saves the current settings as a new profile with that name. */
-public class ProfileNameScreen extends Screen {
+public class ProfileNameScreen extends ModScreen {
 	private final FeaturesScreen parent;
 	private EditBox name;
 	private Button save;
@@ -54,14 +54,14 @@ public class ProfileNameScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, this.title, this.width / 2, this.height / 2 - 50, Ui.WHITE);
 		graphics.centeredText(this.font, Component.translatable("mobcounter.profile_name.message"), this.width / 2, this.height / 2 - 36, Ui.GRAY);
 	}
 
 	@Override
 	public void onClose() {
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

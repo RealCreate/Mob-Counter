@@ -2,27 +2,59 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-// Pass -Ptarget=26.3 to compile against 26.3 instead of 26.2.
-def use263 = project.findProperty("target") == "26.3"
-def mcVersion = use263 ? project.minecraft_version_263 : project.minecraft_version
-def fabricApiVersion = use263 ? project.fabric_api_version_263 : project.fabric_api_version
-def modMenuVersion = use263 ? project.modmenu_version_263 : project.modmenu_version
-def xaeroMinimapVersion = use263 ? project.xaero_minimap_version_263 : project.xaero_minimap_version
-def xaeroWorldMapVersion = use263 ? project.xaero_worldmap_version_263 : project.xaero_worldmap_version
+// Pass -Ptarget=<minecraft version> to compile against another version than the default one, e.g. -Ptarget=26.4.1.
+def mcVersion = project.findProperty("target") ?: project.minecraft_version
+// The versions of everything else are in gradle.properties, as <name>_26.4 (also used for 26.4.1 and so on).
+def mcMain = mcVersion.tokenize(".").take(2).join(".")
+def forTarget = { String name ->
+	def value = project.findProperty("${name}_${mcMain}")
+	if (value == null) throw new GradleException("No ${name}_${mcMain} in gradle.properties: Minecraft ${mcVersion} is not set up as a target.")
+	value
+}
+def fabricApiVersion = forTarget("fabric_api_version")
+def modMenuVersion = forTarget("modmenu_version")
+def xaeroMinimapVersion = forTarget("xaero_minimap_version")
+def xaeroWorldMapVersion = forTarget("xaero_worldmap_version")
+
+// One jar can't cover all of 26.x: 26.2 and 26.4 each changed code the mod builds on. The code that differs is in
+// src/versions, the rest (nearly everything) in src/main. Each jar works on a group of Minecraft versions:
+def mcMinor = mcVersion.tokenize(".")[1] as int
+def versionDirs = [mcMinor < 2 ? "only-26.1" : "from-26.2", mcMinor < 4 ? "until-26.3" : "from-26.4"]
+def jarGroup = mcMinor < 2 ? "26.1" : mcMinor < 4 ? "26.2-26.3" : "26.4"
+def minecraftRange = ["26.1": '"~26.1"', "26.2-26.3": '["~26.2", "~26.3"]', "26.4": '"~26.4"'][jarGroup]
+
+sourceSets {
+	main {
+		versionDirs.each {
+			java.srcDir "src/versions/$it/java"
+			resources.srcDir "src/versions/$it/resources"
+		}
+	}
+}
 
 base {
 	archivesName = project.archives_base_name
 }
 
 repositories {
-	maven {
-		name = "Terraformers (Mod Menu)"
-		url = "https://maven.terraformersmc.com/releases/"
+	// "exclusive": other repositories (Maven Central) aren't asked for these at all.
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Terraformers (Mod Menu)"
+				url = "https://maven.terraformersmc.com/releases/"
+			}
+		}
+		filter { includeGroup "com.terraformersmc" }
 	}
-	maven {
-		name = "Modrinth (Xaero's maps)"
-		url = "https://api.modrinth.com/maven"
-		content { includeGroup "maven.modrinth" }
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth (Xaero's maps)"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter { includeGroup "maven.modrinth" }
 	}
 }
 
@@ -86,15 +118,19 @@ tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.Client
 
 processResources {
 	def version = project.version
+	def minecraft = minecraftRange
 	inputs.property "version", version
+	inputs.property "minecraft", minecraft
 
 	filesMatching("fabric.mod.json") {
-		expand "version": version
+		expand "version": version, "minecraft": minecraft
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
+	// Show every error: with several Minecraft versions, the default of 100 hides some.
+	it.options.compilerArgs += ["-Xmaxerrs", "2000"]
 }
 
 java {
@@ -103,6 +139,8 @@ java {
 }
 
 jar {
+	// e.g. mob-counter-1.12.0-mc26.4.jar
+	archiveClassifier = "mc" + jarGroup
 	def projectName = project.name
 	inputs.property "projectName", projectName
 

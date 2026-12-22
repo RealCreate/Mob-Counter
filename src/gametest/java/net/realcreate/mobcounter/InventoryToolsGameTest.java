@@ -56,7 +56,7 @@ public class InventoryToolsGameTest implements FabricClientGameTest {
 			MobCounterConfig.load();
 		});
 		try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(s -> s.setAllowCommands(true)).create()) {
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			sp.getServer().runCommand("gamerule spawn_mobs false");
 			sp.getServer().runCommand("time set 6000");
 			sp.getServer().runCommand("gamemode survival @p");
@@ -74,19 +74,24 @@ public class InventoryToolsGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.runOnClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
 					new BlockHitResult(Vec3.atCenterOf(chest), Direction.UP, chest, false)));
-			context.waitFor(mc -> mc.gui.screen() instanceof AbstractContainerScreen<?>, 100);
+			context.waitFor(mc -> GameCompat.screen() instanceof AbstractContainerScreen<?>, 100);
 			context.waitTicks(5);
 			context.takeScreenshot("inv-01-chest-before");
-			context.runOnClient(mc -> {
-				var screen = (AbstractContainerScreen<?>) mc.gui.screen();
-				List<Slot> slots = InventoryTools.containerSlots(screen.getMenu());
-				check(slots.size() == 27, "chest has 27 sortable slots");
-				check(InventoryTools.sort(mc, screen.getMenu(), slots), "chest sort ran");
+			// A real left click on the sort button: button numbers differ between versions, so this also checks those.
+			double[] button = context.computeOnClient(mc -> {
+				var screen = (AbstractContainerScreen<?>) GameCompat.screen();
+				check(InventoryTools.containerSlots(screen.getMenu()).size() == 27, "chest has 27 sortable slots");
+				double[] c = InventoryTools.sortButtonCenter(screen);
+				double scale = mc.getWindow().getGuiScale();
+				return new double[]{c[0] * scale, c[1] * scale};
 			});
+			context.getInput().setCursorPos(button[0], button[1]);
+			context.waitTicks(2);
+			context.getInput().pressMouse(InputConstants.getKey("key.mouse.left").getValue());
 			context.waitTicks(10); // let the server answer: if it disagreed, the slots would change back
 			context.takeScreenshot("inv-02-chest-sorted");
 			context.runOnClient(mc -> {
-				var screen = (AbstractContainerScreen<?>) mc.gui.screen();
+				var screen = (AbstractContainerScreen<?>) GameCompat.screen();
 				List<ItemStack> got = InventoryTools.containerSlots(screen.getMenu()).stream().map(Slot::getItem).toList();
 				log("chest after sort: " + describe(got));
 				// Game order: stone (1) before dirt before oak log before the sword; full stacks first, then the part stack.
@@ -100,7 +105,7 @@ public class InventoryToolsGameTest implements FabricClientGameTest {
 				check(screen.getMenu().getCarried().isEmpty(), "nothing left on the mouse");
 			});
 			context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
-			context.waitFor(mc -> mc.gui.screen() == null, 100);
+			context.waitFor(mc -> GameCompat.screen() == null, 100);
 			context.waitTicks(2);
 
 			// --- Sort your own inventory with no screen open; the hotbar stays as it is ---
@@ -186,9 +191,9 @@ public class InventoryToolsGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> MobCounterConfig.get().layoutSimilar = true);
 
 			// The buttons in your inventory and above a chest.
-			context.runOnClient(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+			context.runOnClient(mc -> GameCompat.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
 			context.waitTicks(5);
-			context.runOnClient(mc -> mc.gui.toastManager().clear());
+			context.runOnClient(mc -> GameCompat.toasts().clear());
 			context.waitTicks(2);
 			context.takeScreenshot("inv-03-inventory-buttons");
 			context.setScreen(() -> null);

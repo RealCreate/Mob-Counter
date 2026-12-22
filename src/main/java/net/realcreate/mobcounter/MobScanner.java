@@ -2,7 +2,6 @@ package net.realcreate.mobcounter;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -190,7 +189,7 @@ final class MobScanner {
 			sound = true;
 		}
 		if (sound && MobCounterConfig.get().alertSound) {
-			client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6f));
+			UiCompat.playSound(SoundEvents.NOTE_BLOCK_PLING, 1.6f);
 		}
 	}
 

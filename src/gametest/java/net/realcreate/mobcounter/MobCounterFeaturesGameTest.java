@@ -37,7 +37,7 @@ public class MobCounterFeaturesGameTest implements FabricClientGameTest {
 		profileTests(context);
 
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			sp.getServer().runCommand("time set 18000");
 			sp.getServer().runCommand("gamerule spawn_mobs false");
 			sp.getServer().runCommand("gamemode survival @p");

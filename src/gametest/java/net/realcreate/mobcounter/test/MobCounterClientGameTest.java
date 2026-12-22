@@ -1,5 +1,7 @@
 package net.realcreate.mobcounter.test;
 
+import net.realcreate.mobcounter.GameCompat;
+import net.realcreate.mobcounter.TestWorld;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -41,7 +43,7 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 		});
 
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			headGallery(context);
 			net.realcreate.mobcounter.PanelShots.run(context, sp);
 			sp.getServer().runCommand("difficulty normal");
@@ -257,7 +259,7 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 			int p = page;
 			context.setScreen(() -> new HeadGalleryScreen(p));
 			context.waitTicks(5);
-			boolean more = context.computeOnClient(mc -> mc.gui.screen() instanceof HeadGalleryScreen g && p * g.perPage() < g.count());
+			boolean more = context.computeOnClient(mc -> GameCompat.screen() instanceof HeadGalleryScreen g && p * g.perPage() < g.count());
 			if (!more) break;
 			context.takeScreenshot("heads-" + (page + 1));
 		}

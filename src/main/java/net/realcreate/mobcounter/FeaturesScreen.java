@@ -24,7 +24,7 @@ import java.util.List;
  * </ul>
  * The info panel and the chest tracker have their own sections in the main menu ({@link MainMenuScreen}).
  */
-public class FeaturesScreen extends Screen {
+public class FeaturesScreen extends ModScreen {
 	private static final int MAX_COL_W = 160;
 	private static final int HEADER_H = 14;
 
@@ -94,7 +94,7 @@ public class FeaturesScreen extends Screen {
 				}));
 		y += rowH;
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.features.alert_mobs"),
-						b -> this.minecraft.gui.setScreen(new EspSettingsScreen(this)))
+						b -> GameCompat.setScreen(new EspSettingsScreen(this)))
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.features.alert_mobs.tip")))
 				.bounds(left, y, colW, bh).build());
 		y += rowH + 4;
@@ -133,7 +133,7 @@ public class FeaturesScreen extends Screen {
 				}));
 		y += rowH;
 		Button lag = addRenderableWidget(Button.builder(Component.translatable("mobcounter.features.lag"),
-						b -> this.minecraft.gui.setScreen(new LagFinderScreen(this)))
+						b -> GameCompat.setScreen(new LagFinderScreen(this)))
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.features.lag.tip")))
 				.bounds(left, y, colW, bh).build());
 		y += rowH;
@@ -160,7 +160,7 @@ public class FeaturesScreen extends Screen {
 				.bounds(right, py, colW, bh).build());
 		py += rowH;
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.features.profile_new"),
-						b -> this.minecraft.gui.setScreen(new ProfileNameScreen(this)))
+						b -> GameCompat.setScreen(new ProfileNameScreen(this)))
 				.tooltip(Tooltip.create(Component.translatable("mobcounter.features.profile_new.tip")))
 				.bounds(right, py, colW, bh).build());
 		py += rowH;
@@ -208,17 +208,17 @@ public class FeaturesScreen extends Screen {
 	void afterProfileChange() {
 		MobScanner.clear();
 		SpawnSpots.clear();
-		this.minecraft.gui.setScreen(new FeaturesScreen(parent, tools));
+		GameCompat.setScreen(new FeaturesScreen(parent, tools));
 	}
 
 	private void confirmDelete() {
 		String name = MobCounterConfig.get().activeProfile;
-		this.minecraft.gui.setScreen(new ConfirmScreen(yes -> {
+		GameCompat.setScreen(new ConfirmScreen(yes -> {
 			if (yes) {
 				MobCounterConfig.deleteProfile(name);
 				afterProfileChange();
 			} else {
-				this.minecraft.gui.setScreen(this);
+				GameCompat.setScreen(this);
 			}
 		}, Component.translatable("mobcounter.features.profile_delete.title", name),
 				Component.translatable("mobcounter.features.profile_delete.message")));
@@ -245,8 +245,8 @@ public class FeaturesScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		if (keys.isListening()) {
 			graphics.centeredText(this.font, keys.listeningTitle(), this.width / 2, 8, 0xFFFFFF55);
 		} else {
@@ -259,6 +259,6 @@ public class FeaturesScreen extends Screen {
 	public void onClose() {
 		MobCounterConfig.save();
 		this.minecraft.options.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

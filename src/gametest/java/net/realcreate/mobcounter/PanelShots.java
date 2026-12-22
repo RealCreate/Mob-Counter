@@ -180,7 +180,7 @@ public final class PanelShots {
 		sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~ ~ 0 35");
 		context.waitTicks(10);
 		// No "advancement made" pop-ups over the screenshots.
-		context.runOnClient(mc -> mc.gui.toastManager().clear());
+		context.runOnClient(mc -> GameCompat.toasts().clear());
 		List<String> chestInfo = panel(context);
 		log("mixed chest: " + chestInfo);
 		context.takeScreenshot("panel-8-chest-contents-as-icons");
@@ -197,18 +197,18 @@ public final class PanelShots {
 		// --- The chest tracker screen: all items, search, containers, settings ---
 		context.setScreen(() -> new ChestSearchScreen(null));
 		context.runOnClient(mc -> {
-			ChestSearchScreen s = (ChestSearchScreen) mc.gui.screen();
+			ChestSearchScreen s = (ChestSearchScreen) GameCompat.screen();
 			s.showTab(0);
 		});
 		context.waitTicks(3);
 		context.runOnClient(mc -> {
-			ChestSearchScreen s = (ChestSearchScreen) mc.gui.screen();
+			ChestSearchScreen s = (ChestSearchScreen) GameCompat.screen();
 			s.searchFor("");
 		});
 		context.waitTicks(3);
 		// Hover over the first item for its tooltip.
 		double[] at = context.computeOnClient(mc -> {
-			ChestSearchScreen s = (ChestSearchScreen) mc.gui.screen();
+			ChestSearchScreen s = (ChestSearchScreen) GameCompat.screen();
 			int[] p = s.firstCell();
 			double scale = mc.getWindow().getGuiScale();
 			return new double[]{(p[0] + 8) * scale, (p[1] + 8) * scale};
@@ -217,18 +217,18 @@ public final class PanelShots {
 		context.waitTicks(3);
 		context.takeScreenshot("chests-1-all-items");
 		context.getInput().setCursorPos(2, 2);
-		context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchFor("ingot"));
+		context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).searchFor("ingot"));
 		context.waitTicks(3);
 		context.takeScreenshot("chests-2-search-ingot");
-		context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).showTab(1));
+		context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).showTab(1));
 		context.waitTicks(3);
 		context.takeScreenshot("chests-3-containers-tab");
-		context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).showTab(2));
+		context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).showTab(2));
 		context.waitTicks(3);
 		context.takeScreenshot("chests-4-settings-tab");
-		context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).showTab(0));
+		context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).showTab(0));
 		context.waitTicks(2);
-		context.runOnClient(mc -> ((ChestSearchScreen) mc.gui.screen()).searchAndPick("cobble"));
+		context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).searchAndPick("cobble"));
 		context.waitTicks(5);
 		check(context.computeOnClient(mc -> ChestHighlights.entries().size() == 5), "clicking cobblestone highlights all 5 containers with it");
 		sp.getServer().runCommand("execute as @p at @p run tp @s ~ ~2 ~-6 0 20");
@@ -254,16 +254,16 @@ public final class PanelShots {
 		context.runOnClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
 				new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)));
 		try {
-			context.waitFor(mc -> mc.gui.screen() instanceof AbstractContainerScreen<?>, 100);
+			context.waitFor(mc -> GameCompat.screen() instanceof AbstractContainerScreen<?>, 100);
 		} catch (Throwable t) {
-			log("could not open " + pos + ": screen " + context.computeOnClient(mc -> String.valueOf(mc.gui.screen()))
+			log("could not open " + pos + ": screen " + context.computeOnClient(mc -> String.valueOf(GameCompat.screen()))
 					+ ", block " + context.computeOnClient(mc -> mc.level.getBlockState(pos).toString()));
 			context.takeScreenshot("debug-open-failed");
 			throw t;
 		}
 		context.waitTicks(3);
 		context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
-		context.waitFor(mc -> mc.gui.screen() == null, 100);
+		context.waitFor(mc -> GameCompat.screen() == null, 100);
 		context.waitTicks(2);
 	}
 

@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * Mobs, Chest tracker, Info panel, Other tools, Visuals, X-ray and Utilities. In one column if they fit with their
  * descriptions, else in two columns; on very small windows only the buttons (the description is in the tooltip).
  */
-public class MainMenuScreen extends Screen {
+public class MainMenuScreen extends ModScreen {
 	/** {@code icon} makes the item to show; items can only be made once a world is loaded. */
 	private record Section(String id, Supplier<ItemStack> icon, Function<Screen, Screen> open) {}
 
@@ -89,7 +89,7 @@ public class MainMenuScreen extends Screen {
 			int y = top + row * sectionH;
 			Component name = Component.translatable("mobcounter.menu." + s.id());
 			Component desc = Component.translatable("mobcounter.menu." + s.id() + ".desc");
-			addRenderableWidget(Button.builder(name, b -> this.minecraft.gui.setScreen(s.open().apply(this)))
+			addRenderableWidget(Button.builder(name, b -> GameCompat.setScreen(s.open().apply(this)))
 					.tooltip(Tooltip.create(desc))
 					.bounds(x, y, bw, 20).build());
 			List<FormattedCharSequence> lines = descriptions ? this.font.split(desc, bw) : List.of();
@@ -102,7 +102,7 @@ public class MainMenuScreen extends Screen {
 		int bx = this.width / 2 - bottomW / 2;
 		int by = Math.min(maxY + (descriptions ? 0 : 6), this.height - 24);
 		addRenderableWidget(Button.builder(Component.translatable("mobcounter.menu.keys_help"),
-						b -> this.minecraft.gui.setScreen(new KeyHelpScreen(this)))
+						b -> GameCompat.setScreen(new KeyHelpScreen(this)))
 				.bounds(bx, by, bhalf, 20).build());
 		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
 				.bounds(bx + bottomW - bhalf, by, bhalf, 20).build());
@@ -117,8 +117,8 @@ public class MainMenuScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, this.title, this.width / 2, 8, Ui.WHITE);
 		for (Drawn d : drawn) {
 			if (d.icon() != null) graphics.item(d.icon(), d.iconX(), d.iconY());
@@ -133,6 +133,6 @@ public class MainMenuScreen extends Screen {
 	@Override
 	public void onClose() {
 		MobCounterConfig.save();
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 }

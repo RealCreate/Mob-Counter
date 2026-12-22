@@ -12,7 +12,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EntityTypes;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,7 +52,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		smallWindowTests(context);
 
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			sp.getServer().runCommand("difficulty normal");
 			sp.getServer().runCommand("time set 18000");
 			sp.getServer().runCommand("gamerule spawn_mobs false");
@@ -161,7 +160,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.takeScreenshot("edge-10-settings-waiting-for-key");
 			context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
 			context.waitTicks(2);
-			check(context.computeOnClient(mc -> mc.gui.screen() instanceof SettingsScreen), "Esc while waiting keeps the settings open");
+			check(context.computeOnClient(mc -> GameCompat.screen() instanceof SettingsScreen), "Esc while waiting keeps the settings open");
 			check(context.computeOnClient(mc -> MobCounterClient.toggleKey.isUnbound()), "Esc while waiting unbinds the key");
 			context.runOnClient(mc -> {
 				MobCounterClient.toggleKey.setKey(MobCounterClient.toggleKey.getDefaultKey());
@@ -229,7 +228,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.takeScreenshot("edge-12-settings-in-world");
 			context.clickScreenButton("mobcounter.settings.reset");
 			context.waitTicks(2);
-			check(context.computeOnClient(mc -> mc.gui.screen() instanceof ConfirmScreen), "Reset asks for confirmation");
+			check(context.computeOnClient(mc -> GameCompat.screen() instanceof ConfirmScreen), "Reset asks for confirmation");
 			context.takeScreenshot("edge-13-reset-confirmation");
 			context.clickScreenButton("gui.no");
 			context.waitTicks(2);
@@ -246,7 +245,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			// --- Head icons for awkward mobs ---
 			sp.getServer().runCommand("execute as @p at @p run tp @s ~-100 ~ ~");
 			context.waitTicks(60);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			String[] awkward = {"horse", "donkey", "llama", "camel", "goat", "enderman", "wither_skeleton", "cat", "panda", "ghast"};
 			for (int k = 0; k < awkward.length; k++) {
 				sp.getServer().runCommand("execute as @p at @p run summon " + awkward[k] + " ~" + (-12 + 3 * k) + " ~ ~12 {NoAI:1b,PersistenceRequired:1b,Silent:1b}");
@@ -257,7 +256,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			// --- Mob farm: ~45 types, ~270 mobs; hostile types come first ---
 			sp.getServer().runCommand("execute as @p at @p run tp @s ~200 ~ ~200");
 			context.waitTicks(80);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.runOnClient(mc -> {
 				mc.options.framerateLimit().set(260);
 				mc.options.enableVsync().set(false);
@@ -291,9 +290,9 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			String babyRows = context.computeOnClient(mc -> {
 				List<MobScanner.Group> g = MobScanner.groups();
 				for (int k = 0; k + 1 < g.size(); k++) {
-					if (g.get(k).type() == EntityTypes.COW && !g.get(k).baby()) {
+					if (g.get(k).type() == GameCompat.COW && !g.get(k).baby()) {
 						MobScanner.Group next = g.get(k + 1);
-						return g.get(k).count() + "/" + (next.type() == EntityTypes.COW && next.baby() ? next.count() : -1)
+						return g.get(k).count() + "/" + (next.type() == GameCompat.COW && next.baby() ? next.count() : -1)
 								+ "/" + next.name().getString();
 					}
 				}
@@ -303,7 +302,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.runOnClient(mc -> { MobCounterConfig.get().splitBabies = false; MobScanner.forceRescan(); });
 			context.waitTicks(2);
 			int together = context.computeOnClient(mc -> MobScanner.groups().stream()
-					.filter(g -> g.type() == EntityTypes.COW).mapToInt(g -> g.baby() ? -100 : g.count()).sum());
+					.filter(g -> g.type() == GameCompat.COW).mapToInt(g -> g.baby() ? -100 : g.count()).sum());
 			check(together == 9, "babies off: expected one line of 9 cows, got " + together);
 			context.runOnClient(mc -> MobCounterConfig.get().splitBabies = true);
 			sp.getServer().runCommand("kill @e[tag=babytest]");
@@ -501,8 +500,8 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 
 	private static void checkFits(ClientGameTestContext context, String what) {
 		String outside = context.computeOnClient(mc -> {
-			int w = mc.gui.screen().width, h = mc.gui.screen().height;
-			for (GuiEventListener l : mc.gui.screen().children()) {
+			int w = GameCompat.screen().width, h = GameCompat.screen().height;
+			for (GuiEventListener l : GameCompat.screen().children()) {
 				if (l instanceof AbstractWidget a && (a.getX() < 0 || a.getY() < 0 || a.getX() + a.getWidth() > w || a.getY() + a.getHeight() > h)) {
 					return a.getMessage().getString() + " at " + a.getX() + "," + a.getY() + " size " + a.getWidth() + "x" + a.getHeight();
 				}
@@ -513,8 +512,8 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		// No two buttons on top of each other (like "Alert mobs..." running into the Profiles row in 1.8.4).
 		String overlap = context.computeOnClient(mc -> {
 			List<AbstractWidget> widgets = new ArrayList<>();
-			for (GuiEventListener l : mc.gui.screen().children()) {
-				if (l instanceof AbstractWidget a && a.visible) widgets.add(a);
+			for (GuiEventListener l : GameCompat.screen().children()) {
+				if (l instanceof AbstractWidget a && UiCompat.isVisible(a)) widgets.add(a);
 			}
 			for (int i = 0; i < widgets.size(); i++) {
 				for (int j = i + 1; j < widgets.size(); j++) {
@@ -603,21 +602,21 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 	}
 
 	private static String findButtonText(Minecraft mc, String contains) {
-		for (GuiEventListener l : mc.gui.screen().children()) {
+		for (GuiEventListener l : GameCompat.screen().children()) {
 			if (l instanceof AbstractWidget w && w.getMessage().getString().contains(contains)) return w.getMessage().getString();
 		}
 		return "(none)";
 	}
 
 	private static AbstractWidget findButton(Minecraft mc, String text) {
-		for (GuiEventListener l : mc.gui.screen().children()) {
+		for (GuiEventListener l : GameCompat.screen().children()) {
 			if (l instanceof AbstractWidget w && w.getMessage().getString().equals(text)) return w;
 		}
 		throw new AssertionError("no button " + text);
 	}
 
 	private static EditBox findEditBox(Minecraft mc) {
-		for (GuiEventListener l : mc.gui.screen().children()) {
+		for (GuiEventListener l : GameCompat.screen().children()) {
 			if (l instanceof EditBox b) return b;
 		}
 		throw new AssertionError("no edit box");
@@ -627,7 +626,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 	private static void clickButtonContaining(ClientGameTestContext context, String text) {
 		double[] pos = context.computeOnClient(mc -> {
 			double scale = mc.getWindow().getGuiScale();
-			for (GuiEventListener l : mc.gui.screen().children()) {
+			for (GuiEventListener l : GameCompat.screen().children()) {
 				if (l instanceof AbstractWidget w && w.getMessage().getString().contains(text)) {
 					return new double[]{(w.getX() + w.getWidth() / 2.0) * scale, (w.getY() + w.getHeight() / 2.0) * scale};
 				}

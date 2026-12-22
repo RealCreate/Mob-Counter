@@ -79,7 +79,7 @@ public final class Freecam {
 		prevX = x;
 		prevY = y;
 		prevZ = z;
-		if (client.gui.screen() != null) return;
+		if (GameCompat.screen() != null) return;
 		var o = client.options;
 		float forward = (o.keyUp.isDown() ? 1 : 0) - (o.keyDown.isDown() ? 1 : 0);
 		float strafe = (o.keyLeft.isDown() ? 1 : 0) - (o.keyRight.isDown() ? 1 : 0);
@@ -99,7 +99,7 @@ public final class Freecam {
 	/** Mouse movement, the same way the player turns. */
 	public static void turn(double xo, double yo) {
 		yaw += (float) xo * 0.15F;
-		pitch = Mth.clamp(pitch + (float) yo * 0.15F, -90.0F, 90.0F);
+		pitch = Math.clamp(pitch + (float) yo * 0.15F, -90.0F, 90.0F);
 	}
 
 	public static float yaw() {

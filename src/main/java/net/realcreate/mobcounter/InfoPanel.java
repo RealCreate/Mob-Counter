@@ -135,7 +135,7 @@ final class InfoPanel {
 		long now = System.nanoTime();
 		float dt = lastFrameNanos == 0 ? 0f : Math.min(0.1f, (now - lastFrameNanos) / 1e9f);
 		lastFrameNanos = now;
-		if (!MobCounterConfig.get().infoPanel || client.player == null || client.level == null || client.gui.hud.isHidden()) {
+		if (!MobCounterConfig.get().infoPanel || client.player == null || client.level == null || GameCompat.hudHidden()) {
 			shown = null;
 			alpha = 0;
 			return;
@@ -554,7 +554,7 @@ final class InfoPanel {
 	static int bossBarsBottom(Minecraft client, int screenH) {
 		int n;
 		try {
-			n = ((BossHealthOverlayAccessor) client.gui.hud.getBossOverlay()).mobcounter$events().size();
+			n = ((BossHealthOverlayAccessor) GameCompat.bossOverlay()).mobcounter$events().size();
 		} catch (RuntimeException e) {
 			return 0;
 		}

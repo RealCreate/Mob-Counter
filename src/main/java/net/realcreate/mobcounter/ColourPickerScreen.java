@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  * Calls {@code onDone} with the colour when you press Done, or with null for the reset button
  * ("Use type colour" for mobs, "Default" for the chest highlight). Cancel or Esc leaves the colour as it was.
  */
-public class ColourPickerScreen extends Screen {
+public class ColourPickerScreen extends ModScreen {
 	/** Preset palette: the 16 Minecraft text colours plus some extra bright and soft colours. */
 	private static final int[] PALETTE = {
 			0xFF5555, 0xFFAA00, 0xFFFF55, 0x55FF55, 0x55FFFF, 0x5555FF, 0xFF55FF, 0xFFFFFF,
@@ -241,7 +241,7 @@ public class ColourPickerScreen extends Screen {
 
 	private void finish(@Nullable String colour) {
 		onDone.accept(colour);
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 
 	// ---------------------------------------------------------------- mouse on the square and bars
@@ -252,7 +252,7 @@ public class ColourPickerScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0) {
+		if (Ui.isLeftClick(event)) {
 			if (in(event.x(), event.y(), sqX, sq)) drag = Drag.SQUARE;
 			else if (in(event.x(), event.y(), hueX, BAR_W)) drag = Drag.HUE;
 			else if (in(event.x(), event.y(), alphaX, BAR_W)) drag = Drag.ALPHA;
@@ -316,8 +316,8 @@ public class ColourPickerScreen extends Screen {
 	// ---------------------------------------------------------------- drawing
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		super.drawScreen(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, this.title, this.width / 2, 10, Ui.WHITE);
 
 		// The square: each column goes from the colour at full brightness (top) to black (bottom).
@@ -405,7 +405,7 @@ public class ColourPickerScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		this.minecraft.gui.setScreen(parent);
+		GameCompat.setScreen(parent);
 	}
 
 	/** Slider for one colour channel (0-255). */

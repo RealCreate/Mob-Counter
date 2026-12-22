@@ -1,7 +1,7 @@
 name: Build and release
 
-# Every push to main builds the mod, runs the in-game tests (26.2, and the same jar on 26.3),
-# and publishes a new GitHub Release with the jar if they pass.
+# Every push to main builds the mod, runs the in-game tests on every Minecraft 26.x version
+# (see compat.yml), and publishes a new GitHub Release with the three jars if they pass.
 # The version is bumped automatically from the latest release tag (patch by default).
 # To bump minor/major instead, put "#minor" or "#major" in the first line of the commit message,
 # or run this workflow by hand from the Actions tab.
@@ -28,19 +28,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  version:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - uses: gradle/actions/setup-gradle@v6
 
       - name: Work out next version
         id: version
@@ -69,27 +64,29 @@ jobs:
           echo "Releasing $NEXT (previous: ${LAST:-none})"
           echo "version=$NEXT" >> "$GITHUB_OUTPUT"
 
-      - name: Compile against 26.3 (compatibility check)
-        run: ./gradlew build -Ptarget=26.3 -Pversion=${{ steps.version.outputs.version }}
+  # Builds the jars and runs them in the real game, on every version they are for.
+  test:
+    needs: version
+    uses: ./.github/workflows/compat.yml
+    permissions:
+      contents: read
+    with:
+      version: ${{ needs.version.outputs.version }}
 
-      - name: Build release jar (compiled against 26.2, runs on 26.2 and 26.3)
-        run: |
-          ./gradlew clean build -Pversion=${{ steps.version.outputs.version }}
-          mkdir -p dist
-          cp build/libs/mob-counter-${{ steps.version.outputs.version }}.jar dist/
+  release:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      # The game tests start the real game headless: Xvfb for the window, and Vulkan drivers because
-      # 26.3 can't open an OpenGL window on Xvfb.
-      - name: Install packages for the in-game tests
-        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
-
-      - name: In-game test on 26.2
-        run: ./gradlew runProductionClientGameTest -Pversion=${{ steps.version.outputs.version }}
-
-      # The important one: the exact jar we are about to release, running on 26.3.
-      - name: In-game test of the release jar on 26.3
-        timeout-minutes: 40
-        run: ./gradlew runProductionClientGameTest -Ptarget=26.3 -PmodJar=$PWD/dist/mob-counter-${{ steps.version.outputs.version }}.jar -Pversion=${{ steps.version.outputs.version }}
+      # The exact jars that were tested.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: jar-*
+          path: dist
+          merge-multiple: true
 
       # Release notes: the "Unreleased" part of CHANGELOG.md (what was added / changed / fixed).
       # If it is empty, GitHub's list of commits is used instead.
@@ -97,18 +94,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V=${{ steps.version.outputs.version }}
+          V=${{ needs.version.outputs.version }}
           python3 .github/scripts/changelog.py notes notes.md
           if [ -s notes.md ]; then NOTES=(--notes-file notes.md); else NOTES=(--generate-notes); fi
-          gh release create "v$V" dist/mob-counter-$V.jar \
+          gh release create "v$V" dist/mob-counter-$V-mc*.jar \
             --target "$GITHUB_SHA" \
-            --title "Mob Counter $V (Minecraft 26.2 / 26.3)" \
+            --title "Mob Counter $V (Minecraft 26.1 - 26.4.1)" \
             "${NOTES[@]}"
 
       # Rename "Unreleased" in CHANGELOG.md to this version. Pushing a .md change doesn't start another release.
       - name: Stamp the changelog with the version
         run: |
-          V=${{ steps.version.outputs.version }}
+          V=${{ needs.version.outputs.version }}
           python3 .github/scripts/changelog.py stamp "$V"
           if git diff --quiet CHANGELOG.md; then exit 0; fi
           git config user.name "github-actions[bot]"

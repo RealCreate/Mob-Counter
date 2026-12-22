@@ -131,6 +131,12 @@ public final class InventoryTools {
 		return out;
 	}
 
+	/** Middle of the container's sort button on screen (used by the game test to click it with the mouse). */
+	static double[] sortButtonCenter(AbstractContainerScreen<?> screen) {
+		Button b = buttons(screen).getFirst();
+		return new double[]{b.x + SIZE / 2.0, b.y + SIZE / 2.0};
+	}
+
 	/** Draws the buttons (called after the screen's slots are drawn). */
 	public static void extract(AbstractContainerScreen<?> screen, GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		for (Button b : buttons(screen)) {
@@ -173,8 +179,7 @@ public final class InventoryTools {
 				case SAVE -> saveLayout(mc);
 				case ARRANGE -> arrange(mc);
 			}
-			mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-					net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
+			UiCompat.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f);
 			return true;
 		}
 		return false;
@@ -183,7 +188,7 @@ public final class InventoryTools {
 	/** The sort key in an inventory: sorts the part under the mouse (your inventory if the mouse is elsewhere). */
 	public static void sortUnderMouse(AbstractContainerScreen<?> screen, double x, double y) {
 		if (OTHER_MOD || screen instanceof CreativeModeInventoryScreen) return;
-		Slot hovered = ((ContainerScreenAccessor) screen).mobcounter$slotAt(x, y);
+		Slot hovered = ContainerCompat.slotAt(screen, x, y);
 		List<Slot> chest = containerSlots(screen.getMenu());
 		List<Slot> target = hovered != null && chest.contains(hovered) ? chest : playerSlots(screen.getMenu(), MobCounterConfig.get().sortHotbar);
 		if (target.size() >= 2) sort(Minecraft.getInstance(), screen.getMenu(), target);

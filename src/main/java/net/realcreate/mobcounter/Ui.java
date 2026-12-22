@@ -10,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -54,6 +53,11 @@ final class Ui {
 	 */
 	static boolean isLeftClick(MouseButtonEvent event) {
 		return event.button() == InputConstants.getKey("key.mouse.left").getValue();
+	}
+
+	/** True for the right mouse button (GLFW: 1, SDL: 3), looked up by name like {@link #isLeftClick}. */
+	static boolean isRightClick(MouseButtonEvent event) {
+		return event.button() == InputConstants.getKey("key.mouse.right").getValue();
 	}
 
 	/** Names of the other keybinds that use the same key, e.g. ["Open Map"]. */
@@ -105,14 +109,14 @@ final class Ui {
 
 	/**
 	 * Draws a GUI sprite (e.g. "hud/heart/full"). Found by reflection because the drawing pipeline class moved
-	 * package between 26.2 and 26.3, and one jar runs on both. Returns false if it couldn't draw.
+	 * package between 26.2 and 26.3, and one jar runs on both (26.4 has yet another class for it). Returns false
+	 * if it couldn't draw.
 	 */
 	static boolean sprite(GuiGraphicsExtractor graphics, Identifier id, int x, int y, int w, int h, float alpha) {
 		if (!spriteLookupDone) {
 			spriteLookupDone = true;
 			try {
-				Class<?> pipelines = Class.forName("net.minecraft.client.renderer.RenderPipelines");
-				guiTextured = pipelines.getField("GUI_TEXTURED").get(null);
+				guiTextured = UiCompat.texturedPipeline();
 				for (java.lang.reflect.Method m : GuiGraphicsExtractor.class.getMethods()) {
 					Class<?>[] p = m.getParameterTypes();
 					if (m.getName().equals("blitSprite") && p.length == 7 && p[0].isInstance(guiTextured)
@@ -180,11 +184,11 @@ final class Ui {
 	/** Sample rows for previews when there are no real mobs nearby. Heads only when a world is loaded. */
 	static List<MobScanner.Group> previewGroups() {
 		List<MobScanner.Group> groups = new ArrayList<>();
-		addPreview(groups, EntityTypes.ZOMBIE, 5, false);
-		addPreview(groups, EntityTypes.SKELETON, 3, false);
-		addPreview(groups, EntityTypes.COW, 2, false);
-		if (MobCounterConfig.get().splitBabies) addPreview(groups, EntityTypes.COW, 1, true);
-		addPreview(groups, EntityTypes.SQUID, 1, false);
+		addPreview(groups, GameCompat.ZOMBIE, 5, false);
+		addPreview(groups, GameCompat.SKELETON, 3, false);
+		addPreview(groups, GameCompat.COW, 2, false);
+		if (MobCounterConfig.get().splitBabies) addPreview(groups, GameCompat.COW, 1, true);
+		addPreview(groups, GameCompat.SQUID, 1, false);
 		return groups;
 	}
 

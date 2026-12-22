@@ -1,6 +1,5 @@
 package net.realcreate.mobcounter;
 
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
@@ -121,7 +120,7 @@ public final class AutoClicker {
 			overlay(client, Component.translatable("mobcounter.msg.autoclick_health").withStyle(ChatFormatting.RED));
 			return;
 		}
-		var screen = client.gui.screen();
+		var screen = GameCompat.screen();
 		if (screen != null && !cfg.autoclickBackground) {
 			// "Keep going in menus" is off: wait until the screen closes.
 			holdAttack = false;
@@ -251,10 +250,10 @@ public final class AutoClicker {
 	}
 
 	/** The small "Autoclicker: Attack" line in a corner of the screen while it runs. */
-	static final HudElement HUD = (GuiGraphicsExtractor graphics, DeltaTracker delta) -> {
+	static final UiCompat.HudPart HUD = (GuiGraphicsExtractor graphics, DeltaTracker delta) -> {
 		MobCounterConfig cfg = MobCounterConfig.get();
 		Minecraft client = Minecraft.getInstance();
-		if (!running || !cfg.autoclickHud || client.gui.hud.isHidden()) return;
+		if (!running || !cfg.autoclickHud || GameCompat.hudHidden()) return;
 		Component text = Component.translatable("mobcounter.autoclick.hud_line", what(cfg));
 		int w = client.font.width(text);
 		int corner = cfg.autoclickHudCorner;

@@ -45,7 +45,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 		});
 
 		try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(s -> s.setAllowCommands(true)).create()) {
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			sp.getServer().runCommand("gamerule spawn_mobs false");
 			sp.getServer().runCommand("gamerule advance_time false");
 			sp.getServer().runCommand("time set 18000");
@@ -62,7 +62,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("setblock " + (bx + 2) + " " + (by + 3) + " " + (bz + 2) + " spawner");
 			sp.getServer().runCommand("tp @p " + (bx + 0.5) + " " + (by + 2) + " " + (bz - 4.5) + " 0 10");
 			context.waitTicks(20);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.takeScreenshot("extra-01-stone-wall-before-xray");
 
 			context.runOnClient(mc -> {
@@ -70,7 +70,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				Xray.changed();
 			});
 			context.waitTicks(5);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.waitTicks(5);
 			check(context.computeOnClient(mc -> Xray.active()), "X-ray is on");
 			check(context.computeOnClient(mc -> Visuals.fullbright()), "fullbright is on while X-ray is on");
@@ -83,7 +83,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				MobCounterConfig.get().xrayBoxRange = 16;
 			});
 			context.waitTicks(25);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			BlockPos diamond = new BlockPos(bx, by + 2, bz + 3);
 			check(context.computeOnClient(mc -> Xray.found().stream().anyMatch(f -> f.x() == diamond.getX() && f.y() == diamond.getY() && f.z() == diamond.getZ())),
 					"boxes found the diamond ore inside the stone");
@@ -103,7 +103,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("fill " + (p.getX() - 20) + " " + (p.getY() + 8) + " " + (p.getZ() - 20) + " " + (p.getX() + 20) + " " + (p.getY() + 8) + " " + (p.getZ() + 20) + " stone");
 			sp.getServer().runCommand("tp @p " + (p.getX() - 10.5) + " " + p.getY() + " " + (p.getZ() - 10.5) + " -45 20");
 			context.waitTicks(20);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.takeScreenshot("extra-04-dark-under-roof");
 			context.runOnClient(mc -> MobCounterConfig.get().fullbright = true);
 			context.waitTicks(5);
@@ -116,7 +116,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("tp @p " + (p.getX() - 19.5) + " " + (p.getY() + 1) + " " + (p.getZ() + 11.5) + " 0 0");
 			sp.getServer().runCommand("effect give @p water_breathing infinite 0 true");
 			context.waitTicks(20);
-			sp.getConnection().waitForChunksRender();
+			TestWorld.waitForChunks(sp);
 			context.runOnClient(mc -> MobCounterConfig.get().fullbright = true);
 			context.waitTicks(3);
 			context.takeScreenshot("extra-06-under-water-normal");
@@ -216,7 +216,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			double[] cursor = context.computeOnClient(mc -> {
 				double scale = mc.getWindow().getGuiScale();
-				int left = (mc.gui.screen().width - 176) / 2, top = (mc.gui.screen().height - 166) / 2;
+				int left = (GameCompat.screen().width - 176) / 2, top = (GameCompat.screen().height - 166) / 2;
 				// Hotbar slot 0 of the inventory screen.
 				return new double[]{(left + 16) * scale, (top + 150) * scale};
 			});
@@ -292,11 +292,11 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				check(!AutoClicker.running(), "autoclicker stops");
 				check(!mc.options.keyJump.isDown(), "autoclicker lets go of jump when stopped");
 				MobCounterConfig.get().autoclickJump = false;
-				var villager = net.minecraft.world.entity.EntityTypes.VILLAGER.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
-				var zombie = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				var villager = GameCompat.VILLAGER.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				var zombie = GameCompat.ZOMBIE.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				check(AutoClicker.isProtected(villager), "autoclicker never hits villagers");
 				check(!AutoClicker.isProtected(zombie), "autoclicker hits zombies");
-				var stand = net.minecraft.world.entity.EntityTypes.ARMOR_STAND.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+				var stand = GameCompat.ARMOR_STAND.create(mc.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 				check(!AutoClicker.isProtected(stand), "autoclicker hits armour stands");
 				stand.setCustomName(net.minecraft.network.chat.Component.literal("Dummy"));
 				check(AutoClicker.isProtected(stand), "autoclicker never hits named armour stands");
@@ -313,14 +313,14 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				cfg.autoclickAttack = true;
 				cfg.autoclickAttackMode = AutoClicker.SPAM;
 				cfg.autoclickAttackDelay = 10;
-				mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+				GameCompat.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
 				AutoClicker.toggle(mc);
 			});
 			context.waitTicks(30);
 			context.runOnClient(mc -> AutoClicker.stop(mc));
 			context.setScreen(() -> null);
 			float pigHealth = sp.getServer().computeOnServer(s -> {
-				var pigs = s.overworld().getEntities(net.minecraft.world.entity.EntityTypes.PIG, e -> true);
+				var pigs = s.overworld().getEntities(GameCompat.PIG, e -> true);
 				return pigs.isEmpty() ? 0f : pigs.get(0).getHealth();
 			});
 			check(pigHealth < 10f, "autoclicker hits while the inventory is open (pig health " + pigHealth + ")");
@@ -342,7 +342,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				Freecam.toggle(mc);
 			});
 			float freecamPig = sp.getServer().computeOnServer(s -> {
-				var pigs = s.overworld().getEntities(net.minecraft.world.entity.EntityTypes.PIG, e -> e.entityTags().contains("freecam_pig"));
+				var pigs = s.overworld().getEntities(GameCompat.PIG, e -> e.entityTags().contains("freecam_pig"));
 				return pigs.isEmpty() ? 0f : pigs.get(0).getHealth();
 			});
 			check(freecamPig < 10f, "autoclicker hits in freecam (pig health " + freecamPig + ")");
@@ -357,10 +357,10 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("clear @p");
 			sp.getServer().runCommand("give @p minecraft:dirt 10");
 			context.waitTicks(5);
-			context.runOnClient(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+			context.runOnClient(mc -> GameCompat.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
 			context.waitTicks(3);
 			context.runOnClient(mc -> {
-				var screen = (net.minecraft.client.gui.screens.inventory.InventoryScreen) mc.gui.screen();
+				var screen = (net.minecraft.client.gui.screens.inventory.InventoryScreen) GameCompat.screen();
 				var menu = screen.getMenu();
 				var inv = mc.player.getInventory();
 				java.util.function.IntFunction<net.minecraft.world.inventory.Slot> slotOf = i -> {
@@ -379,7 +379,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				var a = slotOf.apply(9);
 				var b = slotOf.apply(10);
 				var d = slotOf.apply(11);
-				((net.realcreate.mobcounter.mixin.ContainerScreenAccessor) screen).mobcounter$click(hot, hot.index, 0, net.minecraft.world.inventory.ContainerInput.PICKUP);
+				ContainerCompat.click(screen, hot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP);
 				check(menu.getCarried().getCount() == 10, "holding the stack");
 				double[] ca = MouseTweaks.slotCenter(screen, a), cb = MouseTweaks.slotCenter(screen, b), cd = MouseTweaks.slotCenter(screen, d);
 				check(MouseTweaks.onClick(screen, ca[0], ca[1], 1), "RMB tweak handles the right-click");

@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Things drawn in the world itself (with depth, so they sit on the blocks): spawn spots and the marker.
- * Uses Minecraft's own "gizmo" shapes, which work the same on 26.2 and 26.3. Called once per frame, while
+ * Uses Minecraft's own "gizmo" shapes, which work the same on every 26.x version. Called once per frame, while
  * the world is being prepared for drawing.
  */
 final class WorldOverlay {
@@ -28,7 +28,7 @@ final class WorldOverlay {
 		var xray = Xray.found();
 		if (!spots && marker == null && chests.isEmpty() && xray.isEmpty()) return;
 
-		try (var ignored = client.levelRenderer.collectPerFrameRenderThreadGizmos()) {
+		try (var ignored = GameCompat.gizmos()) {
 			if (spots) {
 				GizmoStyle always = GizmoStyle.strokeAndFill(ALWAYS_LINE, 1.0f, ALWAYS_FILL);
 				GizmoStyle night = GizmoStyle.strokeAndFill(NIGHT_LINE, 1.0f, NIGHT_FILL);

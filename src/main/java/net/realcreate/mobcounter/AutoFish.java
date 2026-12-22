@@ -68,7 +68,7 @@ final class AutoFish {
 			recastIn--;
 		} else if (recastIn == 0) {
 			// Wait while a screen (chat, inventory) is open or the old line is still out, instead of giving up.
-			if (player.fishing != null || client.gui.screen() != null) {
+			if (player.fishing != null || GameCompat.screen() != null) {
 				if (++waited > MAX_WAIT) recastIn = -1;
 				return;
 			}
