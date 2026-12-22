@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.12.0 – 22 December 2026
+
 ### Added
 - **Every Minecraft 26 version:** now also works on **26.4 and 26.4.1**, and on **26.1, 26.1.1 and 26.1.2**. There are three jars, so download the one for your version: `mc26.1`, `mc26.2-26.3` or `mc26.4`.
 
