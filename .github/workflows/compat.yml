@@ -50,6 +50,7 @@ jobs:
         run: |
           MC=${{ matrix.minecraft }}
           CP=$(find ~/.gradle .gradle -name "*.jar" \( -path "*$MC*" -o -name "fabric-rendering*" -o -name "fabric-key*" -o -name "fabric-screen*" \) | grep -v sources | tr '\n' ':')
+          set +e
           for c in net.minecraft.network.protocol.game.{CommonPlayerSpawnInfo,ClientboundLoginPacket,ClientboundRespawnPacket} net.minecraft.client.renderer.RenderPipelines net.minecraft.client.gui.Gui net.minecraft.client.Options; do echo "@@@ $c"; javap -p -cp "$CP" "$c" 2>&1 | grep -iE 'seed|SpawnInfo|GUI_|hideGui|not found|hidden'; done
           echo "@@@ forUI"; javap -p -c -cp "$CP" net.minecraft.client.resources.sounds.SimpleSoundInstance | grep -A22 'forUI('
           echo "@@@ ctor"; javap -p -c -cp "$CP" net.minecraft.client.gui.components.inventory.SlotWidget 2>/dev/null | grep -A45 'SlotWidget(net' | cut -c1-140
