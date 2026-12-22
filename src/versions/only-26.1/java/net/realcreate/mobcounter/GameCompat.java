@@ -10,13 +10,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.pig.Pig;
-import net.minecraft.world.level.StructureManager;
-import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
-import net.minecraft.world.level.levelgen.blending.Blender;
 import org.jspecify.annotations.Nullable;
 
 /** Game code that changed in 26.2: there is one of these for 26.1 and one for 26.2 and newer. */
@@ -66,11 +59,5 @@ public final class GameCompat {
 	/** While this is open, {@link Gizmos} shapes are collected for this frame. */
 	static Gizmos.TemporaryCollection gizmos() {
 		return mc().levelRenderer.collectPerFrameGizmos();
-	}
-
-	/** The surface step of world generation: grass, sand, deepslate, bedrock... (see {@link OrePredictor}). */
-	static void buildSurface(NoiseBasedChunkGenerator generator, ChunkAccess chunk, WorldGenerationContext context, RandomState random,
-			StructureManager structures, BiomeManager biomes) {
-		generator.buildSurface(chunk, context, random, structures, biomes, null, Blender.empty());
 	}
 }

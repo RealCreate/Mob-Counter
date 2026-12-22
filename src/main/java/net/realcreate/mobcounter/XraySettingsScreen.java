@@ -27,15 +27,17 @@ public class XraySettingsScreen extends RowsScreen {
 			cfg.xrayBoxes = v;
 			Xray.clear();
 		});
-		onOffParent("mobcounter.xray.seed_ores", cfg.xraySeedOres, v -> {
+		boolean canPredict = OrePredictors.available();
+		onlyIf(canPredict);
+		onOffParent(canPredict ? "mobcounter.xray.seed_ores" : "mobcounter.xray.seed_ores_unavailable", canPredict && cfg.xraySeedOres, v -> {
 			cfg.xraySeedOres = v;
 			SeedOres.clear();
 		});
 		String seedKey = SeedOres.seedKey(this.minecraft);
-		onlyIf(seedKey != null);
+		onlyIf(canPredict && seedKey != null);
 		button(seedKey == null ? "mobcounter.xray.seed_no_world" : cfg.xraySeeds.containsKey(seedKey) ? "mobcounter.xray.seed_set"
 				: "mobcounter.xray.seed_enter", () -> GameCompat.setScreen(new SeedScreen(this, seedKey)));
-		onlyIf(cfg.xrayBoxes || cfg.xraySeedOres);
+		onlyIf(cfg.xrayBoxes || canPredict && cfg.xraySeedOres);
 		widget((x, y, w, h) -> CycleButton.<Integer>builder(r -> Component.translatable("mobcounter.settings.blocks", r), cfg.xrayBoxRange)
 				.withValues(Arrays.stream(MobCounterConfig.XRAY_BOX_RANGES).boxed().toArray(Integer[]::new))
 				.withTooltip(v -> tip("mobcounter.xray.box_range"))

@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
 
 /**
  * X-ray boxes for servers that hide ores (Paper's anti-xray): instead of looking for ores in the chunks the server
- * sends, {@link OrePredictor} works out where the world's seed puts them. The seed is one the player typed in for
+ * sends, an {@link OrePredictor} works out where the world's seed puts them. The seed is one the player typed in for
  * this world ({@link SeedScreen}); the mod never tries to find it out.
  *
  * <p>Predictions are made on a thread of their own, nearest chunk first. What the server does show is used to leave
@@ -125,7 +125,7 @@ final class SeedOres {
 
 	static void tick(Minecraft client) {
 		MobCounterConfig cfg = MobCounterConfig.get();
-		if (!cfg.xraySeedOres || client.level == null || client.player == null) {
+		if (!cfg.xraySeedOres || !OrePredictors.available() || client.level == null || client.player == null) {
 			if (job != null || !found.isEmpty()) clear();
 			return;
 		}
@@ -184,10 +184,10 @@ final class SeedOres {
 	private static void predict(Job job, int chunkX, int chunkZ) {
 		if (job != SeedOres.job) return; // another world or seed by now
 		try {
-			if (job.predictor == null) job.predictor = new OrePredictor(job.seed, job.dimension, job.minY, job.height);
+			if (job.predictor == null) job.predictor = OrePredictors.create(job.seed, job.dimension, job.minY, job.height);
 			job.chunks.put(ChunkPos.pack(chunkX, chunkZ), job.predictor.ores(chunkX, chunkZ));
 		} catch (Exception | LinkageError e) {
-			// LinkageError: a Minecraft version whose world generation changed.
+			// LinkageError: another mod or a small update changed the world generation.
 			MobCounterClient.LOGGER.error("Could not work out the ores of chunk {}, {}", chunkX, chunkZ, e);
 			job.failed = true;
 		} finally {

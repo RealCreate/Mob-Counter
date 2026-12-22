@@ -380,6 +380,7 @@
 	"mobcounter.xray.boxes.tip": "Draws a box in the block's colour around every X-ray block near you, visible through walls. Works with X-ray off too. No boxes around lava and water",
 	"mobcounter.xray.seed_ores": "Ores from the seed",
 	"mobcounter.xray.seed_ores.tip": "For servers that hide ores (anti-xray): works out where the world's seed puts the ores on your X-ray list, without asking the server. You need the seed.\nIt's a prediction: ores someone mined and covered up again still show",
+	"mobcounter.xray.seed_ores_unavailable": "Ores from the seed (26.1 and 26.2 only)",
 	"mobcounter.xray.seed_enter": "Enter this world's seed...",
 	"mobcounter.xray.seed_enter.tip": "Needed for ores from the seed. On your own server, /seed shows it",
 	"mobcounter.xray.seed_set": "This world's seed: set...",

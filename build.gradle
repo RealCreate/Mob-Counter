@@ -20,6 +20,7 @@ def xaeroWorldMapVersion = forTarget("xaero_worldmap_version")
 // src/versions, the rest (nearly everything) in src/main. Each jar works on a group of Minecraft versions:
 def mcMinor = mcVersion.tokenize(".")[1] as int
 def versionDirs = [mcMinor < 2 ? "only-26.1" : "from-26.2", mcMinor < 4 ? "until-26.3" : "from-26.4"]
+if (mcMinor == 2 || mcMinor == 3) versionDirs << "26.2-to-26.3"
 def jarGroup = mcMinor < 2 ? "26.1" : mcMinor < 4 ? "26.2-26.3" : "26.4"
 def minecraftRange = ["26.1": '"~26.1"', "26.2-26.3": '["~26.2", "~26.3"]', "26.4": '"~26.4"'][jarGroup]
 
