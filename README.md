@@ -2,7 +2,7 @@
 
 A small client-side Fabric mod that shows how many of each mob are near you, with each mob's head next to its count, plus an optional mob ESP (outlines through walls, tracer lines and boxes) to find them.
 
-Works on **Minecraft 26.2 and 26.3** (one jar for both), in single-player and on any server. Nothing needs to be installed on the server.
+Works on **every Minecraft 26 version** (26.1 to 26.4.1; pick the [jar for yours](#install)), in single-player and on any server. Nothing needs to be installed on the server.
 
 ```
 Mobs: 26 (32 blocks)
@@ -48,7 +48,7 @@ These are spread over the settings menu: **Mobs → Alerts & more...** (compact 
 | **Spawn spots** | Marks every block near you where hostile mobs can spawn. **Red**: any time (dark). **Yellow**: only at night (open to the sky). Light them up or cover them to stop spawns. Range 8–32 blocks. |
 | **Lag finder** | The chunks with the most entities (mobs, dropped items, minecarts...) among those your game has loaded, with how far away they are. **Mark** draws a box around a chunk and a line pointing to it until you get there. |
 | **Export counts** | Copies the mob counts and the most crowded chunks to the clipboard and saves them to a text file in the `mobcounter-exports` folder. |
-| **Chest tracker** | Remembers what's in every chest, barrel, shulker box, hopper and other container you open (saved per world/server and dimension). The tracker screen has tabs: **All items** shows everything in your storage as one grid of icons with totals (big numbers shortened, e.g. 7.1k); type to filter it and click an item (or press Enter) to make the containers holding it light up through walls with a label like "32× Iron Ingot", and a line points to one of them. **Containers** lists the remembered containers, nearest first. **Settings** has tracking on/off, how long highlights last (5 s to 10 min in 5 s steps, or until cleared), where the tracer points (the nearest, the furthest, or the container with the most or the fewest of the searched item), the highlight colour (with transparency), Xaero waypoints, the key and forget all. The grid and list scroll with the mouse wheel, by dragging the scrollbar, or by holding the mouse on the items and moving it up or down. While you have a found container open, the slots holding the item you searched for are marked in the highlight colour (green by default) (also a shulker box that has it inside). A container stops glowing when you open it. Everything you open builds up into a database of your whole world, in every dimension: press **All** next to the search box to search and list the containers of every dimension (the tooltip says how many are in the Nether, the End...; picking one that is in another dimension tells you where it is). A container is only forgotten when you are within 32 blocks of it and it is surely gone (broken or replaced, seen on 3 checks in a row), so far-away storage and slow-loading chunks never wipe anything; a copper chest that oxidises or is waxed is still remembered. On servers each world has its own list, recognised by the world's seed fingerprint, so the servers behind one proxy address don't mix, and joining by a different address (local IP, domain) finds the same list. Lists saved by address in older versions are copied into the right world automatically when their containers are found around you (or with **Import old lists** in the Settings tab). A daily backup of each list is kept for 7 days in `config/mobcounter/chests/backups`. With Xaero's maps, the waypoints follow you between dimensions. Changes made by hoppers or other players show up when you open the container again ("checked 5 min ago"). |
+| **Chest tracker** | Remembers what's in every chest, barrel, shulker box, hopper and other container you open (saved per world/server and dimension). The tracker screen has tabs: **All items** shows everything in your storage as one grid of icons with totals (big numbers shortened, e.g. 7.1k); type to filter it and click an item (or press Enter) to make the containers holding it light up through walls with a label like "32× Iron Ingot", and a line points to one of them. **Containers** lists the remembered containers, nearest first. **Settings** has tracking on/off, how long highlights last (5 s to 10 min in 5 s steps, or until cleared), where the tracer points (the nearest, the furthest, or the container with the most or the fewest of the searched item), the highlight colour (with transparency), Xaero waypoints, the key and forget all. The grid and list scroll with the mouse wheel, by dragging the scrollbar, or by holding the mouse on the items and moving it up or down. While you have a found container open, the slots holding the item you searched for are marked in the highlight colour (green by default) (also a shulker box that has it inside). A container stops glowing when you open it. Everything you open builds up into a database of your whole world, in every dimension: press **All** next to the search box to search and list the containers of every dimension (the tooltip says how many are in the Nether, the End...; picking one that is in another dimension tells you where it is). A container is only forgotten when you are within 32 blocks of it and it is surely gone (broken or replaced, seen on 3 checks in a row), so far-away storage and slow-loading chunks never wipe anything; a copper chest that oxidises or is waxed is still remembered. On servers (up to Minecraft 26.3) each world has its own list, recognised by the world's seed fingerprint, so the servers behind one proxy address don't mix, and joining by a different address (local IP, domain) finds the same list. Lists saved by address in older versions are copied into the right world automatically when their containers are found around you (or with **Import old lists** in the Settings tab). Since Minecraft 26.4 servers no longer send that fingerprint, so there the list is kept per server address; lists made on older versions are copied over when their containers are found around you. A daily backup of each list is kept for 7 days in `config/mobcounter/chests/backups`. With Xaero's maps, the waypoints follow you between dimensions. Changes made by hoppers or other players show up when you open the container again ("checked 5 min ago"). |
 | **Xaero's maps** | With [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) installed, found containers also get green waypoints on the minimap, the [World Map](https://modrinth.com/mod/xaeros-world-map) and in the world. Optionally every remembered container is shown as a grey dot on the world map. Both are optional; Mob Counter works without them. |
 | **Profiles** | Save your settings under a name (e.g. "Farming", "Exploring") and switch between them with a click or a key. Each profile keeps its own colours, ranges, ESP and feature settings. |
 
@@ -108,32 +108,42 @@ On servers it can only count mobs the server sends to your game (usually within 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.19.3 or newer for your Minecraft version.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for your Minecraft version in your `mods` folder.
 3. Recommended: [Mod Menu](https://modrinth.com/mod/modmenu), to open the settings from the mod list.
-4. Download `mob-counter-<version>.jar` from [Releases](https://github.com/RealCreate/Mob-Counter/releases) and put it in your `mods` folder.
+4. Download the jar for your Minecraft version from [Releases](https://github.com/RealCreate/Mob-Counter/releases) and put it in your `mods` folder:
+
+   | Minecraft | Jar |
+   |---|---|
+   | 26.1, 26.1.1, 26.1.2 | `mob-counter-<version>-mc26.1.jar` |
+   | 26.2, 26.3 | `mob-counter-<version>-mc26.2-26.3.jar` |
+   | 26.4, 26.4.1 | `mob-counter-<version>-mc26.4.jar` |
 
 Needs Java 25 (the Minecraft launcher provides it).
 
 ## Building
 
 ```sh
-./gradlew build                 # compiles against 26.2, output in build/libs/
-./gradlew build -Ptarget=26.3   # test-compile against 26.3
+./gradlew build                   # for 26.2 and 26.3, output in build/libs/
+./gradlew build -Ptarget=26.1.2   # for 26.1, 26.1.1 and 26.1.2
+./gradlew build -Ptarget=26.4.1   # for 26.4 and 26.4.1
+./gradlew build -Ptarget=26.3     # test-compile against 26.3
 ```
 
-The jar is compiled against 26.2 and runs on 26.3 unchanged. One thing to know if you edit the code: 26.3 switched its input system from GLFW to SDL, so key and mouse-button constants such as `InputConstants.KEY_M` or `MOUSE_BUTTON_LEFT` have different values in each version (M: 77 vs 16; left button: 0 vs 1). Java copies `static final` number constants into our jar when it is compiled, so always look keys and buttons up by name at runtime (`InputConstants.getKey("key.keyboard.m")`, `"key.mouse.left"`), in the mod and in the tests.
+Nearly all code is in `src/main` and the same for every version. What differs is in `src/versions`, in folders named after the versions they are for (`only-26.1`, `from-26.2`, `until-26.3`, `from-26.4`); `build.gradle` picks the ones that fit. Screens extend `ModScreen` and draw in `drawScreen`, and calls that changed go through `GameCompat`, `UiCompat` and `ContainerCompat`.
+
+The jar compiled against 26.2 runs on 26.3 unchanged. One thing to know if you edit the code: 26.3 switched its input system from GLFW to SDL, so key and mouse-button constants such as `InputConstants.KEY_M` or `MOUSE_BUTTON_LEFT` have different values in each version (M: 77 vs 16; left button: 0 vs 1). Java copies `static final` number constants into our jar when it is compiled, so always look keys and buttons up by name at runtime (`InputConstants.getKey("key.keyboard.m")`, `"key.mouse.left"`), in the mod and in the tests.
 
 ### In-game test
 
 ```sh
 ./gradlew runProductionClientGameTest                 # on 26.2
-./gradlew runProductionClientGameTest -Ptarget=26.3   # on 26.3
+./gradlew runProductionClientGameTest -Ptarget=26.3   # on 26.3 (or 26.1.2, 26.4.1...)
 ./gradlew runProductionClientGameTest -Ptarget=26.3 -PmodJar=path/to/26.2-built.jar   # the release jar on 26.3
 ```
 
-This starts the real game (headless on Linux, needs `xvfb`; 26.3 also needs Vulkan, e.g. `mesa-vulkan-drivers`), spawns a set of mobs and checks the counter: the toggle key, rebinding the key in the settings screen, dragging the box, the Mod Menu button, and ESP through a wall. A second test (`MobCounterEdgeCaseGameTest`) checks the edge cases: broken config files, ESP while the camera shakes, every screen at small windows and large GUI scales, key binding, the colour picker, Reset, F3, a 270-mob farm, changing dimension and dying. Screenshots are saved to `run/screenshots/`. The first 26.3 run downloads the game's assets and can take over 10 minutes.
+This starts the real game (headless on Linux, needs `xvfb`; 26.3 and newer also need Vulkan, e.g. `mesa-vulkan-drivers`), spawns a set of mobs and checks the counter: the toggle key, rebinding the key in the settings screen, dragging the box, the Mod Menu button, and ESP through a wall. A second test (`MobCounterEdgeCaseGameTest`) checks the edge cases: broken config files, ESP while the camera shakes, every screen at small windows and large GUI scales, key binding, the colour picker, Reset, F3, a 270-mob farm, changing dimension and dying. Screenshots are saved to `run/screenshots/`. The first 26.3 run downloads the game's assets and can take over 10 minutes.
 
 ## Releases
 
-Every push to `main` automatically builds the mod, runs the in-game tests (on 26.2, and the same jar on 26.3) and, if they pass, publishes a new [GitHub Release](https://github.com/RealCreate/Mob-Counter/releases) with the jar attached. The version goes up by one patch each time (1.0.0 → 1.0.1 → ...). Pushes that only change `.md` files, the license or the `.github` folder are skipped.
+Every push to `main` automatically builds the mod, runs the in-game tests with each jar on every Minecraft version it is for (26.1 to 26.4.1) and, if they pass, publishes a new [GitHub Release](https://github.com/RealCreate/Mob-Counter/releases) with the three jars attached. The version goes up by one patch each time (1.0.0 → 1.0.1 → ...). Pushes that only change `.md` files, the license or the `.github` folder are skipped.
 
 For a bigger bump (1.0.x → 1.1.0, or → 2.0.0), put `#minor` or `#major` in the first line of the commit message, or open **Actions → Build and release → Run workflow** and pick `minor` or `major`.
 

@@ -3,8 +3,8 @@ name: Compatibility
 # Builds the three jars (26.1, 26.2 + 26.3, 26.4) and runs the in-game tests with them on every Minecraft 26.x
 # version they are for. The release workflow uses this too.
 on:
-  push:
-    branches: ['claude/**']
+  pull_request:
+    paths-ignore: ['**.md', 'LICENSE']
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -74,6 +74,9 @@ jobs:
           path: dist
       - name: Install packages for the in-game tests
         run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
+      # Thousands of small files, and one failed download fails the build, so try a few times.
+      - name: Download the game's assets
+        run: for i in 1 2 3; do ./gradlew downloadAssets -Ptarget=${{ matrix.minecraft }} && exit 0; sleep 10; done; exit 1
       - name: In-game test
         run: ./gradlew runProductionClientGameTest -Ptarget=${{ matrix.minecraft }} -PmodJar=$(ls $PWD/dist/*.jar)
       - uses: actions/upload-artifact@v7

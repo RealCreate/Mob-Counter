@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Things drawn in the world itself (with depth, so they sit on the blocks): spawn spots and the marker.
- * Uses Minecraft's own "gizmo" shapes, which work the same on 26.2 and 26.3. Called once per frame, while
+ * Uses Minecraft's own "gizmo" shapes, which work the same on every 26.x version. Called once per frame, while
  * the world is being prepared for drawing.
  */
 final class WorldOverlay {

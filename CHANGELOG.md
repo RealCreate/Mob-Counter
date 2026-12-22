@@ -1,6 +1,6 @@
 # Changelog
 
-All changes to Mob Counter, newest first. Every release works on Minecraft 26.2 and 26.3.
+All changes to Mob Counter, newest first. Releases up to 1.11.3 work on Minecraft 26.2 and 26.3, newer ones on every Minecraft 26 version.
 
 <!--
 How this file is used: write what's new under "Unreleased" (### Added / ### Changed / ### Fixed).
@@ -9,6 +9,15 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 -->
 
 ## Unreleased
+
+### Added
+- **Every Minecraft 26 version:** now also works on **26.4 and 26.4.1**, and on **26.1, 26.1.1 and 26.1.2**. There are three jars, so download the one for your version: `mc26.1`, `mc26.2-26.3` or `mc26.4`.
+
+### Changed
+- **Chest tracker on 26.4 servers:** servers no longer send the fingerprint that told their worlds apart, so on 26.4 the list is kept per server address. What you remembered on older versions is copied over when you are near those containers. Behind one proxy address, worlds share a list.
+
+### Fixed
+- **Mouse buttons on 26.3:** the game numbers mouse buttons differently since 26.3. The sort and layout buttons, Mouse Tweaks dragging, the colour picker's square and bars, and right-clicking a key to change its order now react to the right button.
 
 ## 1.11.3 – 8 December 2026
 
