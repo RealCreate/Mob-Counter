@@ -67,8 +67,8 @@ public class EspSettingsScreen extends ModScreen {
 			for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
 				Optional<ItemStack> egg = eggsReady ? Ui.spawnEgg(type) : Optional.empty();
 				if (egg == null) egg = Optional.empty();
-				if (egg.isEmpty() && type.getCategory() == MobCategory.MISC) continue;
-				list.add(new MobEntry(type, MobEsp.id(type), type.getDescription(), MobKind.of(type.getCategory()), egg.orElse(null)));
+				if (egg.isEmpty() && type.getCategory() == MobCategory.MISC && !LivingSeasons.drawsHead(EntityType.getKey(type))) continue;
+				list.add(new MobEntry(type, MobEsp.id(type), type.getDescription(), MobKind.of(type), egg.orElse(null)));
 			}
 			list.sort(Comparator.comparing(e -> e.name().getString()));
 			catalogue = list;

@@ -1,7 +1,7 @@
 package net.realcreate.mobcounter;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.EntityType;
 
 /** Broad mob type. Each one has its own colour and ESP switch in the settings. */
 public enum MobKind {
@@ -31,8 +31,9 @@ public enum MobKind {
 		return Component.translatable("mobcounter.kind." + id + ".tip");
 	}
 
-	public static MobKind of(MobCategory category) {
-		return switch (category) {
+	public static MobKind of(EntityType<?> type) {
+		if (LivingSeasons.isBoss(type)) return HOSTILE;
+		return switch (type.getCategory()) {
 			case MONSTER -> HOSTILE;
 			case CREATURE -> PASSIVE;
 			case WATER_CREATURE, WATER_AMBIENT, UNDERGROUND_WATER_CREATURE, AXOLOTLS -> WATER;

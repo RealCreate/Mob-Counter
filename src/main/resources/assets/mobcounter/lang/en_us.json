@@ -147,6 +147,8 @@
 	"mobcounter.info.horse": "Speed %s m/s · Jump %s m",
 	"mobcounter.info.grown": "Fully grown",
 	"mobcounter.info.growth": "Growth: %s%%",
+	"mobcounter.info.too_cold": "Too cold to grow",
+	"mobcounter.info.danger": "Danger %s",
 	"mobcounter.info.power": "Redstone power: %s",
 	"mobcounter.info.honey": "Honey: %s/%s",
 	"mobcounter.info.tool.pickaxe": "Pickaxe",

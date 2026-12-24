@@ -10,6 +10,14 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Added
+- **Works together with the [Living Seasons](https://github.com/RealCreate/Living-Seasons) mod** (optional, nothing to set up):
+  - The **info panel** stays below the season dial, and moves along when the dial comes down at sunrise. It also finds the boss bars again, which Living Seasons moves down.
+  - The **counter** and the info panel show the heads of its dragons and guards, and the elder dragon counts as hostile. They are in the mob list for ESP and alerts too.
+  - The elder dragon stays a **secret** until you can see it: the counter, ESP, alerts and the info panel don't give it away.
+  - New lines in the **info panel**: a dragon's kind and growth, how dangerous a place makes a monster ("Danger V", in singleplayer), and "Too cold to grow" for crops in winter.
+  - Its parchments (villages, caravans) slide in over the counter instead of under it.
+
 ## 1.12.1 – 22 December 2026
 
 ### Fixed
