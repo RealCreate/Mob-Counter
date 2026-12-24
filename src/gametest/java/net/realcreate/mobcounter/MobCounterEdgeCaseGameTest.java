@@ -481,7 +481,10 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 					{"Utilities", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new UtilitiesScreen(null), "edge-32-utilities-"},
 					{"Macros", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new MacrosScreen(null), "edge-33-macros-"},
 					{"Autoclicker", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new AutoClickerScreen(null), "edge-34-autoclicker-"},
-					{"Mouse Tweaks", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new MouseTweaksScreen(null), "edge-35-mouse-tweaks-"}};
+					{"Mouse Tweaks", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new MouseTweaksScreen(null), "edge-35-mouse-tweaks-"},
+					{"Sorting and layout", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new InventoryToolsScreen(null), "edge-36-inventory-tools-"},
+					{"Moving items", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new ItemMovingScreen(null), "edge-37-item-moving-"},
+					{"Refill and crafting", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new RefillCraftScreen(null), "edge-38-refill-craft-"}};
 			for (Object[] e : extra) {
 				@SuppressWarnings("unchecked")
 				var make = (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) e[1];

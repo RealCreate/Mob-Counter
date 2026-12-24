@@ -10,6 +10,20 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Added
+- **Sort in columns or in rows:** two new buttons (and keys) next to the sort button. Each kind of item gets its own column or row. The wheel over a sort button changes the order, and there is a new order by item id.
+- **Item Scroller moves:** move whole stacks, all matching items or everything with the wheel, Alt + click or by dragging, and throw items by dragging with the drop key held.
+- **Move and throw:** buttons and keys to move everything the other side already has (Shift: everything), and a key to throw every stack of an item.
+- **Locked slots:** a padlock button above your inventory. Locked slots are never sorted, moved or emptied by accident.
+- **Gear sets:** 9 saved layouts instead of one. Your saved layout is now set 1.
+- **Auto refill** (off by default): a new stack or tool in your hand when one runs out or breaks.
+- **Crafting help:** 18 saved recipes next to a crafting table, crafting as many as possible, and continuous crafting.
+- **Quick trading:** Shift + click a villager's trade to do it as often as possible, and favourite trades.
+- Other stacks of the item under the mouse are tinted.
+
+### Fixed
+- **Sorting with bundles:** sorting could put items inside a bundle. Bundles now only change places.
+
 ## 1.13.0 – 24 December 2026
 
 ### Added

@@ -16,9 +16,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.DispenserMenu;
 import net.minecraft.world.inventory.HopperMenu;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.inventory.Slot;
@@ -31,35 +33,47 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Inventory sorting and the saved inventory layout.
  * <ul>
  * <li><b>Sort:</b> a small button above a chest (barrel, shulker box, ender chest, dispenser, hopper) and above
  * your own inventory. Same items are put together into full stacks, then ordered. Done with normal slot clicks,
- * so it works on any server.</li>
+ * so it works on any server. Two more buttons sort in columns or in rows: each kind of item gets its own column or
+ * row (see {@link LineLayout}).</li>
+ * <li><b>Move:</b> puts everything that is already in the chest from your inventory into it (or the other way
+ * round); with Shift, everything.</li>
+ * <li><b>Locked slots</b> ({@link SlotLocks}) are left alone by all of this.</li>
  * <li><b>Saved layout:</b> in your own inventory, one button saves where your hotbar items, armour and offhand
  * item are; another puts them back there (pulling them from anywhere in your inventory). If the exact item is
- * gone, a similar one is used: another pickaxe, sword, food, helmet...</li>
+ * gone, a similar one is used: another pickaxe, sword, food, helmet... There are {@link #GEAR_SETS} of these
+ * layouts (gear sets) to switch between.</li>
  * </ul>
  * The buttons are drawn and clicked here (not real widgets), so they follow the inventory when the recipe book
  * moves it. Hidden if Inventory Profiles Next is installed (it has its own buttons in the same place).
  */
 public final class InventoryTools {
 	/** sortOrder values. */
-	public static final int ORDER_TYPE = 0, ORDER_NAME = 1, ORDER_AMOUNT = 2;
+	public static final int ORDER_TYPE = 0, ORDER_NAME = 1, ORDER_AMOUNT = 2, ORDER_ID = 3;
+	/** How sorted stacks are laid out: one after the other, or each kind in its own column / row. */
+	enum Shape { NORMAL, COLUMNS, ROWS }
+	/** How many gear sets (saved layouts) there are. */
+	public static final int GEAR_SETS = 9;
 	/** Container slots of your inventory the layout covers: hotbar 0-8, armour 36-39 (feet..head), offhand 40. */
 	static final int[] LAYOUT_SLOTS = {39, 38, 37, 36, 40, 0, 1, 2, 3, 4, 5, 6, 7, 8};
 
 	private static final boolean OTHER_MOD = FabricLoader.getInstance().isModLoaded("inventoryprofilesnext");
 	private static final int SIZE = 10;
 
-	private enum Kind { SORT, SAVE, ARRANGE }
+	private enum Kind { SORT, COLUMNS, ROWS, MOVE, LOCK, SAVE, ARRANGE, CONTINUOUS, TRADE, FAVOURITE, TRADE_FAVOURITES }
 
-	/** A button on screen: what it does, where it is, and the slots it sorts (for SORT). */
+	/** A button on screen: what it does, where it is, and the slots it is for (sorting, moving). */
 	private record Button(Kind kind, int x, int y, List<Slot> slots) {
 		boolean hit(double mx, double my) {
 			return mx >= x && mx < x + SIZE && my >= y && my < y + SIZE;
@@ -95,6 +109,79 @@ public final class InventoryTools {
 			" ###### ",
 			"        "};
 
+	private static final String[] ICON_COLUMNS = {
+			"## ## ##",
+			"## ## ##",
+			"## ## ##",
+			"## ## ##",
+			"## ##   ",
+			"## ##   ",
+			"##      ",
+			"##      "};
+	private static final String[] ICON_ROWS = {
+			"########",
+			"########",
+			"        ",
+			"######  ",
+			"######  ",
+			"        ",
+			"####    ",
+			"####    "};
+	private static final String[] ICON_MOVE_UP = {
+			"   ##   ",
+			"  ####  ",
+			" ###### ",
+			"########",
+			"   ##   ",
+			"   ##   ",
+			"   ##   ",
+			"   ##   "};
+	private static final String[] ICON_LOCK = {
+			"  ####  ",
+			" ##  ## ",
+			" ##  ## ",
+			"########",
+			"###  ###",
+			"###  ###",
+			"########",
+			"########"};
+	private static final String[] ICON_CONTINUOUS = {
+			"  ##### ",
+			" #     #",
+			"#     ##",
+			"#    ###",
+			"###    #",
+			"##     #",
+			"#     # ",
+			" #####  "};
+	private static final String[] ICON_TRADE = {
+			"     #  ",
+			"####### ",
+			"     #  ",
+			"        ",
+			"  #     ",
+			" #######",
+			"  #     ",
+			"        "};
+	private static final String[] ICON_STAR = {
+			"   ##   ",
+			"   ##   ",
+			"########",
+			" ###### ",
+			"  ####  ",
+			" ###### ",
+			" ##  ## ",
+			"##    ##"};
+	private static final String[] ICON_STAR_TRADE = {
+			" #      ",
+			"###  #  ",
+			" #   ## ",
+			"########",
+			"########",
+			" #   ## ",
+			"###  #  ",
+			" #      "};
+
 	private InventoryTools() {}
 
 	/** True if Inventory Profiles Next is installed (then these buttons stay hidden). */
@@ -110,25 +197,52 @@ public final class InventoryTools {
 		if (OTHER_MOD || screen instanceof CreativeModeInventoryScreen || Minecraft.getInstance().player == null) return out;
 		ContainerScreenAccessor acc = (ContainerScreenAccessor) screen;
 		int left = acc.mobcounter$left(), top = acc.mobcounter$top();
-		if (cfg.sortButtons) {
-			List<Slot> chest = containerSlots(screen.getMenu());
-			if (!chest.isEmpty()) {
-				int right = left + acc.mobcounter$imageWidth() - 7;
-				out.add(new Button(Kind.SORT, right - SIZE, top + minY(chest) - 12, chest));
+		AbstractContainerMenu menu = screen.getMenu();
+		List<Slot> chest = containerSlots(menu);
+		if (!chest.isEmpty()) {
+			List<Kind> kinds = new ArrayList<>();
+			if (cfg.sortButtons) {
+				kinds.add(Kind.SORT);
+				if (cfg.sortLineButtons && chest.size() >= 27) kinds.addAll(List.of(Kind.COLUMNS, Kind.ROWS));
 			}
+			if (cfg.moveButtons) kinds.add(Kind.MOVE);
+			row(out, kinds, left + acc.mobcounter$imageWidth() - 7, top + minY(chest) - 12, chest);
 		}
-		List<Slot> mine = playerSlots(screen.getMenu(), cfg.sortHotbar);
+		List<Slot> mine = playerSlots(menu, cfg.sortHotbar);
 		if (mine.size() < 27) return out;
 		int right = left + maxX(mine) + 17;
 		int y = top + minY(mine) - 12;
-		if (cfg.sortButtons) out.add(new Button(Kind.SORT, right - SIZE, y, mine));
-		if (cfg.layoutButtons && screen instanceof InventoryScreen) {
-			// Left of the sort button; still right of the recipe book button.
-			int x = right - SIZE - (cfg.sortButtons ? SIZE + 2 : 0);
-			out.add(new Button(Kind.ARRANGE, x, y, List.of()));
-			out.add(new Button(Kind.SAVE, x - SIZE - 2, y, List.of()));
+		boolean own = screen instanceof InventoryScreen, crafting = menu instanceof CraftingMenu, trading = menu instanceof MerchantMenu;
+		// Other screens (anvil, beacon...) have their own texts there, so only the sort button.
+		boolean roomy = !chest.isEmpty() || own || crafting || trading;
+		List<Kind> kinds = new ArrayList<>();
+		if (cfg.sortButtons) {
+			kinds.add(Kind.SORT);
+			if (cfg.sortLineButtons && roomy) kinds.addAll(List.of(Kind.COLUMNS, Kind.ROWS));
 		}
+		if (cfg.moveButtons && !chest.isEmpty()) kinds.add(Kind.MOVE);
+		if (own) {
+			// Only 45 pixels wide next to the recipe book button, so there is a second row above.
+			row(out, kinds, right, y, mine);
+			kinds.clear();
+			y -= SIZE + 2;
+			if (cfg.lockButton) kinds.add(Kind.LOCK);
+			if (cfg.layoutButtons) kinds.addAll(List.of(Kind.ARRANGE, Kind.SAVE));
+		} else if (roomy) {
+			if (cfg.lockButton) kinds.add(Kind.LOCK);
+			if (crafting) kinds.add(Kind.CONTINUOUS);
+			if (trading && cfg.tradeTools) kinds.addAll(List.of(Kind.TRADE_FAVOURITES, Kind.FAVOURITE, Kind.TRADE));
+		}
+		row(out, kinds, right, y, mine);
 		return out;
+	}
+
+	/** Adds buttons from the right edge to the left. */
+	private static void row(List<Button> out, List<Kind> kinds, int right, int y, List<Slot> slots) {
+		for (Kind kind : kinds) {
+			out.add(new Button(kind, right - SIZE, y, slots));
+			right -= SIZE + 2;
+		}
 	}
 
 	/** Middle of the container's sort button on screen (used by the game test to click it with the mouse). */
@@ -139,20 +253,45 @@ public final class InventoryTools {
 
 	/** Draws the buttons (called after the screen's slots are drawn). */
 	public static void extract(AbstractContainerScreen<?> screen, GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		if (OTHER_MOD || screen instanceof CreativeModeInventoryScreen) return;
+		highlightSame(screen, g, mouseX, mouseY);
+		SlotLocks.extract(screen, g);
+		CraftHelper.extract(screen, g, mouseX, mouseY);
 		for (Button b : buttons(screen)) {
 			boolean hover = b.hit(mouseX, mouseY);
-			boolean usable = b.kind != Kind.ARRANGE || hasLayout();
+			boolean usable = switch (b.kind) {
+				case ARRANGE -> hasLayout();
+				case TRADE, FAVOURITE -> TradeHelper.selected() != null;
+				case TRADE_FAVOURITES -> TradeHelper.hasFavourites();
+				default -> true;
+			};
+			boolean lit = switch (b.kind) {
+				case LOCK -> SlotLocks.picking();
+				case CONTINUOUS -> MobCounterConfig.get().craftContinuous;
+				case FAVOURITE -> TradeHelper.selectedIsFavourite();
+				default -> false;
+			};
 			g.fill(b.x, b.y, b.x + SIZE, b.y + SIZE, hover ? 0xFFFFFFFF : 0xFF373737);
-			g.fill(b.x + 1, b.y + 1, b.x + SIZE - 1, b.y + SIZE - 1, hover ? 0xFF7A8CC0 : 0xFF8B8B8B);
+			g.fill(b.x + 1, b.y + 1, b.x + SIZE - 1, b.y + SIZE - 1, hover ? 0xFF7A8CC0 : lit ? 0xFF3C9A3C : 0xFF8B8B8B);
 			String[] icon = switch (b.kind) {
 				case SORT -> ICON_SORT;
 				case SAVE -> ICON_SAVE;
 				case ARRANGE -> ICON_ARRANGE;
+				case COLUMNS -> ICON_COLUMNS;
+				case ROWS -> ICON_ROWS;
+				case MOVE -> ICON_MOVE_UP;
+				case LOCK -> ICON_LOCK;
+				case CONTINUOUS -> ICON_CONTINUOUS;
+				case TRADE -> ICON_TRADE;
+				case FAVOURITE -> ICON_STAR;
+				case TRADE_FAVOURITES -> ICON_STAR_TRADE;
 			};
+			// The chest's move button points down, to your inventory.
+			boolean flip = b.kind == Kind.MOVE && !b.slots.isEmpty() && !(b.slots.getFirst().container instanceof Inventory);
 			int colour = usable ? 0xFFFFFFFF : 0xFFC6C6C6;
 			for (int r = 0; r < 8; r++) {
 				for (int c = 0; c < 8; c++) {
-					if (icon[r].charAt(c) == '#') g.fill(b.x + 1 + c, b.y + 1 + r, b.x + 2 + c, b.y + 2 + r, colour);
+					if (icon[flip ? 7 - r : r].charAt(c) == '#') g.fill(b.x + 1 + c, b.y + 1 + r, b.x + 2 + c, b.y + 2 + r, colour);
 				}
 			}
 			if (hover) g.setTooltipForNextFrame(tooltip(b), mouseX, mouseY);
@@ -163,13 +302,26 @@ public final class InventoryTools {
 		return switch (b.kind) {
 			case SORT -> Component.translatable("mobcounter.inv.sort_button",
 					Component.translatable("mobcounter.inv.order." + MobCounterConfig.get().sortOrder));
-			case SAVE -> Component.translatable("mobcounter.inv.save_button");
-			case ARRANGE -> Component.translatable(hasLayout() ? "mobcounter.inv.arrange_button" : "mobcounter.inv.arrange_none");
+			case COLUMNS -> Component.translatable("mobcounter.inv.columns_button");
+			case ROWS -> Component.translatable("mobcounter.inv.rows_button");
+			case MOVE -> Component.translatable(b.slots.getFirst().container instanceof Inventory
+					? "mobcounter.inv.move_in_button" : "mobcounter.inv.move_out_button");
+			case LOCK -> Component.translatable("mobcounter.inv.lock_button");
+			case SAVE -> Component.translatable("mobcounter.inv.save_button", MobCounterConfig.get().gearSet);
+			case ARRANGE -> Component.translatable(hasLayout() ? "mobcounter.inv.arrange_button" : "mobcounter.inv.arrange_none",
+					MobCounterConfig.get().gearSet);
+			case CONTINUOUS -> Component.translatable(MobCounterConfig.get().craftContinuous
+					? "mobcounter.inv.continuous_on" : "mobcounter.inv.continuous_off");
+			case TRADE -> Component.translatable("mobcounter.inv.trade_button");
+			case FAVOURITE -> Component.translatable("mobcounter.inv.favourite_button");
+			case TRADE_FAVOURITES -> Component.translatable("mobcounter.inv.trade_favourites_button");
 		};
 	}
 
 	/** A mouse click on the screen. True = it hit one of the buttons (vanilla doesn't see the click). */
 	public static boolean onClick(AbstractContainerScreen<?> screen, double x, double y, int button) {
+		if (OTHER_MOD || screen instanceof CreativeModeInventoryScreen) return false;
+		if (CraftHelper.onClick(screen, x, y, button)) return true;
 		if (button != 0) return false;
 		for (Button b : buttons(screen)) {
 			if (!b.hit(x, y)) continue;
@@ -178,20 +330,159 @@ public final class InventoryTools {
 				case SORT -> sort(mc, screen.getMenu(), b.slots);
 				case SAVE -> saveLayout(mc);
 				case ARRANGE -> arrange(mc);
+				case COLUMNS -> sort(mc, screen.getMenu(), b.slots, Shape.COLUMNS);
+				case ROWS -> sort(mc, screen.getMenu(), b.slots, Shape.ROWS);
+				case MOVE -> moveAll(screen, !(b.slots.getFirst().container instanceof Inventory), mc.hasShiftDown());
+				case LOCK -> SlotLocks.togglePicking();
+				case CONTINUOUS -> {
+					MobCounterConfig.get().craftContinuous = !MobCounterConfig.get().craftContinuous;
+					MobCounterConfig.save();
+				}
+				case TRADE -> TradeHelper.tradeSelected();
+				case FAVOURITE -> TradeHelper.toggleFavourite();
+				case TRADE_FAVOURITES -> TradeHelper.tradeFavourites();
 			}
 			UiCompat.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f);
+			return true;
+		}
+		return SlotLocks.onClick(ContainerCompat.slotAt(screen, x, y), button);
+	}
+
+	/**
+	 * The mouse wheel over a button: over a sort button it changes the sort order, over the layout buttons the gear
+	 * set. True = handled.
+	 */
+	public static boolean onScroll(AbstractContainerScreen<?> screen, double x, double y, double amount) {
+		if (amount == 0) return false;
+		for (Button b : buttons(screen)) {
+			if (!b.hit(x, y)) continue;
+			int step = amount < 0 ? 1 : -1;
+			switch (b.kind) {
+				case SORT, COLUMNS, ROWS -> {
+					MobCounterConfig cfg = MobCounterConfig.get();
+					cfg.sortOrder = Math.floorMod(cfg.sortOrder + step, ORDER_ID + 1);
+					MobCounterConfig.save();
+				}
+				case SAVE, ARRANGE -> selectGearSet(Math.floorMod(MobCounterConfig.get().gearSet - 1 + step, GEAR_SETS) + 1);
+				default -> { }
+			}
 			return true;
 		}
 		return false;
 	}
 
+	/** Dragging with the padlock button on locks or unlocks every slot you pass. */
+	public static boolean onDrag(AbstractContainerScreen<?> screen, double x, double y) {
+		return SlotLocks.onDrag(ContainerCompat.slotAt(screen, x, y));
+	}
+
+	public static void onRelease() {
+		SlotLocks.onRelease();
+	}
+
+	/** Tints every stack of the item under the mouse, so you see where else it is. */
+	private static void highlightSame(AbstractContainerScreen<?> screen, GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		if (!MobCounterConfig.get().highlightSame) return;
+		Slot hovered = ContainerCompat.slotAt(screen, mouseX, mouseY);
+		if (hovered == null || !hovered.hasItem()) return;
+		ContainerScreenAccessor acc = (ContainerScreenAccessor) screen;
+		for (Slot s : screen.getMenu().slots) {
+			if (s == hovered || !s.isActive() || !same(s.getItem(), hovered.getItem())) continue;
+			int x = acc.mobcounter$left() + s.x, y = acc.mobcounter$top() + s.y;
+			g.fill(x, y, x + 16, y + 16, 0x4055FFFF);
+		}
+	}
+
+	// ------------------------------------------------------------------ moving
+
+	/**
+	 * Moves items between your inventory and the open container: those the other side already has, or with
+	 * {@code everything} all of them. {@code toMe} is the direction. Locked slots stay as they are.
+	 */
+	static void moveAll(AbstractContainerScreen<?> screen, boolean toMe, boolean everything) {
+		Minecraft mc = Minecraft.getInstance();
+		AbstractContainerMenu menu = screen.getMenu();
+		if (OTHER_MOD || mc.player == null || !menu.getCarried().isEmpty()) return;
+		List<Slot> chest = containerSlots(menu);
+		if (chest.isEmpty()) return;
+		List<Slot> mine = unlocked(playerSlots(menu, MobCounterConfig.get().moveHotbar));
+		List<Slot> from = toMe ? chest : mine;
+		List<Slot> to = toMe ? unlocked(playerSlots(menu, true)) : chest;
+		// What the other side has now: decided first, as it changes while moving.
+		List<ItemStack> wanted = new ArrayList<>();
+		for (Slot s : toMe ? playerSlots(menu, true) : chest) if (s.hasItem()) wanted.add(s.getItem().copy());
+		for (Slot s : from) {
+			if (!s.hasItem()) continue;
+			if (!everything && wanted.stream().noneMatch(w -> same(w, s.getItem()))) continue;
+			moveStack(mc, menu, s, to);
+		}
+	}
+
+	/** The move keys: into the container if the mouse is over your inventory, out of it if it's over the container. */
+	private static void moveUnderMouse(AbstractContainerScreen<?> screen, @Nullable Slot hovered, boolean everything) {
+		boolean toMe = hovered != null && !(hovered.container instanceof Inventory);
+		moveAll(screen, toMe, everything);
+	}
+
+	/** Throws every stack of the item under the mouse on the ground (from the side the mouse is on). */
+	static void throwMatching(AbstractContainerScreen<?> screen, @Nullable Slot hovered) {
+		Minecraft mc = Minecraft.getInstance();
+		if (hovered == null || !hovered.hasItem() || hovered instanceof ResultSlot || !screen.getMenu().getCarried().isEmpty()) return;
+		throwMatching(mc, screen.getMenu(), hovered.getItem().copy(), hovered.container instanceof Inventory);
+	}
+
+	static void throwMatching(Minecraft mc, AbstractContainerMenu menu, ItemStack what, boolean mine) {
+		for (Slot s : menu.slots) {
+			if (s instanceof ResultSlot || !s.isActive() || (s.container instanceof Inventory) != mine) continue;
+			if (mine && s.getContainerSlot() >= 36) continue; // armour and offhand
+			if (same(s.getItem(), what) && !SlotLocks.isLocked(s) && s.mayPickup(mc.player)) {
+				click(mc, menu, s, 1, ContainerInput.THROW);
+			}
+		}
+	}
+
+	/** These slots without the locked ones. */
+	static List<Slot> unlocked(List<Slot> slots) {
+		return slots.stream().filter(s -> !SlotLocks.isLocked(s)).toList();
+	}
+
+	/**
+	 * Moves a whole stack into {@code targets}: onto part stacks of the same item first, then into empty slots. What
+	 * doesn't fit goes back. Returns true if anything moved. Nothing may be on the mouse cursor.
+	 */
+	static boolean moveStack(Minecraft mc, AbstractContainerMenu menu, Slot from, List<Slot> targets) {
+		return moveStack(mc, menu, from, targets, 0);
+	}
+
+	/** The same, but {@code keep} items stay in the slot. */
+	static boolean moveStack(Minecraft mc, AbstractContainerMenu menu, Slot from, List<Slot> targets, int keep) {
+		if (!from.hasItem() || !from.mayPickup(mc.player) || !menu.getCarried().isEmpty()) return false;
+		ItemStack stack = from.getItem().copy();
+		List<Slot> order = new ArrayList<>();
+		for (Slot t : targets) if (t != from && same(t.getItem(), stack) && t.getItem().getCount() < max(t, stack)) order.add(t);
+		for (Slot t : targets) if (t != from && !t.hasItem() && t.mayPlace(stack)) order.add(t);
+		if (order.isEmpty()) return false;
+		click(mc, menu, from, 0, ContainerInput.PICKUP);
+		for (int i = 0; i < keep; i++) click(mc, menu, from, 1, ContainerInput.PICKUP);
+		for (Slot t : order) {
+			if (menu.getCarried().isEmpty()) break;
+			click(mc, menu, t, 0, ContainerInput.PICKUP);
+		}
+		if (!menu.getCarried().isEmpty()) click(mc, menu, from, 0, ContainerInput.PICKUP);
+		return from.getItem().getCount() < stack.getCount();
+	}
+
 	/** The sort key in an inventory: sorts the part under the mouse (your inventory if the mouse is elsewhere). */
 	public static void sortUnderMouse(AbstractContainerScreen<?> screen, double x, double y) {
+		sortUnderMouse(screen, x, y, Shape.NORMAL);
+	}
+
+	private static void sortUnderMouse(AbstractContainerScreen<?> screen, double x, double y, Shape shape) {
 		if (OTHER_MOD || screen instanceof CreativeModeInventoryScreen) return;
 		Slot hovered = ContainerCompat.slotAt(screen, x, y);
 		List<Slot> chest = containerSlots(screen.getMenu());
 		List<Slot> target = hovered != null && chest.contains(hovered) ? chest : playerSlots(screen.getMenu(), MobCounterConfig.get().sortHotbar);
-		if (target.size() >= 2) sort(Minecraft.getInstance(), screen.getMenu(), target);
+		if (target.size() >= 2) sort(Minecraft.getInstance(), screen.getMenu(), target, shape);
 	}
 
 	/**
@@ -200,22 +491,66 @@ public final class InventoryTools {
 	 */
 	public static boolean onKey(AbstractContainerScreen<?> screen, net.minecraft.client.input.KeyEvent event) {
 		if (OTHER_MOD || screen instanceof CreativeModeInventoryScreen) return false;
-		if (!MobCounterClient.sortKey.isUnbound() && MobCounterClient.sortKey.matches(event)) {
-			Minecraft mc = Minecraft.getInstance();
-			sortUnderMouse(screen, mc.mouseHandler.getScaledXPos(mc.getWindow()), mc.mouseHandler.getScaledYPos(mc.getWindow()));
+		Minecraft mc = Minecraft.getInstance();
+		double x = mc.mouseHandler.getScaledXPos(mc.getWindow()), y = mc.mouseHandler.getScaledYPos(mc.getWindow());
+		if (pressed(MobCounterClient.sortKey, event)) {
+			sortUnderMouse(screen, x, y);
 			return true;
 		}
-		if (screen instanceof InventoryScreen && !MobCounterClient.layoutKey.isUnbound() && MobCounterClient.layoutKey.matches(event)) {
-			arrange(Minecraft.getInstance());
+		if (pressed(MobCounterClient.sortColumnsKey, event)) {
+			sortUnderMouse(screen, x, y, Shape.COLUMNS);
 			return true;
+		}
+		if (pressed(MobCounterClient.sortRowsKey, event)) {
+			sortUnderMouse(screen, x, y, Shape.ROWS);
+			return true;
+		}
+		Slot hovered = ContainerCompat.slotAt(screen, x, y);
+		if (pressed(MobCounterClient.moveMatchingKey, event)) {
+			moveUnderMouse(screen, hovered, false);
+			return true;
+		}
+		if (pressed(MobCounterClient.moveAllKey, event)) {
+			moveUnderMouse(screen, hovered, true);
+			return true;
+		}
+		if (pressed(MobCounterClient.throwKey, event)) {
+			throwMatching(screen, hovered);
+			return true;
+		}
+		if (pressed(MobCounterClient.lockKey, event)) return SlotLocks.toggle(hovered);
+		if (pressed(MobCounterClient.craftAllKey, event)) return CraftHelper.craftCurrent(screen.getMenu(), mc.hasAltDown());
+		if (screen instanceof InventoryScreen) {
+			if (pressed(MobCounterClient.layoutKey, event)) {
+				arrange(mc);
+				return true;
+			}
+			if (pressed(MobCounterClient.nextGearKey, event)) {
+				nextGearSet(mc);
+				return true;
+			}
+			for (int i = 0; i < MobCounterClient.GEAR_KEYS.length; i++) {
+				if (!pressed(MobCounterClient.GEAR_KEYS[i], event)) continue;
+				putOnGearSet(mc, i + 1);
+				return true;
+			}
 		}
 		return false;
+	}
+
+	static boolean pressed(net.minecraft.client.KeyMapping key, net.minecraft.client.input.KeyEvent event) {
+		return !key.isUnbound() && key.matches(event);
 	}
 
 	/** The sort key with no screen open: sorts your inventory. */
 	public static void sortOwnInventory(Minecraft mc) {
 		if (mc.player == null || mc.player.containerMenu != mc.player.inventoryMenu) return;
-		sort(mc, mc.player.inventoryMenu, playerSlots(mc.player.inventoryMenu, MobCounterConfig.get().sortHotbar));
+		sortOwnInventory(mc, Shape.NORMAL);
+	}
+
+	static void sortOwnInventory(Minecraft mc, Shape shape) {
+		if (OTHER_MOD || mc.player == null || mc.player.containerMenu != mc.player.inventoryMenu) return;
+		sort(mc, mc.player.inventoryMenu, playerSlots(mc.player.inventoryMenu, MobCounterConfig.get().sortHotbar), shape);
 	}
 
 	// ------------------------------------------------------------------ which slots
@@ -261,15 +596,15 @@ public final class InventoryTools {
 
 	// ------------------------------------------------------------------ sorting
 
-	private static void click(Minecraft mc, AbstractContainerMenu menu, Slot slot, int button, ContainerInput input) {
+	static void click(Minecraft mc, AbstractContainerMenu menu, Slot slot, int button, ContainerInput input) {
 		mc.gameMode.handleContainerInput(menu.containerId, slot.index, button, input, mc.player);
 	}
 
-	private static boolean same(ItemStack a, ItemStack b) {
+	static boolean same(ItemStack a, ItemStack b) {
 		return !a.isEmpty() && !b.isEmpty() && ItemStack.isSameItemSameComponents(a, b);
 	}
 
-	private static int max(Slot slot, ItemStack stack) {
+	static int max(Slot slot, ItemStack stack) {
 		return Math.min(stack.getMaxStackSize(), slot.getMaxStackSize(stack));
 	}
 
@@ -279,12 +614,20 @@ public final class InventoryTools {
 	 * Returns false if nothing could be done.
 	 */
 	static boolean sort(Minecraft mc, AbstractContainerMenu menu, List<Slot> allSlots) {
+		return sort(mc, menu, allSlots, Shape.NORMAL);
+	}
+
+	/** The same, with each kind of item in its own column or row if {@code shape} says so. */
+	static boolean sort(Minecraft mc, AbstractContainerMenu menu, List<Slot> allSlots, Shape shape) {
 		LocalPlayer player = mc.player;
 		if (player == null || mc.gameMode == null || player.containerMenu != menu || !menu.getCarried().isEmpty()) return false;
-		// Slots that can't be changed (e.g. locked by the server) are left out.
+		// Slots that can't be changed (locked by you or by the server) are left out.
 		List<Slot> slots = new ArrayList<>();
-		for (Slot s : allSlots) if (!s.hasItem() || s.mayPickup(player)) slots.add(s);
+		for (Slot s : allSlots) if (!SlotLocks.isLocked(s) && (!s.hasItem() || s.mayPickup(player))) slots.add(s);
 		if (slots.size() < 2) return false;
+		if (MobCounterConfig.get().sortRestock && !MobCounterConfig.get().sortHotbar && slots.getFirst().container instanceof Inventory) {
+			if (!restockHotbar(mc, menu, slots)) return false;
+		}
 
 		// 1. Merge: fill each part stack from later stacks of the same item.
 		for (int i = 0; i < slots.size(); i++) {
@@ -305,6 +648,7 @@ public final class InventoryTools {
 		List<ItemStack> wanted = new ArrayList<>();
 		for (Slot s : slots) if (s.hasItem()) wanted.add(s.getItem().copy());
 		wanted.sort(comparator(MobCounterConfig.get().sortOrder, wanted));
+		if (shape != Shape.NORMAL) slots = inLines(slots, wanted, shape);
 		for (int p = 0; p < wanted.size(); p++) {
 			Slot at = slots.get(p);
 			ItemStack want = wanted.get(p);
@@ -317,6 +661,11 @@ public final class InventoryTools {
 				}
 			}
 			if (from == null) continue;
+			if (at.hasItem() && (isBundle(want) || isBundle(at.getItem()))) {
+				// A click with an item on a bundle (or the other way round) puts it inside, so trade places another way.
+				swapThroughHotbar(mc, menu, from, at);
+				continue;
+			}
 			click(mc, menu, from, 0, ContainerInput.PICKUP); // pick the wanted stack up
 			click(mc, menu, at, 0, ContainerInput.PICKUP);   // put it here (picks up what was here, if anything)
 			if (!menu.getCarried().isEmpty()) click(mc, menu, from, 0, ContainerInput.PICKUP); // that goes where it came from
@@ -343,6 +692,67 @@ public final class InventoryTools {
 		return true;
 	}
 
+	private static boolean isBundle(ItemStack stack) {
+		return stack.has(DataComponents.BUNDLE_CONTENTS);
+	}
+
+	/** Two slots trade places with three "press 1-9 over a slot" clicks; the hotbar slot used ends up as it was. */
+	private static void swapThroughHotbar(Minecraft mc, AbstractContainerMenu menu, Slot a, Slot b) {
+		Inventory inv = mc.player.getInventory();
+		for (int h = 0; h < 9; h++) {
+			ItemStack there = inv.getItem(h);
+			if (isHotbar(a, h) || isHotbar(b, h) || !there.isEmpty() && !(a.mayPlace(there) && b.mayPlace(there))) continue;
+			click(mc, menu, a, h, ContainerInput.SWAP);
+			click(mc, menu, b, h, ContainerInput.SWAP);
+			click(mc, menu, a, h, ContainerInput.SWAP);
+			return;
+		}
+	}
+
+	private static boolean isHotbar(Slot slot, int h) {
+		return slot.container instanceof Inventory && slot.getContainerSlot() == h;
+	}
+
+	/** Fills part stacks in the hotbar from {@code slots}. False if something went wrong. */
+	private static boolean restockHotbar(Minecraft mc, AbstractContainerMenu menu, List<Slot> slots) {
+		for (Slot bar : playerSlots(menu, true)) {
+			if (bar.getContainerSlot() >= 9 || SlotLocks.isLocked(bar)) continue;
+			for (Slot s : slots) {
+				ItemStack in = bar.getItem();
+				if (in.isEmpty() || in.getCount() >= max(bar, in)) break;
+				if (!same(in, s.getItem())) continue;
+				click(mc, menu, s, 0, ContainerInput.PICKUP);
+				click(mc, menu, bar, 0, ContainerInput.PICKUP);
+				if (!menu.getCarried().isEmpty()) click(mc, menu, s, 0, ContainerInput.PICKUP);
+				if (!menu.getCarried().isEmpty()) return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The slots in the order the {@code wanted} stacks go into them, so each kind has its own column or row; the
+	 * slots that stay empty come last. If the kinds don't fit like that, the slots are returned as they are.
+	 */
+	private static List<Slot> inLines(List<Slot> slots, List<ItemStack> wanted, Shape shape) {
+		Map<Integer, List<Slot>> byLine = new TreeMap<>();
+		for (Slot s : slots) byLine.computeIfAbsent(shape == Shape.ROWS ? s.y : s.x, k -> new ArrayList<>()).add(s);
+		List<List<Slot>> lines = new ArrayList<>(byLine.values());
+		for (List<Slot> line : lines) line.sort(Comparator.comparingInt(s -> shape == Shape.ROWS ? s.x : s.y));
+		List<Integer> counts = new ArrayList<>();
+		for (int i = 0; i < wanted.size(); i++) {
+			if (i > 0 && same(wanted.get(i - 1), wanted.get(i))) counts.set(counts.size() - 1, counts.getLast() + 1);
+			else counts.add(1);
+		}
+		int[][][] places = LineLayout.place(lines.stream().mapToInt(List::size).toArray(),
+				counts.stream().mapToInt(Integer::intValue).toArray());
+		if (places == null) return slots;
+		Set<Slot> out = new LinkedHashSet<>();
+		for (int[][] kind : places) for (int[] at : kind) out.add(lines.get(at[0]).get(at[1]));
+		out.addAll(slots);
+		return new ArrayList<>(out);
+	}
+
 	/** The order stacks are sorted in. Same items always end up next to each other. */
 	static Comparator<ItemStack> comparator(int order, List<ItemStack> stacks) {
 		Comparator<ItemStack> byType = Comparator.comparingInt(s -> BuiltInRegistries.ITEM.getId(s.getItem()));
@@ -351,6 +761,8 @@ public final class InventoryTools {
 		Comparator<ItemStack> byCount = Comparator.<ItemStack>comparingInt(ItemStack::getCount).reversed();
 		return switch (order) {
 			case ORDER_NAME -> byName.thenComparing(byType).thenComparing(byParts).thenComparing(byCount);
+			case ORDER_ID -> Comparator.<ItemStack, String>comparing(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).toString())
+					.thenComparing(byParts).thenComparing(byCount);
 			case ORDER_AMOUNT -> {
 				// Most of an item (all its stacks together) first.
 				Map<String, Integer> totals = new LinkedHashMap<>();
@@ -381,9 +793,43 @@ public final class InventoryTools {
 			ItemStack stack = inv.getItem(slot);
 			if (!stack.isEmpty()) layout.put(String.valueOf(slot), BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
 		}
-		MobCounterConfig.get().inventoryLayout = layout;
+		MobCounterConfig cfg = MobCounterConfig.get();
+		cfg.inventoryLayout = layout;
+		cfg.gearSets.put(String.valueOf(cfg.gearSet), new LinkedHashMap<>(layout));
 		MobCounterConfig.save();
 		mc.player.sendOverlayMessage(Component.translatable("mobcounter.msg.layout_saved", layout.size()));
+	}
+
+	/** Makes gear set {@code n} the one the layout buttons save and put back. */
+	static void selectGearSet(int n) {
+		MobCounterConfig cfg = MobCounterConfig.get();
+		if (n == cfg.gearSet) return;
+		// The current layout belongs to the current set (older versions only had that one).
+		if (cfg.inventoryLayout.isEmpty()) cfg.gearSets.remove(String.valueOf(cfg.gearSet));
+		else cfg.gearSets.put(String.valueOf(cfg.gearSet), cfg.inventoryLayout);
+		cfg.gearSet = n;
+		cfg.inventoryLayout = new LinkedHashMap<>(cfg.gearSets.getOrDefault(String.valueOf(n), Map.of()));
+		MobCounterConfig.save();
+	}
+
+	/** Selects gear set {@code n} and puts its items in their slots. */
+	static void putOnGearSet(Minecraft mc, int n) {
+		if (OTHER_MOD) return;
+		selectGearSet(n);
+		arrange(mc);
+	}
+
+	/** Puts on the next gear set that has something saved. */
+	static void nextGearSet(Minecraft mc) {
+		MobCounterConfig cfg = MobCounterConfig.get();
+		for (int i = 1; i < GEAR_SETS; i++) {
+			int n = (cfg.gearSet - 1 + i) % GEAR_SETS + 1;
+			Map<String, String> set = cfg.gearSets.get(String.valueOf(n));
+			if (set == null || set.isEmpty()) continue;
+			putOnGearSet(mc, n);
+			return;
+		}
+		arrange(mc);
 	}
 
 	/** The saved item for a slot of your inventory, or null if that slot is free in the layout. */
@@ -416,7 +862,7 @@ public final class InventoryTools {
 	}
 
 	/** How good a stand-in is: enchanted, tougher (better material) and less worn first; bigger stacks first. */
-	private static int quality(ItemStack s) {
+	static int quality(ItemStack s) {
 		int score = s.isEnchanted() ? 100_000 : 0;
 		if (s.isDamageableItem()) {
 			score += Math.min(s.getMaxDamage(), 5000) * 10;
@@ -428,7 +874,7 @@ public final class InventoryTools {
 	}
 
 	/** The slot of the player's own inventory screen that shows container slot {@code i} of the inventory. */
-	private static @Nullable Slot menuSlot(InventoryMenu menu, Inventory inv, int i) {
+	static @Nullable Slot menuSlot(InventoryMenu menu, Inventory inv, int i) {
 		for (Slot s : menu.slots) if (s.container == inv && s.getContainerSlot() == i) return s;
 		return null;
 	}
@@ -444,11 +890,12 @@ public final class InventoryTools {
 		InventoryMenu menu = player.inventoryMenu;
 		if (player.containerMenu != menu || !menu.getCarried().isEmpty()) return -1;
 		if (!hasLayout()) {
-			player.sendOverlayMessage(Component.translatable("mobcounter.inv.arrange_none"));
+			player.sendOverlayMessage(Component.translatable("mobcounter.inv.arrange_none", MobCounterConfig.get().gearSet));
 			return -1;
 		}
 		Inventory inv = player.getInventory();
 		boolean[] done = new boolean[41];
+		for (int i = 0; i < 36; i++) done[i] = SlotLocks.isLocked(i); // locked slots are neither filled nor taken from
 		int moved = 0;
 		boolean similar = MobCounterConfig.get().layoutSimilar;
 		if (similar) {
@@ -457,7 +904,7 @@ public final class InventoryTools {
 				Item item = savedItem(target);
 				String kind = item == null ? null : kind(item.getDefaultInstance());
 				ItemStack now = inv.getItem(target);
-				if (kind != null && !now.is(item) && kind.equals(kind(now)) && !hasExact(inv, item, target)) done[target] = true;
+				if (!done[target] && kind != null && !now.is(item) && kind.equals(kind(now)) && !hasExact(inv, item, target)) done[target] = true;
 			}
 		}
 		for (int pass = 0; pass < (similar ? 2 : 1); pass++) {
@@ -502,7 +949,7 @@ public final class InventoryTools {
 	/** True if the exact item is somewhere in the inventory where it can be taken from (not in its own saved slot). */
 	private static boolean hasExact(Inventory inv, Item item, int target) {
 		for (int i = 0; i < 41; i++) {
-			if (i == target) continue;
+			if (i == target || SlotLocks.isLocked(i)) continue;
 			ItemStack s = inv.getItem(i);
 			Item own = savedItem(i);
 			if (s.is(item) && !(own != null && s.is(own))) return true;

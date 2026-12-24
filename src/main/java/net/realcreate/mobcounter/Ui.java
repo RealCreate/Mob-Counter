@@ -60,6 +60,11 @@ final class Ui {
 		return event.button() == InputConstants.getKey("key.mouse.right").getValue();
 	}
 
+	/** True for the middle mouse button (the wheel), looked up by name like {@link #isLeftClick}. */
+	static boolean isMiddleClick(MouseButtonEvent event) {
+		return event.button() == InputConstants.getKey("key.mouse.middle").getValue();
+	}
+
 	/** Names of the other keybinds that use the same key, e.g. ["Open Map"]. */
 	static List<Component> conflicts(KeyMapping key) {
 		List<Component> names = new ArrayList<>();
