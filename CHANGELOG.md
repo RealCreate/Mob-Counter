@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.15.0 – 24 December 2026
+
 ### Added
 - **Auto brew** (Utilities, off by default): right-click a brewing stand with an ingredient, blaze powder or a bottle in your hand, and one goes into the right slot and the stand closes again. If it doesn't fit, the stand stays open. Also knows the extra ingredients of servers with mcMMO (can be switched off). Optional key.
 
