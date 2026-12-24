@@ -96,6 +96,7 @@ public class MobCounterClient implements ClientModInitializer {
 		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
 
+		ClientTickEvents.START_CLIENT_TICK.register(SlotLocks::beforeKeys);
 		ClientTickEvents.END_CLIENT_TICK.register(MobCounterClient::onTick);
 
 		// The counter and the info panel are drawn just before the player list, so holding Tab covers them.

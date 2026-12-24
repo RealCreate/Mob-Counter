@@ -8,6 +8,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.realcreate.mobcounter.mixin.ContainerScreenAccessor;
+import net.realcreate.mobcounter.mixin.KeyMappingAccessor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
@@ -141,10 +142,15 @@ public final class SlotLocks {
 		return menu.containerId == containerId && slotId >= 0 && slotId < menu.slots.size() && isLocked(menu.slots.get(slotId));
 	}
 
-	/** True if the drop key (no screen open) would drop from a locked hotbar slot. */
-	public static boolean blocksDrop() {
-		Minecraft mc = Minecraft.getInstance();
-		return MobCounterConfig.get().lockProtect && mc.player != null && isLocked(mc.player.getInventory().getSelectedSlot());
+	/** Before the game handles its keys: the drop key does nothing while a locked hotbar slot is selected. */
+	static void beforeKeys(Minecraft mc) {
+		KeyMappingAccessor drop = (KeyMappingAccessor) mc.options.keyDrop;
+		if (mc.player == null || drop.mobcounter$clickCount() == 0) return;
+		if (MobCounterConfig.get().lockProtect && isLocked(mc.player.getInventory().getSelectedSlot())) {
+			drop.mobcounter$setClickCount(0);
+		} else {
+			AutoRefill.onDrop();
+		}
 	}
 
 	/** "Keep locked slots empty": something was picked up into a slot locked while empty, so move it out. */

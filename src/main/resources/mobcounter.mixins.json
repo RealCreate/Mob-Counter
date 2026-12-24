@@ -23,7 +23,7 @@
 		"ItemStackMixin",
 		"KeyMappingMixin",
 		"LightmapExtractorMixin",
-		"LocalPlayerMixin",
+		"KeyMappingAccessor",
 		"MerchantMenuMixin",
 		"MinecraftAccessor",
 		"MinecraftMixin",

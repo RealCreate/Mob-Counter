@@ -326,6 +326,19 @@ public class ItemMovingGameTest implements FabricClientGameTest {
 			check(mc.player.getInventory().countItem(Items.DIAMOND_PICKAXE) == 1, "and kept");
 			MobCounterConfig.get().autoRefill = false;
 		});
+		// The drop key does nothing in a locked slot, and drops as usual in any other.
+		command("clear @p", "item replace entity @p hotbar.0 with stone 5");
+		context.runOnClient(mc -> MobCounterConfig.get().lockedSlots.add(0));
+		context.getInput().pressKey(o -> o.keyDrop);
+		context.waitTicks(3);
+		context.runOnClient(mc -> {
+			check(mc.player.getInventory().getItem(0).getCount() == 5, "the drop key does nothing in a locked slot");
+			MobCounterConfig.get().lockedSlots.clear();
+		});
+		context.getInput().pressKey(o -> o.keyDrop);
+		context.waitTicks(3);
+		context.runOnClient(mc -> check(mc.player.getInventory().getItem(0).getCount() == 4, "and drops one when it isn't locked"));
+		command("kill @e[type=item]");
 		// "Keep locked slots empty": a pickup into a slot locked while empty moves on.
 		command("clear @p");
 		context.runOnClient(mc -> {

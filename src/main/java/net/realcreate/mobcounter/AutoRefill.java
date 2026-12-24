@@ -27,7 +27,7 @@ public final class AutoRefill {
 
 	private AutoRefill() {}
 
-	public static void onDrop() {
+	static void onDrop() {
 		dropped = true;
 	}
 
