@@ -140,6 +140,7 @@ public class MobCounterClient implements ClientModInitializer {
 			Freecam.stop(client);
 			AutoClicker.stop(client);
 			Xray.clear();
+			SeedOres.clear();
 		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChestTracker.onStopping());
 	}
@@ -341,6 +342,7 @@ public class MobCounterClient implements ClientModInitializer {
 		ChestHighlights.tick(client);
 		XaeroBridge.tick(client);
 		Xray.tick(client);
+		SeedOres.tick(client);
 		Freecam.tick(client);
 		AutoFish.tick(client);
 		AutoClicker.tick(client);
