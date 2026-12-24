@@ -85,7 +85,7 @@ public class LivingSeasonsGameTest implements FabricClientGameTest {
 			check(husk != null && husk.stream().noneMatch(l -> l.startsWith("Danger")), "no danger near spawn " + husk);
 
 			// A parchment at the left edge covers the counter, not the other way around.
-			context.runOnClient(mc -> mc.gui.toastManager().clear());
+			context.runOnClient(mc -> GameCompat.toasts().clear());
 			context.runOnClient(mc -> showCaravan());
 			context.waitTicks(20);
 			context.takeScreenshot("seasons-4-parchment-over-counter");
