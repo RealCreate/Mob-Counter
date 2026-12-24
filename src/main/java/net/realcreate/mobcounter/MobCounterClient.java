@@ -44,6 +44,7 @@ public class MobCounterClient implements ClientModInitializer {
 	static KeyMapping freecamKey;
 	static KeyMapping autofishKey;
 	static KeyMapping autoclickKey;
+	static KeyMapping autobrewKey;
 	static KeyMapping sortKey;
 	static KeyMapping layoutKey;
 
@@ -69,6 +70,7 @@ public class MobCounterClient implements ClientModInitializer {
 		freecamKey = register("key.mobcounter.freecam", category);
 		autofishKey = register("key.mobcounter.autofish", category);
 		autoclickKey = register("key.mobcounter.autoclick", category);
+		autobrewKey = register("key.mobcounter.autobrew", category);
 		sortKey = register("key.mobcounter.sort", category);
 		layoutKey = register("key.mobcounter.layout", category);
 		Macros.register(category);
@@ -190,7 +192,7 @@ public class MobCounterClient implements ClientModInitializer {
 	/** Every Mob Counter key, for the clash check. */
 	static List<KeyMapping> allKeys() {
 		List<KeyMapping> keys = new java.util.ArrayList<>(List.of(toggleKey, settingsKey, espKey, entitiesKey, infoKey, spawnKey,
-				lagKey, profileKey, chestKey, fullbrightKey, xrayKey, freecamKey, autofishKey, autoclickKey, sortKey, layoutKey));
+				lagKey, profileKey, chestKey, fullbrightKey, xrayKey, freecamKey, autofishKey, autoclickKey, autobrewKey, sortKey, layoutKey));
 		keys.addAll(List.of(Macros.KEYS));
 		return keys;
 	}
@@ -270,6 +272,11 @@ public class MobCounterClient implements ClientModInitializer {
 		while (KeyCombos.consume(autoclickKey)) {
 			AutoClicker.toggle(client);
 		}
+		while (KeyCombos.consume(autobrewKey)) {
+			cfg.autoBrew = !cfg.autoBrew;
+			MobCounterConfig.save();
+			overlay(client, cfg.autoBrew ? "mobcounter.msg.autobrew_on" : "mobcounter.msg.autobrew_off");
+		}
 		// In an inventory these two are handled by the screen (InventoryTools.onKey); here: no screen open.
 		while (KeyCombos.consume(sortKey)) {
 			if (GameCompat.screen() == null) InventoryTools.sortOwnInventory(client);
@@ -295,6 +302,7 @@ public class MobCounterClient implements ClientModInitializer {
 		Freecam.tick(client);
 		AutoFish.tick(client);
 		AutoClicker.tick(client);
+		AutoBrew.tick(client);
 		QuickCraft.tick(client);
 
 		if (cfg.enabled || cfg.espEnabled || cfg.hasAlerts() || GameCompat.screen() instanceof HudPositionScreen) {

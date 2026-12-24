@@ -16,6 +16,7 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 - Numbers can be typed, or set with a slider (the ↔ button).
 
 ### Added
+- **Auto brew** (Utilities, off by default): right-click a brewing stand with an ingredient, blaze powder or a bottle in your hand, and one goes into the right slot and the stand closes again. If it doesn't fit, the stand stays open. Also knows the extra ingredients of servers with mcMMO (can be switched off). Optional key.
 - **Themes** for Mob Counter's screens (General → Theme): Minecraft (follows your resource pack), Dark, Midnight and High contrast.
 
 ## 1.13.0 – 24 December 2026

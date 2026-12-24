@@ -189,6 +189,8 @@ public final class MobCounterConfig {
 	public boolean autofishSaveRod = true;
 	/** When the rod is almost broken (or broke), switch to the next fishing rod in the hotbar. */
 	public boolean autofishMultiRod = true;
+	/** Opening a brewing stand puts one of the held item in and closes it; also for ingredients only mcMMO servers take. */
+	public boolean autoBrew = false, autoBrewMcmmo = true;
 	/** Autoclicker: which parts click (the key starts/stops it; it is never on after joining). */
 	public boolean autoclickAttack = true, autoclickUse = false, autoclickJump = false;
 	/** {@link AutoClicker#SPAM}, {@link AutoClicker#CHARGED} or {@link AutoClicker#HOLD}. */
