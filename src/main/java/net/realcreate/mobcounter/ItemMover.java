@@ -79,7 +79,7 @@ public final class ItemMover {
 	}
 
 	/** The on/off key in an inventory. */
-	static boolean onKey(KeyEvent event) {
+	public static boolean onKey(KeyEvent event) {
 		if (OTHER_MOD || !InventoryTools.pressed(MobCounterClient.moverKey, event)) return false;
 		MobCounterConfig cfg = MobCounterConfig.get();
 		cfg.itemMover = !cfg.itemMover;
