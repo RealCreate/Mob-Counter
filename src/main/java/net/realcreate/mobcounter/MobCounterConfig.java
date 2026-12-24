@@ -59,7 +59,7 @@ public final class MobCounterConfig {
 	public static final String DEFAULT_PROFILE = "Default";
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
 	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown",
-			"otherPanelChecked", "toggleKeyChecked", "settingsTheme", "keyCombos", "macros", "worldMacros",
+			"otherPanelChecked", "toggleKeyChecked", "settingsTheme", "keyCombos", "macros", "worldMacros", "xraySeeds",
 			"inventoryLayout", "gearSets", "gearSet", "lockedSlots", "craftRecipes", "favouriteTrades");
 	public static final int[] XRAY_BOX_RANGES = {16, 24, 32, 48, 64};
 	/** Uses left at which auto refill swaps a tool for a fresh one (0 = only when it breaks). */
@@ -180,6 +180,10 @@ public final class MobCounterConfig {
 	/** Boxes through walls around X-ray blocks near you (also works when X-ray is off). */
 	public boolean xrayBoxes = false;
 	public int xrayBoxRange = 32;
+	/** Boxes where the world's seed puts ores, for servers that hide them (see {@link SeedOres}). Needs a seed. */
+	public boolean xraySeedOres = false;
+	/** The seed you typed in for each world or server, by {@link SeedOres#seedKey}. Not part of profiles. */
+	public Map<String, String> xraySeeds = new LinkedHashMap<>();
 
 	// --- Utilities ---
 	/** Freecam fly speed (1 = normal). */
@@ -510,6 +514,8 @@ public final class MobCounterConfig {
 		}
 		xrayBlocks = xb;
 		if (!contains(XRAY_BOX_RANGES, xrayBoxRange)) xrayBoxRange = 32;
+		if (xraySeeds == null) xraySeeds = new LinkedHashMap<>();
+		xraySeeds.entrySet().removeIf(s -> s.getKey() == null || s.getValue() == null || s.getValue().isBlank());
 		if (!Float.isFinite(freecamSpeed)) freecamSpeed = 1.0f;
 		freecamSpeed = Math.clamp(freecamSpeed, FREECAM_SPEEDS[0], FREECAM_SPEEDS[FREECAM_SPEEDS.length - 1]);
 		autoclickAttackMode = Math.clamp(autoclickAttackMode, AutoClicker.SPAM, AutoClicker.HOLD);

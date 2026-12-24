@@ -1,6 +1,6 @@
 package net.realcreate.mobcounter;
 
-/** -Dmobcounter.tests=chest,feat runs only those game tests (edge, feat, chest, client, malilib); all when unset. */
+/** -Dmobcounter.tests=chest,feat runs only those game tests (edge, feat, chest, seed, client, malilib); all when unset. */
 public final class TestFilter {
 	private TestFilter() {}
 

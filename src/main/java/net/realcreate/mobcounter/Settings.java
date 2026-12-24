@@ -146,8 +146,15 @@ final class Settings {
 		add(toggle(XRAY, "xray", c -> c.xray, (c, v) -> c.xray = v).key(MobCounterClient.xrayKey).onChange(Xray::changed));
 		add(action(XRAY, "xray_blocks", text("mobcounter.config.choose"), s -> GameCompat.setScreen(new XrayBlocksScreen(s))));
 		add(toggle(XRAY, "xray_boxes", c -> c.xrayBoxes, (c, v) -> c.xrayBoxes = v).onChange(Xray::clear));
+		Minecraft mc = Minecraft.getInstance();
+		add(toggle(XRAY, "xray_seed_ores", c -> c.xraySeedOres, (c, v) -> c.xraySeedOres = v).when(c -> OrePredictors.available()).onChange(SeedOres::clear));
+		add(action(XRAY, "xray_seed", () -> Component.translatable(SeedOres.hasSeed(mc) ? "mobcounter.xray.seed.change" : "mobcounter.xray.seed.enter"),
+				s -> GameCompat.setScreen(new SeedScreen(s, SeedOres.seedKey(mc)))).when(c -> OrePredictors.available() && mc.level != null));
 		add(choice(XRAY, "xray_box_range", MobCounterConfig.XRAY_BOX_RANGES, c -> c.xrayBoxRange, (c, v) -> c.xrayBoxRange = v, BLOCKS)
-				.when(c -> c.xrayBoxes).onChange(Xray::clear));
+				.when(c -> c.xrayBoxes || c.xraySeedOres && OrePredictors.available()).onChange(() -> {
+					Xray.clear();
+					SeedOres.refresh();
+				}));
 	}
 
 	private static void inventory() {

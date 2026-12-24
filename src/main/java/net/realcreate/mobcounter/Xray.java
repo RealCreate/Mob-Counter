@@ -149,6 +149,12 @@ public final class Xray {
 		lookup();
 		found = List.of();
 		scanCenter = null;
+		SeedOres.refresh();
+	}
+
+	/** The listed blocks with the colour of their boxes. */
+	static Map<Block, Integer> colours() {
+		return blocks;
 	}
 
 	private static Map<Block, Integer> lookup() {
