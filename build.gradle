@@ -15,6 +15,8 @@ def fabricApiVersion = forTarget("fabric_api_version")
 def modMenuVersion = forTarget("modmenu_version")
 def xaeroMinimapVersion = forTarget("xaero_minimap_version")
 def xaeroWorldMapVersion = forTarget("xaero_worldmap_version")
+def malilibVersion = forTarget("malilib_version")
+def minihudVersion = forTarget("minihud_version")
 
 // One jar can't cover all of 26.x: 26.2 and 26.4 each changed code the mod builds on. The code that differs is in
 // src/versions, the rest (nearly everything) in src/main. Each jar works on a group of Minecraft versions:
@@ -53,7 +55,7 @@ repositories {
 	exclusiveContent {
 		forRepository {
 			maven {
-				name = "Modrinth (Xaero's maps)"
+				name = "Modrinth (Xaero's maps, MaLiLib, MiniHUD)"
 				url = "https://api.modrinth.com/maven"
 			}
 		}
@@ -72,6 +74,9 @@ dependencies {
 
 	// Xaero's Minimap is optional too: found chests are added to it as waypoints (also shown on Xaero's World Map).
 	compileOnly "maven.modrinth:xaeros-minimap:${xaeroMinimapVersion}"
+
+	// So is MaLiLib: Mob Counter is added to the list of mods in the settings of MiniHUD, Tweakeroo and so on.
+	compileOnly "maven.modrinth:malilib:${malilibVersion}"
 
 	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
 	productionRuntimeMods "com.terraformersmc:modmenu:${modMenuVersion}"
@@ -101,19 +106,25 @@ dependencies {
 		productionRuntimeMods "maven.modrinth:xaeros-minimap:${xaeroMinimapVersion}"
 		productionRuntimeMods "maven.modrinth:xaeros-world-map:${xaeroWorldMapVersion}"
 	}
+	// -Pminihud also starts the game with MaLiLib and MiniHUD, for MaLiLibGameTest.
+	if (project.hasProperty("minihud")) {
+		productionRuntimeMods "maven.modrinth:malilib:${malilibVersion}"
+		productionRuntimeMods "maven.modrinth:minihud:${minihudVersion}"
+	}
 	// -PextraMods=a.jar,b.jar also starts the game with those mods, e.g. Living Seasons for LivingSeasonsGameTest
 	// (it needs a newer Fabric Loader: add -Ploader_version=0.20.1).
 	if (project.findProperty("extraMods")) {
 		productionRuntimeMods files(project.property("extraMods").tokenize(","))
 	}
 	gametestCompileOnly "com.terraformersmc:modmenu:${modMenuVersion}"
+	gametestCompileOnly "maven.modrinth:malilib:${malilibVersion}"
 }
 
 tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
 	jvmArgs.add("-Dfabric.client.gametest")
 	jvmArgs.add("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
 	useXVFB = true
-	// -Ptests=chest,feat runs only those game tests (edge, feat, chest, inv, brew, seed, client).
+	// -Ptests=chest,feat runs only those game tests (edge, feat, chest, inv, brew, seed, client, malilib).
 	if (project.findProperty("tests")) {
 		jvmArgs.add("-Dmobcounter.tests=" + project.property("tests"))
 	}

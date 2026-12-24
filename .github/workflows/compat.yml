@@ -79,6 +79,9 @@ jobs:
         run: for i in 1 2 3; do ./gradlew downloadAssets -Ptarget=${{ matrix.minecraft }} && exit 0; sleep 10; done; exit 1
       - name: In-game test
         run: ./gradlew runProductionClientGameTest -Ptarget=${{ matrix.minecraft }} -PmodJar=$(ls $PWD/dist/*.jar)
+      # Once more with MaLiLib and MiniHUD installed: Mob Counter in the list of mods in MiniHUD's settings.
+      - name: In-game test with MiniHUD
+        run: ./gradlew runProductionClientGameTest -Ptarget=${{ matrix.minecraft }} -PmodJar=$(ls $PWD/dist/*.jar) -Pminihud -Ptests=malilib
       - uses: actions/upload-artifact@v7
         if: always()
         with:
