@@ -68,9 +68,9 @@ public final class MouseTweaks {
 		return Minecraft.getInstance().hasShiftDown();
 	}
 
-	/** The button as inventory clicks count them, the same in every version: 0 left, 1 right, -1 any other. */
+	/** The button as inventory clicks count them, the same in every version: 0 left, 1 right, 2 middle, -1 any other. */
 	public static int slotButton(MouseButtonEvent event) {
-		return Ui.isLeftClick(event) ? 0 : Ui.isRightClick(event) ? 1 : -1;
+		return Ui.isLeftClick(event) ? 0 : Ui.isRightClick(event) ? 1 : Ui.isMiddleClick(event) ? 2 : -1;
 	}
 
 	/** Mouse button pressed. True = handled here (vanilla doesn't see it). */
@@ -165,10 +165,7 @@ public final class MouseTweaks {
 		scrolled -= clicks;
 		if (clicks == 0) return true;
 
-		boolean push = clicks < 0; // down pushes, up pulls
-		int dir = cfg.mtScrollDirection;
-		if (dir == DIR_INVERTED || dir == DIR_POSITION_INVERTED) push = !push;
-		if ((dir == DIR_POSITION || dir == DIR_POSITION_INVERTED) && isAbove(others, slot)) push = !push;
+		boolean push = pushes(clicks, others, slot);
 		if (cfg.mtWheelOrder == LAST_TO_FIRST) others = others.reversed();
 
 		for (int i = 0; i < Math.abs(clicks); i++) {
@@ -177,8 +174,17 @@ public final class MouseTweaks {
 		return true;
 	}
 
+	/** True if scrolling this way moves items to the other inventory, false if it takes them from there. */
+	static boolean pushes(double amount, List<Slot> others, Slot slot) {
+		boolean push = amount < 0; // down pushes, up pulls
+		int dir = MobCounterConfig.get().mtScrollDirection;
+		if (dir == DIR_INVERTED || dir == DIR_POSITION_INVERTED) push = !push;
+		if ((dir == DIR_POSITION || dir == DIR_POSITION_INVERTED) && isAbove(others, slot)) push = !push;
+		return push;
+	}
+
 	/** Moves one item from {@code slot} into the other inventory (a matching stack first, else an empty slot). */
-	private static boolean pushOne(AbstractContainerScreen<?> screen, Slot slot, List<Slot> others) {
+	static boolean pushOne(AbstractContainerScreen<?> screen, Slot slot, List<Slot> others) {
 		ItemStack stack = slot.getItem();
 		if (stack.isEmpty() || !slot.mayPickup(Minecraft.getInstance().player)) return false;
 		Slot target = null;
@@ -223,14 +229,14 @@ public final class MouseTweaks {
 
 	/**
 	 * The slots items go to / come from. In a chest, furnace...: the other side (chest ↔ your inventory). In your
-	 * own inventory screen: the hotbar ↔ the rest of your inventory. Crafting outputs are never used.
+	 * own inventory screen: the hotbar ↔ the rest of your inventory. Crafting outputs and locked slots are never used.
 	 */
 	static List<Slot> otherInventory(AbstractContainerScreen<?> screen, Slot slot) {
 		List<Slot> out = new ArrayList<>();
 		boolean mine = slot.container instanceof Inventory;
 		boolean ownScreen = screen.getMenu() instanceof InventoryMenu;
 		for (Slot s : screen.getMenu().slots) {
-			if (s == slot || s instanceof ResultSlot || !s.isActive()) continue;
+			if (s == slot || s instanceof ResultSlot || !s.isActive() || SlotLocks.isLocked(s)) continue;
 			boolean sMine = s.container instanceof Inventory;
 			if (ownScreen) {
 				// Only the 36 normal inventory slots: hotbar (0-8) against the rest (9-35).

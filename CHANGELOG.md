@@ -10,14 +10,26 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Added
+- **Sort in columns or in rows:** two new buttons (and keys) next to the sort button. Each kind of item gets its own column or row. The wheel over a sort button changes the order, and there is a new order by item id.
+- **Item Scroller moves:** move whole stacks, all matching items or everything with the wheel, Alt + click or by dragging, and throw items by dragging with the drop key held.
+- **Move and throw:** buttons and keys to move everything the other side already has (Shift: everything), and a key to throw every stack of an item.
+- **Locked slots:** a padlock button above your inventory. Locked slots are never sorted, moved or emptied by accident.
+- **Gear sets:** 9 saved layouts instead of one. Your saved layout is now set 1.
+- **Auto refill** (off by default): a new stack or tool in your hand when one runs out or breaks.
+- **Crafting help:** 18 saved recipes next to a crafting table, crafting as many as possible, and continuous crafting.
+- **Quick trading:** Shift + click a villager's trade to do it as often as possible, and favourite trades.
+- **Auto brew** (Utilities, off by default): right-click a brewing stand with an ingredient, blaze powder or a bottle in your hand, and one goes into the right slot and the stand closes again. If it doesn't fit, the stand stays open. Also knows the extra ingredients of servers with mcMMO (can be switched off). Optional key.
+- Other stacks of the item under the mouse are tinted.
+- **Themes** for Mob Counter's screens (General → Theme): Minecraft (follows your resource pack), Dark, Midnight and High contrast.
+
 ### Changed
 - **New settings screen:** all settings are now on one screen, laid out like Tweakeroo's: tabs at the top (All, General, Mobs, ESP, Chests...), a search box, and one list with each setting's name, control, key and a RESET button. It replaces the menu with separate screens. Your settings and keys stay as they are.
 - Keys are set in the same row as what they switch, and the **Hotkeys** tab lists them all.
 - Numbers can be typed, or set with a slider (the ↔ button).
 
-### Added
-- **Auto brew** (Utilities, off by default): right-click a brewing stand with an ingredient, blaze powder or a bottle in your hand, and one goes into the right slot and the stand closes again. If it doesn't fit, the stand stays open. Also knows the extra ingredients of servers with mcMMO (can be switched off). Optional key.
-- **Themes** for Mob Counter's screens (General → Theme): Minecraft (follows your resource pack), Dark, Midnight and High contrast.
+### Fixed
+- **Sorting with bundles:** sorting could put items inside a bundle. Bundles now only change places.
 
 ## 1.13.0 – 24 December 2026
 

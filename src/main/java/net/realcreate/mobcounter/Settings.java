@@ -166,9 +166,15 @@ final class Settings {
 				.when(c -> c.mtWheel && !MouseTweaks.otherModInstalled()));
 		add(toggle(INVENTORY, "sort_buttons", c -> c.sortButtons, (c, v) -> c.sortButtons = v).key(MobCounterClient.sortKey)
 				.when(c -> !InventoryTools.otherModInstalled()));
-		add(choice(INVENTORY, "sort_order", range(InventoryTools.ORDER_TYPE, InventoryTools.ORDER_AMOUNT, 1), c -> c.sortOrder,
+		add(choice(INVENTORY, "sort_order", range(InventoryTools.ORDER_TYPE, InventoryTools.ORDER_ID, 1), c -> c.sortOrder,
 				(c, v) -> c.sortOrder = v, options("mobcounter.inv.order.")).when(c -> !InventoryTools.otherModInstalled()));
 		add(toggle(INVENTORY, "sort_hotbar", c -> c.sortHotbar, (c, v) -> c.sortHotbar = v).when(c -> !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "sort_restock", c -> c.sortRestock, (c, v) -> c.sortRestock = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "sort_lines", c -> c.sortLineButtons, (c, v) -> c.sortLineButtons = v)
+				.when(c -> c.sortButtons && !InventoryTools.otherModInstalled()));
+		add(hotkey(INVENTORY, "sort_columns", MobCounterClient.sortColumnsKey));
+		add(hotkey(INVENTORY, "sort_rows", MobCounterClient.sortRowsKey));
 		add(toggle(INVENTORY, "layout_buttons", c -> c.layoutButtons, (c, v) -> c.layoutButtons = v).key(MobCounterClient.layoutKey)
 				.when(c -> !InventoryTools.otherModInstalled()));
 		add(toggle(INVENTORY, "layout_similar", c -> c.layoutSimilar, (c, v) -> c.layoutSimilar = v));
@@ -176,8 +182,53 @@ final class Settings {
 				.when(c -> Minecraft.getInstance().player != null));
 		add(action(INVENTORY, "layout_clear", () -> Component.translatable("mobcounter.inv.clear", MobCounterConfig.get().inventoryLayout.size()), s -> {
 			MobCounterConfig.get().inventoryLayout.clear();
+			MobCounterConfig.get().gearSets.remove(String.valueOf(MobCounterConfig.get().gearSet));
 			MobCounterConfig.save();
 		}).when(c -> InventoryTools.hasLayout()));
+		add(choice(INVENTORY, "gear_set", range(1, InventoryTools.GEAR_SETS, 1), c -> c.gearSet, (c, v) -> InventoryTools.selectGearSet(v), PLAIN)
+				.key(MobCounterClient.nextGearKey).when(c -> !InventoryTools.otherModInstalled()));
+		for (int i = 0; i < MobCounterClient.GEAR_KEYS.length; i++) {
+			add(hotkey(INVENTORY, "gear" + (i + 1), MobCounterClient.GEAR_KEYS[i]));
+		}
+		add(toggle(INVENTORY, "item_mover", c -> c.itemMover, (c, v) -> c.itemMover = v).key(MobCounterClient.moverKey)
+				.when(c -> !ItemMover.otherModInstalled()));
+		add(toggle(INVENTORY, "move_scroll", c -> c.moveScroll, (c, v) -> c.moveScroll = v)
+				.when(c -> c.itemMover && !ItemMover.otherModInstalled()));
+		add(toggle(INVENTORY, "move_click", c -> c.moveClick, (c, v) -> c.moveClick = v)
+				.when(c -> c.itemMover && !ItemMover.otherModInstalled()));
+		add(toggle(INVENTORY, "move_drag", c -> c.moveDrag, (c, v) -> c.moveDrag = v)
+				.when(c -> c.itemMover && !ItemMover.otherModInstalled()));
+		add(toggle(INVENTORY, "move_drop", c -> c.moveDrop, (c, v) -> c.moveDrop = v)
+				.when(c -> c.itemMover && !ItemMover.otherModInstalled()));
+		add(toggle(INVENTORY, "move_buttons", c -> c.moveButtons, (c, v) -> c.moveButtons = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "move_hotbar", c -> c.moveHotbar, (c, v) -> c.moveHotbar = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(hotkey(INVENTORY, "move_matching", MobCounterClient.moveMatchingKey));
+		add(hotkey(INVENTORY, "move_all", MobCounterClient.moveAllKey));
+		add(hotkey(INVENTORY, "throw_matching", MobCounterClient.throwKey));
+		add(toggle(INVENTORY, "highlight_same", c -> c.highlightSame, (c, v) -> c.highlightSame = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "lock_button", c -> c.lockButton, (c, v) -> c.lockButton = v).key(MobCounterClient.lockKey)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "lock_protect", c -> c.lockProtect, (c, v) -> c.lockProtect = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "lock_keep_empty", c -> c.lockKeepEmpty, (c, v) -> c.lockKeepEmpty = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "auto_refill", c -> c.autoRefill, (c, v) -> c.autoRefill = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "refill_similar", c -> c.refillSimilar, (c, v) -> c.refillSimilar = v)
+				.when(c -> c.autoRefill && !InventoryTools.otherModInstalled()));
+		add(choice(INVENTORY, "refill_uses", MobCounterConfig.REFILL_USES, c -> c.refillToolUses, (c, v) -> c.refillToolUses = v,
+				v -> v == 0 ? Component.translatable("mobcounter.refill.uses.never") : Component.translatable("mobcounter.refill.uses.n", v))
+				.when(c -> c.autoRefill && !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "continuous", c -> c.craftContinuous, (c, v) -> c.craftContinuous = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(toggle(INVENTORY, "recipe_panel", c -> c.craftRecipePanel, (c, v) -> c.craftRecipePanel = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
+		add(hotkey(INVENTORY, "craft_all", MobCounterClient.craftAllKey));
+		add(toggle(INVENTORY, "trade_tools", c -> c.tradeTools, (c, v) -> c.tradeTools = v)
+				.when(c -> !InventoryTools.otherModInstalled()));
 	}
 
 	private static void utilities() {
