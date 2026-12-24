@@ -3,7 +3,6 @@ package net.realcreate.mobcounter;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -17,15 +16,14 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
 /**
- * ESP settings: on/off and style (outline, tracers, boxes), range and line width, which mob types get
- * ESP, and a searchable, scrolling list of every mob where each one can be switched on/off and given its own colour.
+ * The mob list (settings → ESP → Individual mobs): which mob types get ESP, and a searchable, scrolling list of every
+ * mob where each one can be switched on/off, given its own colour and marked for alerts.
  */
 public class EspSettingsScreen extends ModScreen {
 	private static final int MAX_WIDTH = 330;
@@ -83,40 +81,10 @@ public class EspSettingsScreen extends ModScreen {
 		panelW = Math.min(MAX_WIDTH, this.width - 16);
 		left = this.width / 2 - panelW / 2;
 		int top = 22;
-		int w3 = (panelW - 2 * 6) / 3;
 		kindButtons.clear();
 
-		// --- Style ---
-		addRenderableWidget(CycleButton.onOffBuilder(cfg.espEnabled)
-				.create(left, top, w3, 20, Component.translatable("mobcounter.esp.enabled"), (b, v) -> {
-					cfg.espEnabled = v;
-					MobScanner.forceRescan();
-					changed();
-				}));
-		addRenderableWidget(CycleButton.onOffBuilder(cfg.espOutline)
-				.create(left + w3 + 6, top, w3, 20, Component.translatable("mobcounter.esp.outline"), (b, v) -> { cfg.espOutline = v; changed(); }))
-				.setTooltip(Tooltip.create(Component.translatable("mobcounter.esp.outline_tip")));
-		addRenderableWidget(CycleButton.onOffBuilder(cfg.espTracers)
-				.create(left + 2 * (w3 + 6), top, w3, 20, Component.translatable("mobcounter.esp.tracers"), (b, v) -> { cfg.espTracers = v; changed(); }))
-				.setTooltip(Tooltip.create(Component.translatable("mobcounter.esp.tracers_tip")));
-		addRenderableWidget(CycleButton.onOffBuilder(cfg.espBoxes)
-				.create(left, top + ROW_H, w3, 20, Component.translatable("mobcounter.esp.boxes"), (b, v) -> { cfg.espBoxes = v; changed(); }))
-				.setTooltip(Tooltip.create(Component.translatable("mobcounter.esp.boxes_tip")));
-		Integer[] ranges = Arrays.stream(MobCounterConfig.ESP_RANGES).boxed().toArray(Integer[]::new);
-		addRenderableWidget(CycleButton.<Integer>builder(r -> Component.translatable("mobcounter.settings.blocks", r), cfg.espRange)
-				.withValues(ranges)
-				.create(left + w3 + 6, top + ROW_H, w3, 20, Component.translatable("mobcounter.settings.range"), (b, v) -> {
-					cfg.espRange = v;
-					MobScanner.forceRescan();
-					changed();
-				}));
-		addRenderableWidget(CycleButton.<Integer>builder(v -> Component.literal(String.valueOf(v)), cfg.espLineWidth)
-				.withValues(1, 2, 3)
-				.create(left + 2 * (w3 + 6), top + ROW_H, w3, 20, Component.translatable("mobcounter.esp.line_width"), (b, v) -> { cfg.espLineWidth = v; changed(); }))
-				.setTooltip(Tooltip.create(Component.translatable("mobcounter.esp.line_width_tip")));
-
 		// --- Mob types ---
-		int ky = top + 2 * ROW_H + 2;
+		int ky = top;
 		int kw = (panelW - 4 * 4) / 5;
 		MobKind[] kinds = MobKind.values();
 		for (int i = 0; i < kinds.length; i++) {
@@ -202,7 +170,7 @@ public class EspSettingsScreen extends ModScreen {
 			}).bounds(x - 36, y, 36, 18).tooltip(Tooltip.create(Component.translatable("mobcounter.esp.reset_mob"))).build();
 			reset.active = cfg.mob(e.id()) != null;
 
-			Button swatch = Button.builder(SettingsScreen.swatchText(MobCounterConfig.formatColor(cfg.colorFor(e.id(), e.kind()))), b ->
+			Button swatch = Button.builder(Ui.swatchText(MobCounterConfig.formatColor(cfg.colorFor(e.id(), e.kind()))), b ->
 					GameCompat.setScreen(new ColourPickerScreen(this,
 							Component.translatable("mobcounter.colour.title", e.name()),
 							MobCounterConfig.formatArgb(cfg.colorFor(e.id(), e.kind())), true,

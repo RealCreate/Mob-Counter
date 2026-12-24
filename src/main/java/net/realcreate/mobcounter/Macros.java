@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * Several messages/commands in one macro are separated by {@code ;;}, e.g. {@code /home;;/time set day}.
  * The keys are normal Minecraft keys (so they also show in Controls, and can be key combinations); the text is
  * in the config: for all worlds ({@link MobCounterConfig#macros}), and optionally different text for one world or
- * server ({@link MobCounterConfig#worldMacros}), which wins there. Set up in Utilities → Macros.
+ * server ({@link MobCounterConfig#worldMacros}), which wins there. Set up in settings → Utilities → Macro texts.
  */
 public final class Macros {
 	public static final int COUNT = 10;

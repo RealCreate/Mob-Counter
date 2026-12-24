@@ -140,7 +140,7 @@ public class ColourPickerScreen extends ModScreen {
 		int paletteY = sqY + sq + 18;
 		for (int i = 0; i < PALETTE.length; i++) {
 			int colour = PALETTE[i];
-			Button b = Button.builder(SettingsScreen.swatchText(MobCounterConfig.formatColor(colour)), btn -> {
+			Button b = Button.builder(Ui.swatchText(MobCounterConfig.formatColor(colour)), btn -> {
 						argb = (argb & 0xFF000000) | colour;
 						fromRgb();
 						syncWidgets(true);

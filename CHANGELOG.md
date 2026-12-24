@@ -20,6 +20,12 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 - **Crafting help:** 18 saved recipes next to a crafting table, crafting as many as possible, and continuous crafting.
 - **Quick trading:** Shift + click a villager's trade to do it as often as possible, and favourite trades.
 - Other stacks of the item under the mouse are tinted.
+- **Themes** for Mob Counter's screens (General → Theme): Minecraft (follows your resource pack), Dark, Midnight and High contrast.
+
+### Changed
+- **New settings screen:** all settings are now on one screen, laid out like Tweakeroo's: tabs at the top (All, General, Mobs, ESP, Chests...), a search box, and one list with each setting's name, control, key and a RESET button. It replaces the menu with separate screens. Your settings and keys stay as they are.
+- Keys are set in the same row as what they switch, and the **Hotkeys** tab lists them all.
+- Numbers can be typed, or set with a slider (the ↔ button).
 
 ### Fixed
 - **Sorting with bundles:** sorting could put items inside a bundle. Bundles now only change places.

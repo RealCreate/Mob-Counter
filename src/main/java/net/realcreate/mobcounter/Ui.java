@@ -223,6 +223,37 @@ final class Ui {
 		return mob;
 	}
 
+	/** A square in the given colour, as the text of a button that opens the colour picker. */
+	static Component swatchText(String colour) {
+		Integer c = MobCounterConfig.parseColor(colour);
+		return Component.literal("█").withColor(c != null ? c & 0xFFFFFF : 0xFFFFFF);
+	}
+
+	/** The text, cut off with "..." if it is wider than {@code room}. */
+	static Component fit(Font font, Component text, int room) {
+		if (font.width(text) <= room) return text;
+		String cut = font.plainSubstrByWidth(text.getString(), Math.max(0, room - font.width("...")));
+		return Component.literal(cut + "...").withStyle(text.getStyle());
+	}
+
+	/** Breaks a text into lines for a tooltip. */
+	static List<Component> wrap(Font font, String text, int width) {
+		List<Component> lines = new ArrayList<>();
+		for (String paragraph : text.split("\n")) {
+			StringBuilder line = new StringBuilder();
+			for (String word : paragraph.split(" ")) {
+				if (!line.isEmpty() && font.width(line + " " + word) > width) {
+					lines.add(Component.literal(line.toString()));
+					line.setLength(0);
+				}
+				if (!line.isEmpty()) line.append(' ');
+				line.append(word);
+			}
+			lines.add(Component.literal(line.toString()));
+		}
+		return lines;
+	}
+
 	/** Real counter rows if the counter is on and has mobs, otherwise sample rows. */
 	static List<MobScanner.Group> rowsOrPreview(List<MobScanner.Group> preview) {
 		return MobCounterConfig.get().enabled && !MobScanner.groups().isEmpty() ? MobScanner.groups() : preview;

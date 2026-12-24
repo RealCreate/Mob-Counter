@@ -134,12 +134,12 @@ public class ItemMovingGameTest implements FabricClientGameTest {
 			refill(me);
 			crafting(block);
 			trading();
-			context.setScreen(() -> new ItemMovingScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.INVENTORY));
 			context.waitTicks(3);
-			context.takeScreenshot("move-10-settings-moving");
-			context.setScreen(() -> new RefillCraftScreen(null));
+			context.takeScreenshot("move-10-settings");
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.INVENTORY, "scroller"));
 			context.waitTicks(3);
-			context.takeScreenshot("move-11-settings-refill");
+			context.takeScreenshot("move-11-settings-scroller");
 			context.setScreen(() -> null);
 		}
 	}
@@ -404,7 +404,7 @@ public class ItemMovingGameTest implements FabricClientGameTest {
 				"execute as @p at @p run tp @s ~ ~ ~ 180 0",
 				"execute as @p at @p run summon villager ^ ^ ^2 {NoAI:1b,Silent:1b,VillagerData:{profession:\"minecraft:farmer\",level:1,type:\"minecraft:plains\"},"
 						+ "Offers:{Recipes:[{buy:{id:\"minecraft:wheat\",count:20},sell:{id:\"minecraft:emerald\",count:1},maxUses:16,uses:0,rewardExp:0b}]}}");
-		command("execute as @p at @p run tp @s ~ ~ ~ facing entity @e[type=villager,limit=1,sort=nearest] eyes");
+		command("execute as @p at @p run tp @s ~ ~ ~ facing entity @e[type=villager,limit=1,sort=nearest] feet");
 		context.waitTicks(5);
 		context.getInput().holdKeyFor(o -> o.keyUse, 2);
 		context.waitFor(mc -> mc.player.containerMenu instanceof MerchantMenu m && !m.getOffers().isEmpty(), 100);
