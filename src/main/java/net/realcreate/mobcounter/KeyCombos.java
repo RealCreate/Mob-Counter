@@ -59,6 +59,11 @@ public final class KeyCombos {
 		return true;
 	}
 
+	/** True if this key has no combination and is the key it has in a new install. */
+	static boolean isDefault(KeyMapping key) {
+		return comboFor(key) == null && key.isDefault();
+	}
+
 	/** Sets a single key (or none): removes the combination. */
 	static void setSingle(KeyMapping key, InputConstants.Key k) {
 		MobCounterConfig.get().keyCombos.remove(key.getName());

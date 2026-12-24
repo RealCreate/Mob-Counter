@@ -11,13 +11,12 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
 import net.realcreate.mobcounter.ColourPickerScreen;
-import net.realcreate.mobcounter.MainMenuScreen;
+import net.realcreate.mobcounter.ConfigScreen;
 import net.realcreate.mobcounter.EspSettingsScreen;
 import net.realcreate.mobcounter.HeadGalleryScreen;
 import net.realcreate.mobcounter.HudPositionScreen;
 import net.realcreate.mobcounter.MobCounterConfig;
 import net.realcreate.mobcounter.MobKind;
-import net.realcreate.mobcounter.SettingsScreen;
 
 /**
  * Starts the real game, spawns mobs and checks the counter: screenshots of the HUD and screens,
@@ -31,7 +30,7 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 		// Mod Menu hook: our entry point must give Mod Menu our settings menu.
 		boolean modMenuOk = context.computeOnClient(mc -> FabricLoader.getInstance().getEntrypointContainers("modmenu", ModMenuApi.class).stream()
 				.filter(c -> c.getProvider().getMetadata().getId().equals("mobcounter"))
-				.anyMatch(c -> c.getEntrypoint().getModConfigScreenFactory().create(null) instanceof MainMenuScreen));
+				.anyMatch(c -> c.getEntrypoint().getModConfigScreenFactory().create(null) instanceof ConfigScreen));
 		check(modMenuOk, "Mod Menu config screen is not the Mob Counter settings menu");
 
 		// Start from the default keys (an earlier run may have saved the rebind to K in options.txt).
@@ -179,10 +178,10 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 
 			// Rebind the toggle key from M to K in the settings screen.
-			context.setScreen(() -> new SettingsScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 			context.waitTicks(5);
 			context.takeScreenshot("4-settings-screen");
-			context.clickScreenButton("Show/hide: M");
+			context.clickScreenButton("M");
 			context.waitTicks(2);
 			context.takeScreenshot("5-settings-waiting-for-key");
 			context.getInput().pressKey(InputConstants.getKey("key.keyboard.k"));
@@ -192,7 +191,7 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("6-settings-key-rebound-to-K");
 
 			// Drag the box from the right edge to the left side.
-			context.clickScreenButton("mobcounter.settings.move");
+			context.clickScreenButton("mobcounter.config.move");
 			context.waitTicks(5);
 			context.takeScreenshot("7-move-screen-before-drag");
 			double[] start = context.computeOnClient(mc -> {
@@ -230,7 +229,7 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot("9-hud-after-drag");
 		}
 
-		context.setScreen(() -> new SettingsScreen(null));
+		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 		context.waitTicks(5);
 		context.takeScreenshot("10-settings-from-title-screen");
 		context.clickScreenButton("gui.done");
@@ -239,7 +238,7 @@ public class MobCounterClientGameTest implements FabricClientGameTest {
 		// The same screens in a 1920x1080 window.
 		context.getInput().resizeWindow(1920, 1080);
 		context.waitTicks(5);
-		context.setScreen(() -> new SettingsScreen(null));
+		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 		context.waitTicks(5);
 		context.takeScreenshot("11-settings-1080p");
 		context.setScreen(() -> new EspSettingsScreen(null));

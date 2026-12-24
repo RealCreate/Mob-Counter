@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Utilities → Macros: for each macro a key and the text it sends (a chat message or a /command; several
+ * Settings → Utilities → Macro texts: for each macro a key and the text it sends (a chat message or a /command; several
  * separated by ;;). The button at the top switches between the macros for all worlds and the ones for only the
  * world or server you are in (those win there; an empty one falls back to the all-worlds text). Shows as many
  * macros as fit, with page buttons on small windows.

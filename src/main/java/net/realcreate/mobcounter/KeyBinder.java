@@ -30,7 +30,7 @@ import java.util.Set;
  * Keys used by something else are shown in red. Screens must pass key and mouse releases on too.
  */
 final class KeyBinder {
-	private record Row(KeyMapping key, String label, Button button) {}
+	private record Row(KeyMapping key, @Nullable String label, Button button) {}
 
 	private final List<Row> rows = new ArrayList<>();
 	private @Nullable Row listening;
@@ -49,8 +49,11 @@ final class KeyBinder {
 		held.clear();
 	}
 
-	/** Makes the button for one key; the screen adds it with addRenderableWidget. */
-	Button button(int x, int y, int w, int h, KeyMapping key, String label) {
+	/**
+	 * Makes the button for one key; the screen adds it with addRenderableWidget. With a label it says "label: key",
+	 * without one only the key (NONE if there is none).
+	 */
+	Button button(int x, int y, int w, int h, KeyMapping key, @Nullable String label) {
 		Button button = Button.builder(Component.empty(), b -> {
 			stopListening();
 			listening = rows.stream().filter(r -> r.button() == b).findFirst().orElse(null);
@@ -67,10 +70,6 @@ final class KeyBinder {
 				.bounds(x, y, size, size).build();
 	}
 
-	List<KeyMapping> keys() {
-		return rows.stream().map(Row::key).toList();
-	}
-
 	boolean isListening() {
 		return listening != null;
 	}
@@ -84,6 +83,9 @@ final class KeyBinder {
 		for (Row row : rows) {
 			MutableComponent keyName = KeyCombos.describe(row.key());
 			List<Component> conflicts = Ui.conflicts(row.key());
+			if (row.label() == null && row.key().isUnbound() && KeyCombos.comboFor(row.key()) == null) {
+				keyName = Component.translatable("mobcounter.config.no_key");
+			}
 			if (row == listening) {
 				MutableComponent now = recorded.isEmpty() ? Component.literal("...") : KeyCombos.describe(recorded, false);
 				keyName = Component.literal("> ").append(now.withStyle(ChatFormatting.WHITE, ChatFormatting.UNDERLINE))
@@ -91,7 +93,7 @@ final class KeyBinder {
 			} else if (!conflicts.isEmpty()) {
 				keyName = keyName.withStyle(ChatFormatting.RED);
 			}
-			row.button().setMessage(Component.translatable(row.label()).append(": ").append(keyName));
+			row.button().setMessage(row.label() == null ? keyName : Component.translatable(row.label()).append(": ").append(keyName));
 			MutableComponent tip = Component.empty();
 			if (!conflicts.isEmpty()) {
 				tip.append(Component.translatable("mobcounter.settings.key_conflict",

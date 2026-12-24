@@ -10,11 +10,11 @@ import net.minecraft.network.chat.Component;
 
 /** Asks for a name, then saves the current settings as a new profile with that name. */
 public class ProfileNameScreen extends ModScreen {
-	private final FeaturesScreen parent;
+	private final ConfigScreen parent;
 	private EditBox name;
 	private Button save;
 
-	public ProfileNameScreen(FeaturesScreen parent) {
+	public ProfileNameScreen(ConfigScreen parent) {
 		super(Component.translatable("mobcounter.profile_name.title"));
 		this.parent = parent;
 	}
