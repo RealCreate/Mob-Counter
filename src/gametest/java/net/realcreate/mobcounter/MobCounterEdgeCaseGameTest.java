@@ -50,6 +50,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		titleScreenTests(context);
 		configFileTests(context);
 		smallWindowTests(context);
+		configScreenTests(context);
 
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			TestWorld.waitForChunks(sp);
@@ -153,23 +154,23 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 
 			// --- Esc while a key button is waiting: unbind (like vanilla); Delete: unbind too ---
 			bindToggleToM(context);
-			context.setScreen(() -> new SettingsScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 			context.waitTicks(3);
-			context.clickScreenButton("Show/hide: M");
+			context.clickScreenButton("M");
 			context.waitTicks(2);
 			context.takeScreenshot("edge-10-settings-waiting-for-key");
 			context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
 			context.waitTicks(2);
-			check(context.computeOnClient(mc -> GameCompat.screen() instanceof SettingsScreen), "Esc while waiting keeps the settings open");
+			check(context.computeOnClient(mc -> GameCompat.screen() instanceof ConfigScreen), "Esc while waiting keeps the settings open");
 			check(context.computeOnClient(mc -> MobCounterClient.toggleKey.isUnbound()), "Esc while waiting unbinds the key");
 			context.runOnClient(mc -> {
 				MobCounterClient.toggleKey.setKey(MobCounterClient.toggleKey.getDefaultKey());
 				KeyMapping.resetMapping();
 			});
 			bindToggleToM(context);
-			context.setScreen(() -> new SettingsScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 			context.waitTicks(3);
-			context.clickScreenButton("Show/hide: M");
+			context.clickScreenButton("M");
 			context.waitTicks(2);
 			context.getInput().pressKey(InputConstants.getKey("key.keyboard.delete"));
 			context.waitTicks(2);
@@ -223,9 +224,11 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 				cfg.espRange = 256;
 				cfg.range = 128;
 			});
-			context.setScreen(() -> new SettingsScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 			context.waitTicks(3);
 			context.takeScreenshot("edge-12-settings-in-world");
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS, "reset the counter"));
+			context.waitTicks(3);
 			context.clickScreenButton("mobcounter.settings.reset");
 			context.waitTicks(2);
 			check(context.computeOnClient(mc -> GameCompat.screen() instanceof ConfirmScreen), "Reset asks for confirmation");
@@ -413,12 +416,12 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		// Wide window so the Settings screen has room for its live preview.
 		context.getInput().resizeWindow(1920, 1080);
 		context.runOnClient(Minecraft::resizeGui);
-		context.setScreen(() -> new SettingsScreen(null));
+		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 		context.waitTicks(5);
 		context.takeScreenshot("edge-17-settings-from-title-screen-before-any-world");
 		context.getInput().resizeWindow(854, 480);
 		context.runOnClient(Minecraft::resizeGui);
-		context.setScreen(() -> new HudPositionScreen(new SettingsScreen(null)));
+		context.setScreen(() -> new HudPositionScreen(new ConfigScreen(null, ConfigScreen.Tab.MOBS)));
 		context.waitTicks(5);
 		context.takeScreenshot("edge-17-move-screen-from-title-screen");
 		context.setScreen(() -> new EspSettingsScreen(null));
@@ -437,7 +440,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			String tag = s[0] + "x" + s[1] + "-scale" + (s[2] == 0 ? "auto" : s[2]);
 			String gui = context.computeOnClient(mc -> mc.getWindow().getGuiScaledWidth() + "x" + mc.getWindow().getGuiScaledHeight());
-			context.setScreen(() -> new SettingsScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 			context.waitTicks(3);
 			checkFits(context, "Settings at " + tag + " (" + gui + ")");
 			context.takeScreenshot("edge-20-settings-" + tag);
@@ -449,39 +452,21 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			checkFits(context, "Colour picker at " + tag + " (" + gui + ")");
 			context.takeScreenshot("edge-22-picker-" + tag);
-			context.setScreen(() -> new FeaturesScreen(null));
-			context.waitTicks(3);
-			checkFits(context, "More features at " + tag + " (" + gui + ")");
-			context.takeScreenshot("edge-23-features-" + tag);
-			context.setScreen(() -> new InfoSettingsScreen(null));
-			context.waitTicks(3);
-			checkFits(context, "Info panel settings at " + tag + " (" + gui + ")");
-			context.takeScreenshot("edge-24-info-settings-" + tag);
-			context.setScreen(() -> new MainMenuScreen(null));
-			context.waitTicks(3);
-			checkFits(context, "Main menu at " + tag + " (" + gui + ")");
-			context.takeScreenshot("edge-25-main-menu-" + tag);
-			context.setScreen(() -> new FeaturesScreen(null, false));
-			context.waitTicks(3);
-			checkFits(context, "Mob alerts & more at " + tag + " (" + gui + ")");
-			context.takeScreenshot("edge-26-mob-extras-" + tag);
-			context.setScreen(() -> new ChestSearchScreen(null, ChestSearchScreen.TAB_SETTINGS));
-			context.waitTicks(3);
-			checkFits(context, "Chest tracker settings at " + tag + " (" + gui + ")");
-			context.takeScreenshot("edge-27-chest-settings-" + tag);
-			context.runOnClient(mc -> ChestSearchScreen.resetForTest());
+			for (ConfigScreen.Tab t : ConfigScreen.Tab.values()) {
+				context.setScreen(() -> new ConfigScreen(null, t));
+				context.waitTicks(2);
+				checkFits(context, "Settings tab " + t + " at " + tag + " (" + gui + ")");
+				if (t == ConfigScreen.Tab.ALL || t == ConfigScreen.Tab.UTILITIES || t == ConfigScreen.Tab.HOTKEYS) {
+					context.takeScreenshot("edge-23-tab-" + t.name().toLowerCase(java.util.Locale.ROOT) + "-" + tag);
+				}
+			}
 			context.setScreen(() -> new KeyHelpScreen(null));
 			context.waitTicks(3);
 			checkFits(context, "Key help at " + tag + " (" + gui + ")");
 			context.takeScreenshot("edge-28-key-help-" + tag);
 			Object[][] extra = {
-					{"Visuals", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new VisualsScreen(null), "edge-29-visuals-"},
-					{"X-ray", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new XraySettingsScreen(null), "edge-30-xray-"},
 					{"X-ray blocks", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new XrayBlocksScreen(null), "edge-31-xray-blocks-"},
-					{"Utilities", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new UtilitiesScreen(null), "edge-32-utilities-"},
-					{"Macros", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new MacrosScreen(null), "edge-33-macros-"},
-					{"Autoclicker", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new AutoClickerScreen(null), "edge-34-autoclicker-"},
-					{"Mouse Tweaks", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new MouseTweaksScreen(null), "edge-35-mouse-tweaks-"}};
+					{"Macros", (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) () -> new MacrosScreen(null), "edge-33-macros-"}};
 			for (Object[] e : extra) {
 				@SuppressWarnings("unchecked")
 				var make = (java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>) e[1];
@@ -496,6 +481,85 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		context.getInput().resizeWindow(854, 480);
 		context.runOnClient(Minecraft::resizeGui);
 		context.waitTicks(3);
+	}
+
+	/** The settings screen: every row has a name, searching, true/false, typing a number, RESET, scrolling and the themes. */
+	private static void configScreenTests(ClientGameTestContext context) {
+		context.runOnClient(mc -> {
+			java.util.Set<String> names = new java.util.HashSet<>();
+			for (Setting s : Settings.all()) {
+				check(net.minecraft.locale.Language.getInstance().has("mobcounter.set." + s.id), "setting " + s.id + " has a name");
+				check(names.add(s.name().getString()), "the name \"" + s.name().getString() + "\" is used once");
+			}
+			for (ConfigScreen.Tab t : ConfigScreen.Tab.values()) {
+				check(net.minecraft.locale.Language.getInstance().has("mobcounter.tab." + t.name().toLowerCase(java.util.Locale.ROOT)), "tab " + t + " has a name");
+			}
+			check(Setting.parse("52", Setting.range(50, 150, 5)) == 50, "a typed number goes to the nearest step");
+			check(Setting.parse("200", Setting.range(50, 150, 5)) == null && Setting.parse("x", Setting.range(50, 150, 5)) == null, "a number out of range isn't used");
+			MobCounterConfig.get().clearWater = false;
+		});
+		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.ALL));
+		context.waitTicks(2);
+		context.getInput().typeChars("water fog");
+		context.waitTicks(2);
+		check(!context.computeOnClient(mc -> findButton(mc, "RESET").active), "RESET is greyed out at the default");
+		context.clickScreenButton("false");
+		context.waitTicks(2);
+		check(context.computeOnClient(mc -> MobCounterConfig.get().clearWater), "clicking false switches the setting on");
+		check(context.computeOnClient(mc -> findButton(mc, "RESET").active && findButton(mc, "true") != null), "it then says true and can be reset");
+		context.takeScreenshot("config-01-search-water-fog");
+		clickButtonContaining(context, "RESET");
+		context.waitTicks(2);
+		check(!context.computeOnClient(mc -> MobCounterConfig.get().clearWater), "RESET puts it back");
+
+		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.INFO, "size"));
+		context.waitTicks(2);
+		context.runOnClient(mc -> lastEditBox().setValue("85"));
+		check(context.computeOnClient(mc -> Math.round(MobCounterConfig.get().infoScale * 100)) == 85, "typing a number sets it");
+		context.clickScreenButton("↔");
+		context.waitTicks(2);
+		check(context.computeOnClient(mc -> findButtonText(mc, "85%")).equals("85%"), "the slider shows the same number");
+		context.takeScreenshot("config-02-number-as-slider");
+		context.clickScreenButton("#");
+		context.waitTicks(1);
+		context.clickScreenButton("mobcounter.config.reset");
+		check(context.computeOnClient(mc -> MobCounterConfig.get().infoScale) == 1f, "RESET works for numbers");
+
+		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.ALL));
+		context.waitTicks(2);
+		context.runOnClient(mc -> {
+			for (int i = 0; i < 100; i++) GameCompat.screen().mouseScrolled(100, 200, 0, -1);
+		});
+		context.waitTicks(2);
+		context.takeScreenshot("config-03-all-scrolled-to-the-end");
+		checkFits(context, "Settings scrolled to the end");
+
+		context.getInput().resizeWindow(1440, 810);
+		context.runOnClient(Minecraft::resizeGui);
+		for (Theme t : Theme.values()) {
+			context.runOnClient(mc -> MobCounterConfig.get().settingsTheme = t.ordinal());
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.ALL));
+			context.waitTicks(3);
+			context.takeScreenshot("config-04-theme-" + t.name().toLowerCase(java.util.Locale.ROOT));
+		}
+		context.setScreen(() -> new EspSettingsScreen(null));
+		context.waitTicks(3);
+		context.takeScreenshot("config-05-esp-list-high-contrast");
+		context.runOnClient(mc -> {
+			MobCounterConfig.get().settingsTheme = 0;
+			MobCounterConfig.save();
+		});
+		context.setScreen(() -> null);
+		context.getInput().resizeWindow(854, 480);
+		context.runOnClient(Minecraft::resizeGui);
+		context.waitTicks(3);
+	}
+
+	/** The search box is the first text box on the settings screen; this is the one of the (only) setting shown. */
+	private static EditBox lastEditBox() {
+		EditBox last = null;
+		for (GuiEventListener l : GameCompat.screen().children()) if (l instanceof EditBox b) last = b;
+		return last;
 	}
 
 	private static void checkFits(ClientGameTestContext context, String what) {
@@ -537,9 +601,9 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		InputConstants.Key ctrl = InputConstants.getKey("key.keyboard.left.control");
 		InputConstants.Key b = InputConstants.getKey("key.keyboard.b");
 		bindToggleToM(context);
-		context.setScreen(() -> new SettingsScreen(null));
+		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 		context.waitTicks(3);
-		context.clickScreenButton("Show/hide: M");
+		context.clickScreenButton("M");
 		context.waitTicks(2);
 		context.getInput().holdKey(ctrl);
 		context.waitTicks(1);
@@ -549,8 +613,8 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		context.getInput().releaseKey(b);
 		context.getInput().releaseKey(ctrl);
 		context.waitTicks(2);
-		check(context.computeOnClient(mc -> findButtonText(mc, "Show/hide")).equals("Show/hide: Left Control + B"),
-				"holding Ctrl and B sets a combination (button says " + context.computeOnClient(mc -> findButtonText(mc, "Show/hide")) + ")");
+		check(context.computeOnClient(mc -> findButtonText(mc, "Control")).equals("Left Control + B"),
+				"holding Ctrl and B sets a combination (button says " + context.computeOnClient(mc -> findButtonText(mc, "Control")) + ")");
 		check(context.computeOnClient(mc -> MobCounterClient.toggleKey.isUnbound()), "the Minecraft key is unset while there is a combination");
 		context.takeScreenshot("edge-10c-settings-combo-set");
 		context.setScreen(() -> null);
@@ -589,9 +653,9 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 		context.getInput().releaseKey(ctrl);
 		context.waitTicks(3);
 		check(context.computeOnClient(mc -> MobCounterConfig.get().enabled) == before, "in-order combination: Ctrl then B works");
-		context.setScreen(() -> new SettingsScreen(null));
+		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.MOBS));
 		context.waitTicks(3);
-		check(context.computeOnClient(mc -> findButtonText(mc, "Show/hide")).equals("Show/hide: Left Control → B"), "in-order combination is shown with an arrow");
+		check(context.computeOnClient(mc -> findButtonText(mc, "Control")).equals("Left Control → B"), "in-order combination is shown with an arrow");
 		context.setScreen(() -> null);
 
 		// A single key replaces the combination.

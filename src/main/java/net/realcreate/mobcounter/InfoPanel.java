@@ -124,6 +124,8 @@ final class InfoPanel {
 	/** The size setting as drawn right now: it glides to a new size instead of jumping. */
 	private static float shownScale = -1;
 	private static long lastScaleNanos;
+	/** Top edge of the panel the last time it was drawn (used by the game test). */
+	static int lastTop = -1;
 	private static final long HOLD_NANOS = 150_000_000L;
 	private static final float FADE_IN_SECONDS = 0.10f;
 	private static final float FADE_OUT_SECONDS = 0.15f;
@@ -178,7 +180,7 @@ final class InfoPanel {
 		AABB area = viewer.getBoundingBox().expandTowards(look.scale(REACH)).inflate(1.0);
 		EntityHitResult entity = ProjectileUtil.getEntityHitResult(viewer, eye, end, area,
 				// Invisible mobs and players are skipped like in Jade (unless you can see them, e.g. a teammate).
-				e -> !e.isSpectator() && e.isPickable() && e != client.player
+				e -> !e.isSpectator() && e.isPickable() && e != client.player && !LivingSeasons.hidden(e)
 						&& (client.player == null || !e.isInvisibleTo(client.player)), maxSq);
 		if (entity != null) return entity;
 		return block.getType() == HitResult.Type.MISS ? null : block;
@@ -232,7 +234,7 @@ final class InfoPanel {
 		}
 
 		lines.add(new Text(entity.getDisplayName().copy().withStyle(ChatFormatting.WHITE)));
-		if (entity instanceof Mob mob && "minecraft".equals(EntityType.getKey(mob.getType()).getNamespace()) && !mob.isInvisible()) {
+		if (entity instanceof Mob mob && MobListHud.hasHead(mob.getType()) && !mob.isInvisible()) {
 			icon = new Icon(mob, null);
 		} else {
 			Optional<ItemStack> egg = Ui.spawnEgg(entity.getType());
@@ -257,6 +259,8 @@ final class InfoPanel {
 					.append(" · ").append(Component.translatable("merchant.level." + data.level())));
 		}
 		if (!tags.isEmpty()) lines.add(new Text(join(tags).withStyle(ChatFormatting.YELLOW)));
+
+		for (Component line : LivingSeasons.describe(client, entity)) lines.add(new Text(line));
 
 		if (entity instanceof OwnableEntity ownable) {
 			String owner = ownerName(client, ownable);
@@ -335,9 +339,14 @@ final class InfoPanel {
 			int value = state.getValue(ip);
 			int max = Collections.max(ip.getPossibleValues());
 			switch (property.getName()) {
-				case "age" -> lines.add(new Text(value >= max
-						? Component.translatable("mobcounter.info.grown").withStyle(ChatFormatting.GREEN)
-						: Component.translatable("mobcounter.info.growth", Math.round(100f * value / max)).withStyle(ChatFormatting.YELLOW)));
+				case "age" -> {
+					lines.add(new Text(value >= max
+							? Component.translatable("mobcounter.info.grown").withStyle(ChatFormatting.GREEN)
+							: Component.translatable("mobcounter.info.growth", Math.round(100f * value / max)).withStyle(ChatFormatting.YELLOW)));
+					if (value < max && LivingSeasons.tooColdToGrow(client.level, pos, block)) {
+						lines.add(new Text(Component.translatable("mobcounter.info.too_cold").withStyle(ChatFormatting.AQUA)));
+					}
+				}
 				case "power" -> lines.add(new Text(Component.translatable("mobcounter.info.power", value).withStyle(ChatFormatting.RED)));
 				case "honey_level" -> lines.add(new Text(Component.translatable("mobcounter.info.honey", value, max).withStyle(ChatFormatting.GOLD)));
 				default -> {}
@@ -565,7 +574,7 @@ final class InfoPanel {
 			y += 19;
 			if (y >= screenH / 3) break;
 		}
-		return last + 5;
+		return last + 5 + LivingSeasons.dialHeight();
 	}
 
 	/** True if the box overlaps the boss bars area (182 wide, centred, from the top down to {@code bottom}). */
@@ -592,6 +601,7 @@ final class InfoPanel {
 		int sw = Math.round(width * scale), sh = Math.round(height * scale);
 		int screenW = graphics.guiWidth(), screenH = graphics.guiHeight();
 		int[] at = placeAt(screenW, screenH, sw, sh);
+		at[1] = LivingSeasons.belowDial(screenW, at[0], at[1], sw);
 
 		// Boss bars: move below them, hide while they show, or draw over them.
 		int mode = MobCounterConfig.get().infoBossBar;
@@ -602,6 +612,7 @@ final class InfoPanel {
 				at[1] = bottom + EDGE;
 			}
 		}
+		lastTop = at[1];
 		render(graphics, font, info, partialTick, alpha, at[0], at[1], width, height, scale);
 	}
 

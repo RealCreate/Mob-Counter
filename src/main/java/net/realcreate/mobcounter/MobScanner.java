@@ -106,7 +106,7 @@ final class MobScanner {
 		int searchRange = Math.max(range, Math.max(espRange, alertRange));
 		AABB box = client.player.getBoundingBox().inflate(searchRange);
 		List<Mob> found = client.level.getEntitiesOfClass(Mob.class, box,
-				mob -> mob.isAlive() && mob.distanceTo(client.player) <= searchRange);
+				mob -> mob.isAlive() && mob.distanceTo(client.player) <= searchRange && !LivingSeasons.hidden(mob));
 
 		List<Mob> mobs = new ArrayList<>(found.size());
 		List<Mob> espTargets = new ArrayList<>();
@@ -124,8 +124,8 @@ final class MobScanner {
 			ChunkPos chunk = client.player.chunkPosition();
 			AABB column = new AABB(chunk.getMinBlockX(), client.level.getMinY(), chunk.getMinBlockZ(),
 					chunk.getMinBlockX() + 16, client.level.getMaxY() + 1, chunk.getMinBlockZ() + 16);
-			chunkMobs = client.level.getEntitiesOfClass(Mob.class, column, Mob::isAlive).size();
-			chunkEntities = client.level.getEntitiesOfClass(Entity.class, column, e -> e.isAlive() && e != client.player).size();
+			chunkMobs = client.level.getEntitiesOfClass(Mob.class, column, m -> m.isAlive() && !LivingSeasons.hidden(m)).size();
+			chunkEntities = client.level.getEntitiesOfClass(Entity.class, column, e -> e.isAlive() && e != client.player && !LivingSeasons.hidden(e)).size();
 		}
 
 		// Count per type (and adult/baby), remembering the nearest mob of each to draw its head.
@@ -147,7 +147,7 @@ final class MobScanner {
 		counts.forEach((key, count) -> {
 			EntityType<?> type = key.type();
 			Component name = key.baby() ? Component.translatable("mobcounter.hud.baby", type.getDescription()) : type.getDescription();
-			newGroups.add(new Group(type, name, MobKind.of(type.getCategory()), count, nearest.get(key), key.baby()));
+			newGroups.add(new Group(type, name, MobKind.of(type), count, nearest.get(key), key.baby()));
 		});
 		// Hostile mobs first (so they are never pushed into "+N more types"), then the most common type
 		// (adults and babies together), then A-Z; a type's baby line comes right after its adult line.

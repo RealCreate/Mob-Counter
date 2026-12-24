@@ -5,7 +5,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import net.realcreate.mobcounter.ChestHighlights;
 import net.realcreate.mobcounter.InventoryTools;
-import net.realcreate.mobcounter.MouseTweaks;
+import net.realcreate.mobcounter.ItemMover;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Container screens: the mouse wheel (see {@link MouseTweaks}), drawing the sort and layout buttons (see
+ * Container screens: the mouse wheel (see {@link ItemMover}), drawing the sort and layout buttons (see
  * {@link InventoryTools}), and marking the slots holding the item you searched for in the chest tracker: a coloured
  * square behind the item and a border on top of it.
  */
@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ContainerScreenMixin {
 	@Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$mtScroll(double x, double y, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> cir) {
-		if (MouseTweaks.onScroll((AbstractContainerScreen<?>) (Object) this, x, y, scrollY)) cir.setReturnValue(true);
+		if (ItemMover.onScroll((AbstractContainerScreen<?>) (Object) this, x, y, scrollX, scrollY)) cir.setReturnValue(true);
 	}
 
 	@Inject(method = "extractContents", at = @At("TAIL"))

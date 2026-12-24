@@ -11,7 +11,40 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 ## Unreleased
 
 ### Added
-- **Ores from the seed (X-ray, Minecraft 26.1 and 26.2):** boxes around ores on servers that hide them (anti-xray). Enter the world's seed in **X-ray** → **Enter this world's seed...** and switch on **Ores from the seed**. The mod works out where that seed puts the ores on your X-ray list, for the Overworld and the Nether, without asking the server. You need the seed; the mod can't find it out. It's a prediction, so ores that were mined and covered up again still show, and it doesn't fit worlds with data packs or plugins that change ores, amplified or large biomes worlds, or chunks from before 1.18.
+- **Ores from the seed (X-ray, Minecraft 26.1 and 26.2):** boxes around ores on servers that hide them (anti-xray). Enter the world's seed at **X-ray: this world's seed** and switch on **X-ray: ores from the seed**, both in the X-ray tab. The mod works out where that seed puts the ores on your X-ray list, for the Overworld and the Nether, without asking the server. You need the seed; the mod can't find it out. It's a prediction, so ores that were mined and covered up again still show, and it doesn't fit worlds with data packs or plugins that change ores, amplified or large biomes worlds, or chunks from before 1.18.
+- **Auto brew** (Utilities, off by default): right-click a brewing stand with an ingredient, blaze powder or a bottle in your hand, and one goes into the right slot and the stand closes again. If it doesn't fit, the stand stays open. Also knows the extra ingredients of servers with mcMMO (can be switched off). Optional key.
+
+## 1.14.0 – 24 December 2026
+
+### Added
+- **Sort in columns or in rows:** two new buttons (and keys) next to the sort button. Each kind of item gets its own column or row. The wheel over a sort button changes the order, and there is a new order by item id.
+- **Item Scroller moves:** move whole stacks, all matching items or everything with the wheel, Alt + click or by dragging, and throw items by dragging with the drop key held.
+- **Move and throw:** buttons and keys to move everything the other side already has (Shift: everything), and a key to throw every stack of an item.
+- **Locked slots:** a padlock button above your inventory. Locked slots are never sorted, moved or emptied by accident.
+- **Gear sets:** 9 saved layouts instead of one. Your saved layout is now set 1.
+- **Auto refill** (off by default): a new stack or tool in your hand when one runs out or breaks.
+- **Crafting help:** 18 saved recipes next to a crafting table, crafting as many as possible, and continuous crafting.
+- **Quick trading:** Shift + click a villager's trade to do it as often as possible, and favourite trades.
+- Other stacks of the item under the mouse are tinted.
+- **Themes** for Mob Counter's screens (General → Theme): Minecraft (follows your resource pack), Dark, Midnight and High contrast.
+
+### Changed
+- **New settings screen:** all settings are now on one screen, laid out like Tweakeroo's: tabs at the top (All, General, Mobs, ESP, Chests...), a search box, and one list with each setting's name, control, key and a RESET button. It replaces the menu with separate screens. Your settings and keys stay as they are.
+- Keys are set in the same row as what they switch, and the **Hotkeys** tab lists them all.
+- Numbers can be typed, or set with a slider (the ↔ button).
+
+### Fixed
+- **Sorting with bundles:** sorting could put items inside a bundle. Bundles now only change places.
+
+## 1.13.0 – 24 December 2026
+
+### Added
+- **Works together with the [Living Seasons](https://github.com/RealCreate/Living-Seasons) mod** (optional, nothing to set up):
+  - The **info panel** stays below the season dial, and moves along when the dial comes down at sunrise. It also finds the boss bars again, which Living Seasons moves down.
+  - The **counter** and the info panel show the heads of its dragons and guards, and the elder dragon counts as hostile. They are in the mob list for ESP and alerts too.
+  - The elder dragon stays a **secret** until you can see it: the counter, ESP, alerts and the info panel don't give it away.
+  - New lines in the **info panel**: a dragon's kind and growth, how dangerous a place makes a monster ("Danger V", in singleplayer), and "Too cold to grow" for crops in winter.
+  - Its parchments (villages, caravans) slide in over the counter instead of under it.
 
 ## 1.12.1 – 22 December 2026
 

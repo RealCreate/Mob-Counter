@@ -44,8 +44,20 @@ public class MobCounterClient implements ClientModInitializer {
 	static KeyMapping freecamKey;
 	static KeyMapping autofishKey;
 	static KeyMapping autoclickKey;
+	static KeyMapping autobrewKey;
 	static KeyMapping sortKey;
 	static KeyMapping layoutKey;
+	static KeyMapping sortColumnsKey;
+	static KeyMapping sortRowsKey;
+	static KeyMapping moveMatchingKey;
+	static KeyMapping moveAllKey;
+	static KeyMapping throwKey;
+	static KeyMapping lockKey;
+	static KeyMapping craftAllKey;
+	static KeyMapping moverKey;
+	static KeyMapping nextGearKey;
+	/** Put on gear set 1, 2 and 3. */
+	static final KeyMapping[] GEAR_KEYS = new KeyMapping[3];
 
 	@Override
 	public void onInitializeClient() {
@@ -69,16 +81,29 @@ public class MobCounterClient implements ClientModInitializer {
 		freecamKey = register("key.mobcounter.freecam", category);
 		autofishKey = register("key.mobcounter.autofish", category);
 		autoclickKey = register("key.mobcounter.autoclick", category);
+		autobrewKey = register("key.mobcounter.autobrew", category);
 		sortKey = register("key.mobcounter.sort", category);
 		layoutKey = register("key.mobcounter.layout", category);
+		sortColumnsKey = register("key.mobcounter.sort_columns", category);
+		sortRowsKey = register("key.mobcounter.sort_rows", category);
+		moveMatchingKey = register("key.mobcounter.move_matching", category);
+		moveAllKey = register("key.mobcounter.move_all", category);
+		throwKey = register("key.mobcounter.throw_matching", category);
+		lockKey = register("key.mobcounter.lock_slot", category);
+		craftAllKey = register("key.mobcounter.craft_all", category);
+		moverKey = register("key.mobcounter.item_mover", category);
+		nextGearKey = register("key.mobcounter.next_gear", category);
+		for (int i = 0; i < GEAR_KEYS.length; i++) GEAR_KEYS[i] = register("key.mobcounter.gear" + (i + 1), category);
 		Macros.register(category);
 		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
 
+		ClientTickEvents.START_CLIENT_TICK.register(SlotLocks::beforeKeys);
 		ClientTickEvents.END_CLIENT_TICK.register(MobCounterClient::onTick);
 
 		// The counter and the info panel are drawn just before the player list, so holding Tab covers them.
-		HudElementRegistry.attachElementBefore(VanillaHudElements.PLAYER_LIST,
+		// The parchments of Living Seasons slide in at the sides after the hotbar is drawn: the counter goes under them.
+		HudElementRegistry.attachElementBefore(LivingSeasons.LOADED ? VanillaHudElements.HOTBAR : VanillaHudElements.PLAYER_LIST,
 				Identifier.fromNamespaceAndPath(MOD_ID, "mob_list"), UiCompat.hud(MobListHud::extract));
 		// Tracers and boxes go underneath the rest of the HUD (crosshair, hotbar, chat).
 		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "esp"), UiCompat.hud(MobEsp::extractHud));
@@ -101,7 +126,11 @@ public class MobCounterClient implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			if (screen instanceof AbstractContainerScreen<?> container) {
 				ChestTracker.onScreenOpened(client, container);
-				ScreenEvents.remove(screen).register(s -> ChestTracker.onScreenClosed(client, container));
+				ItemMover.onScreenOpened(container);
+				ScreenEvents.remove(screen).register(s -> {
+					ChestTracker.onScreenClosed(client, container);
+					SlotLocks.onScreenClosed();
+				});
 			}
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
@@ -190,7 +219,9 @@ public class MobCounterClient implements ClientModInitializer {
 	/** Every Mob Counter key, for the clash check. */
 	static List<KeyMapping> allKeys() {
 		List<KeyMapping> keys = new java.util.ArrayList<>(List.of(toggleKey, settingsKey, espKey, entitiesKey, infoKey, spawnKey,
-				lagKey, profileKey, chestKey, fullbrightKey, xrayKey, freecamKey, autofishKey, autoclickKey, sortKey, layoutKey));
+				lagKey, profileKey, chestKey, fullbrightKey, xrayKey, freecamKey, autofishKey, autoclickKey, autobrewKey, sortKey, layoutKey));
+		keys.addAll(List.of(sortColumnsKey, sortRowsKey, moveMatchingKey, moveAllKey, throwKey, lockKey, craftAllKey, moverKey, nextGearKey));
+		keys.addAll(List.of(GEAR_KEYS));
 		keys.addAll(List.of(Macros.KEYS));
 		return keys;
 	}
@@ -270,16 +301,35 @@ public class MobCounterClient implements ClientModInitializer {
 		while (KeyCombos.consume(autoclickKey)) {
 			AutoClicker.toggle(client);
 		}
-		// In an inventory these two are handled by the screen (InventoryTools.onKey); here: no screen open.
+		while (KeyCombos.consume(autobrewKey)) {
+			cfg.autoBrew = !cfg.autoBrew;
+			MobCounterConfig.save();
+			overlay(client, cfg.autoBrew ? "mobcounter.msg.autobrew_on" : "mobcounter.msg.autobrew_off");
+		}
+		// In an inventory these are handled by the screen (InventoryTools.onKey); here: no screen open.
 		while (KeyCombos.consume(sortKey)) {
 			if (GameCompat.screen() == null) InventoryTools.sortOwnInventory(client);
 		}
 		while (KeyCombos.consume(layoutKey)) {
 			if (GameCompat.screen() == null) InventoryTools.arrange(client);
 		}
+		while (KeyCombos.consume(sortColumnsKey)) {
+			if (GameCompat.screen() == null) InventoryTools.sortOwnInventory(client, InventoryTools.Shape.COLUMNS);
+		}
+		while (KeyCombos.consume(sortRowsKey)) {
+			if (GameCompat.screen() == null) InventoryTools.sortOwnInventory(client, InventoryTools.Shape.ROWS);
+		}
+		while (KeyCombos.consume(nextGearKey)) {
+			if (GameCompat.screen() == null) InventoryTools.nextGearSet(client);
+		}
+		for (int i = 0; i < GEAR_KEYS.length; i++) {
+			while (KeyCombos.consume(GEAR_KEYS[i])) {
+				if (GameCompat.screen() == null) InventoryTools.putOnGearSet(client, i + 1);
+			}
+		}
 		Macros.tick(client);
 		while (KeyCombos.consume(settingsKey)) {
-			GameCompat.setScreen(new MainMenuScreen(null));
+			GameCompat.setScreen(new ConfigScreen(null));
 		}
 
 		if (client.player != null) {
@@ -296,7 +346,12 @@ public class MobCounterClient implements ClientModInitializer {
 		Freecam.tick(client);
 		AutoFish.tick(client);
 		AutoClicker.tick(client);
+		AutoBrew.tick(client);
 		QuickCraft.tick(client);
+		CraftHelper.tick(client);
+		TradeHelper.tick(client);
+		AutoRefill.tick(client);
+		SlotLocks.tick(client);
 
 		if (cfg.enabled || cfg.espEnabled || cfg.hasAlerts() || GameCompat.screen() instanceof HudPositionScreen) {
 			MobScanner.tick(client);

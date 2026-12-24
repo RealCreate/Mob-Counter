@@ -45,6 +45,7 @@ public final class MobListHud {
 			return;
 		}
 		Layout layout = layout(client.font, graphics.guiWidth(), graphics.guiHeight(), MobScanner.groups(), MobScanner.total());
+		layout = layout.at(layout.x(), LivingSeasons.belowDial(graphics.guiWidth(), layout.x(), layout.y(), layout.width()));
 		draw(graphics, client.font, layout, delta.getGameTimeDeltaPartialTick(false));
 	}
 
@@ -191,7 +192,7 @@ public final class MobListHud {
 		// A light slot behind the icon, so dark heads (Enderman, Wither Skeleton) stay visible.
 		graphics.fill(x, y, x + ICON, y + ICON, 0x30FFFFFF);
 		Mob sample = g.sample();
-		if (sample != null && !sample.isInvisible() && "minecraft".equals(EntityType.getKey(g.type()).getNamespace())) {
+		if (sample != null && !sample.isInvisible() && hasHead(g.type())) {
 			drawHead(graphics, sample, x, y, ICON, partialTick);
 			return;
 		}
@@ -256,6 +257,12 @@ public final class MobListHud {
 			Map.entry("baby:strider", HeadTweak.zoom(0.9f, -0.35f)),
 			Map.entry("baby:cat", HeadTweak.zoom(1.4f, 0.1f)));
 
+	/** True for mobs that are drawn by their head: the game's own, and those of Living Seasons without a spawn egg. */
+	static boolean hasHead(EntityType<?> type) {
+		Identifier id = EntityType.getKey(type);
+		return "minecraft".equals(id.getNamespace()) || LivingSeasons.drawsHead(id);
+	}
+
 	private static @Nullable HeadTweak tweak(Mob mob) {
 		Identifier id = EntityType.getKey(mob.getType());
 		if (!"minecraft".equals(id.getNamespace())) return null;
@@ -306,7 +313,7 @@ public final class MobListHud {
 		float modelScale = 1.0f;
 		if (state instanceof LivingEntityRenderState living) {
 			modelScale = living.scale;
-			living.bodyRot = 180.0f;
+			living.bodyRot = 180.0f + (LivingSeasons.headFrame(mob) != null ? LivingSeasons.DRAGON_YAW : 0.0f);
 			living.yRot = tweak != null ? tweak.headYaw() : 0.0f;
 			living.xRot = 0.0f;
 			living.scale = 1.0f;
@@ -350,10 +357,13 @@ public final class MobListHud {
 				// Babies are drawn smaller, so the offset shrinks with them.
 				dy = tweak.dy() * (state.boundingBoxHeight / Math.max(0.01f, mob.getType().getDimensions().height()));
 			}
+			LivingSeasons.HeadFrame dragon = LivingSeasons.headFrame(mob);
+			if (dragon != null) headSize = dragon.size();
 			float pixelsPerBlock = size / headSize;
 
 			Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
-			Vector3f translation = new Vector3f(0.0f, state.eyeHeight + dy, 0.0f);
+			Vector3f translation = dragon != null ? new Vector3f(dragon.left(), dragon.up(), 0.0f)
+					: new Vector3f(0.0f, state.eyeHeight + dy, 0.0f);
 			graphics.entity(state, pixelsPerBlock, translation, rotation, new Quaternionf(), x, y, x + size, y + size);
 		} catch (RuntimeException e) {
 			// Some modded mobs may not render outside the world; fall back to the spawn egg or a plain square.
@@ -363,7 +373,7 @@ public final class MobListHud {
 			}
 			Optional<ItemStack> egg = Ui.spawnEgg(mob.getType());
 			if (egg != null && egg.isPresent()) drawItemIcon(graphics, egg.get(), x, y, size);
-			else graphics.fill(x + 2, y + 2, x + size - 2, y + size - 2, MobCounterConfig.get().color(MobKind.of(mob.getType().getCategory())));
+			else graphics.fill(x + 2, y + 2, x + size - 2, y + size - 2, MobCounterConfig.get().color(MobKind.of(mob.getType())));
 		}
 	}
 

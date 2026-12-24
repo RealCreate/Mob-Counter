@@ -100,6 +100,12 @@ final class SeedOres {
 		return dim == Level.OVERWORLD || dim == Level.NETHER || dim == Level.END ? key : key + "|" + ChestTracker.dimId(client.level);
 	}
 
+	/** Whether a seed was typed in for the world you are in. */
+	static boolean hasSeed(Minecraft client) {
+		String key = seedKey(client);
+		return key != null && MobCounterConfig.get().xraySeeds.containsKey(key);
+	}
+
 	/** A typed seed as a number; text becomes a number like in the Create World screen. Empty if nothing was typed. */
 	static OptionalLong parse(String text) {
 		return WorldOptions.parseSeed(text.trim());

@@ -101,6 +101,11 @@ dependencies {
 		productionRuntimeMods "maven.modrinth:xaeros-minimap:${xaeroMinimapVersion}"
 		productionRuntimeMods "maven.modrinth:xaeros-world-map:${xaeroWorldMapVersion}"
 	}
+	// -PextraMods=a.jar,b.jar also starts the game with those mods, e.g. Living Seasons for LivingSeasonsGameTest
+	// (it needs a newer Fabric Loader: add -Ploader_version=0.20.1).
+	if (project.findProperty("extraMods")) {
+		productionRuntimeMods files(project.property("extraMods").tokenize(","))
+	}
 	gametestCompileOnly "com.terraformersmc:modmenu:${modMenuVersion}"
 }
 
@@ -108,7 +113,7 @@ tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.Client
 	jvmArgs.add("-Dfabric.client.gametest")
 	jvmArgs.add("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
 	useXVFB = true
-	// -Ptests=chest,feat runs only those game tests (edge, feat, chest, seed, client).
+	// -Ptests=chest,feat runs only those game tests (edge, feat, chest, inv, brew, seed, client).
 	if (project.findProperty("tests")) {
 		jvmArgs.add("-Dmobcounter.tests=" + project.property("tests"))
 	}

@@ -38,7 +38,7 @@ public class SeedOresGameTest implements FabricClientGameTest {
 		if (!TestFilter.runs("seed")) return;
 		if (!OrePredictors.available()) {
 			// 26.3 and newer: only the greyed out buttons.
-			context.setScreen(() -> new XraySettingsScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.XRAY));
 			context.waitTicks(3);
 			context.takeScreenshot("seed-02-settings-unavailable");
 			context.setScreen(() -> null);
@@ -98,7 +98,7 @@ public class SeedOresGameTest implements FabricClientGameTest {
 			context.waitTicks(25);
 			check(context.computeOnClient(mc -> !boxAt(hidden)), "a mined ore has no box");
 
-			context.setScreen(() -> new XraySettingsScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.XRAY));
 			context.waitTicks(3);
 			context.takeScreenshot("seed-02-settings");
 			context.setScreen(() -> new SeedScreen(null, SeedOres.seedKey(Minecraft.getInstance())));

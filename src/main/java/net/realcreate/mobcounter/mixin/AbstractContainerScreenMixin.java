@@ -4,6 +4,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.realcreate.mobcounter.InventoryTools;
+import net.realcreate.mobcounter.ItemMover;
 import net.realcreate.mobcounter.MouseTweaks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Mouse Tweaks hooks (see {@link MouseTweaks}) and the clicks and keys of the sort and layout buttons (see
+ * Mouse Tweaks and Item Scroller hooks (see {@link MouseTweaks}, {@link ItemMover}) and the clicks and keys of the sort and layout buttons (see
  * {@link InventoryTools}). Scrolling and drawing in container screens is in
  * {@code ContainerScreenMixin}, one per game version.
  */
@@ -23,6 +24,11 @@ public abstract class AbstractContainerScreenMixin {
 	private void mobcounter$mtClick(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
 		// The sort / layout buttons first (see InventoryTools).
 		if (InventoryTools.onClick(self(), event.x(), event.y(), MouseTweaks.slotButton(event))) {
+			ItemMover.swallowRelease();
+			cir.setReturnValue(true);
+			return;
+		}
+		if (ItemMover.onClick(self(), event.x(), event.y(), MouseTweaks.slotButton(event))) {
 			cir.setReturnValue(true);
 			return;
 		}
@@ -31,19 +37,28 @@ public abstract class AbstractContainerScreenMixin {
 
 	@Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$mtDrag(MouseButtonEvent event, double dx, double dy, CallbackInfoReturnable<Boolean> cir) {
+		if (InventoryTools.onDrag(self(), event.x(), event.y()) || ItemMover.onDrag(self(), event.x(), event.y())) {
+			cir.setReturnValue(true);
+			return;
+		}
 		if (MouseTweaks.onDrag(self(), event.x(), event.y())) cir.setReturnValue(true);
 	}
 
 	@Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$mtRelease(MouseButtonEvent event, CallbackInfoReturnable<Boolean> cir) {
+		InventoryTools.onRelease();
+		if (ItemMover.onRelease()) {
+			cir.setReturnValue(true);
+			return;
+		}
 		if (MouseTweaks.onRelease(self(), MouseTweaks.slotButton(event))) cir.setReturnValue(true);
 	}
 
-	// ---- Sort and layout keys (see InventoryTools).
+	// ---- Sort, move, lock and layout keys (see InventoryTools).
 
 	@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$invKeys(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-		if (InventoryTools.onKey(self(), event)) cir.setReturnValue(true);
+		if (InventoryTools.onKey(self(), event) || ItemMover.onKey(event)) cir.setReturnValue(true);
 	}
 
 	private AbstractContainerScreen<?> self() {
