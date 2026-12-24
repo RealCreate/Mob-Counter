@@ -10,6 +10,9 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Added
+- **Auto brew** (Utilities, off by default): right-click a brewing stand with an ingredient, blaze powder or a bottle in your hand, and one goes into the right slot and the stand closes again. If it doesn't fit, the stand stays open. Also knows the extra ingredients of servers with mcMMO (can be switched off). Optional key.
+
 ## 1.14.0 – 24 December 2026
 
 ### Added
@@ -21,7 +24,6 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 - **Auto refill** (off by default): a new stack or tool in your hand when one runs out or breaks.
 - **Crafting help:** 18 saved recipes next to a crafting table, crafting as many as possible, and continuous crafting.
 - **Quick trading:** Shift + click a villager's trade to do it as often as possible, and favourite trades.
-- **Auto brew** (Utilities, off by default): right-click a brewing stand with an ingredient, blaze powder or a bottle in your hand, and one goes into the right slot and the stand closes again. If it doesn't fit, the stand stays open. Also knows the extra ingredients of servers with mcMMO (can be switched off). Optional key.
 - Other stacks of the item under the mouse are tinted.
 - **Themes** for Mob Counter's screens (General → Theme): Minecraft (follows your resource pack), Dark, Midnight and High contrast.
 
