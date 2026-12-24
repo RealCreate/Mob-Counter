@@ -3,10 +3,8 @@ package net.realcreate.mobcounter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -29,8 +27,7 @@ import java.util.Locale;
  * count. Type to filter it; click an item (or press Enter for the first one) to highlight the containers that
  * hold it (boxes, a tracer line, Xaero waypoints).</li>
  * <li>Containers: the remembered containers, nearest first (filtered by the search too).</li>
- * <li>Settings: tracking on/off, how long highlights last, where the tracer points, the highlight colour,
- * Xaero waypoints, the key, forget all.</li>
+ * <li>Settings: opens the chest tracker's part of the settings ({@link ConfigScreen}).</li>
  * </ul>
  * The grid and list scroll with the mouse wheel, by dragging the scrollbar, or by holding the mouse button on
  * the items and moving the mouse up or down (a click without moving still picks the item).
@@ -50,7 +47,6 @@ public class ChestSearchScreen extends ModScreen {
 	private static boolean allDimensions = false;
 
 	private final @Nullable Screen parent;
-	private final KeyBinder keys = new KeyBinder();
 	private @Nullable EditBox search;
 	/** The whole panel, and the part right of the tabs. */
 	private int left, panelW, contentLeft, contentW, listTop, listBottom, scroll;
@@ -70,23 +66,13 @@ public class ChestSearchScreen extends ModScreen {
 		this.parent = parent;
 	}
 
-	/**
-	 * For searching (the chest key): the last used tab, but never Settings, so you can type right away
-	 * even after the settings menu opened the Settings tab.
-	 */
+	/** For searching (the chest key): the last used tab. */
 	static ChestSearchScreen forSearching(@Nullable Screen parent) {
-		return new ChestSearchScreen(parent, tab == TAB_SETTINGS ? TAB_ITEMS : tab);
-	}
-
-	/** Opens on a tab ({@link #TAB_SETTINGS} from the main menu). */
-	public ChestSearchScreen(@Nullable Screen parent, int startTab) {
-		this(parent);
-		tab = Math.clamp(startTab, TAB_ITEMS, TAB_SETTINGS);
+		return new ChestSearchScreen(parent);
 	}
 
 	@Override
 	protected void init() {
-		keys.clear();
 		search = null;
 		panelW = Math.min(MAX_W, this.width - 16);
 		left = this.width / 2 - panelW / 2;
@@ -97,122 +83,33 @@ public class ChestSearchScreen extends ModScreen {
 		listTop = 62;
 		listBottom = bottom - 14;
 
-		if (tab != TAB_SETTINGS) {
-			search = new EditBox(this.font, contentLeft, 30, contentW - 64 - 50, 18, Component.translatable("mobcounter.chests.search"));
-			search.setHint(Component.translatable("mobcounter.chests.search_hint"));
-			search.setMaxLength(50);
-			search.setValue(lastQuery);
-			search.setResponder(v -> {
-				lastQuery = v;
-				scroll = 0;
-				refresh();
-			});
-			addRenderableWidget(search);
-			addRenderableWidget(Button.builder(scopeLabel(), b -> {
-						allDimensions = !allDimensions;
-						b.setMessage(scopeLabel());
-						scroll = 0;
-						refresh();
-					}).tooltip(Tooltip.create(Component.translatable("mobcounter.chests.scope.tip")))
-					.bounds(contentLeft + contentW - 60 - 50, 29, 46, 20).build());
-			Button clear = addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.clear"), b -> {
-						ChestHighlights.clear();
-						b.active = false;
-					}).tooltip(Tooltip.create(Component.translatable("mobcounter.chests.clear.tip")))
-					.bounds(contentLeft + contentW - 60, 29, 60, 20).build());
-			clear.active = !ChestHighlights.entries().isEmpty();
-			setInitialFocus(search);
-		} else {
-			initSettings();
-		}
+		search = new EditBox(this.font, contentLeft, 30, contentW - 64 - 50, 18, Component.translatable("mobcounter.chests.search"));
+		search.setHint(Component.translatable("mobcounter.chests.search_hint"));
+		search.setMaxLength(50);
+		search.setValue(lastQuery);
+		search.setResponder(v -> {
+			lastQuery = v;
+			scroll = 0;
+			refresh();
+		});
+		addRenderableWidget(search);
+		addRenderableWidget(Button.builder(scopeLabel(), b -> {
+					allDimensions = !allDimensions;
+					b.setMessage(scopeLabel());
+					scroll = 0;
+					refresh();
+				}).tooltip(Tooltip.create(Component.translatable("mobcounter.chests.scope.tip")))
+				.bounds(contentLeft + contentW - 60 - 50, 29, 46, 20).build());
+		Button clear = addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.clear"), b -> {
+					ChestHighlights.clear();
+					b.active = false;
+				}).tooltip(Tooltip.create(Component.translatable("mobcounter.chests.clear.tip")))
+				.bounds(contentLeft + contentW - 60, 29, 60, 20).build());
+		clear.active = !ChestHighlights.entries().isEmpty();
+		setInitialFocus(search);
 		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
 				.bounds(contentLeft + contentW - Ui.BOTTOM_BUTTON_W, bottom, Ui.BOTTOM_BUTTON_W, bh).build());
-		keys.refresh();
 		refresh();
-	}
-
-	/** The Settings tab: one column of buttons. */
-	private void initSettings() {
-		MobCounterConfig cfg = MobCounterConfig.get();
-		int w = Math.min(260, contentW);
-		int x = contentLeft + (contentW - w) / 2;
-		int y = 36;
-		int bh = 20, gap = Math.clamp((listBottom + 14 - 36) / 7, 21, 24);
-		addRenderableWidget(CycleButton.onOffBuilder(cfg.chestTracker)
-				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.chests.tracking.tip")))
-				.create(x, y, w, bh, Component.translatable("mobcounter.chests.tracking"), (b, v) -> {
-					cfg.chestTracker = v;
-					MobCounterConfig.save();
-				}));
-		y += gap;
-		HighlightSlider slider = addRenderableWidget(new HighlightSlider(x, y, w, bh));
-		slider.setTooltip(Tooltip.create(Component.translatable("mobcounter.chests.highlight.tip")));
-		y += gap;
-		CycleButton<Integer> xaero = addRenderableWidget(CycleButton.<Integer>builder(
-						v -> Component.translatable("mobcounter.chests.xaero." + v), cfg.chestXaero)
-				.withValues(MobCounterConfig.XAERO_OFF, MobCounterConfig.XAERO_FOUND, MobCounterConfig.XAERO_ALL)
-				.withTooltip(v -> Tooltip.create(Component.translatable(XaeroBridge.PRESENT
-						? "mobcounter.chests.xaero.tip" : "mobcounter.chests.xaero.missing")))
-				.create(x, y, w, bh, Component.translatable("mobcounter.chests.xaero"), (b, v) -> {
-					cfg.chestXaero = v;
-					MobCounterConfig.save();
-					XaeroBridge.showFound(ChestHighlights.entries());
-				}));
-		xaero.active = XaeroBridge.PRESENT;
-		y += gap;
-		// Where the tracer line points, and the colour of everything that marks found containers.
-		int tracerW = (w - 4) * 3 / 5;
-		addRenderableWidget(CycleButton.<Integer>builder(
-						v -> Component.translatable("mobcounter.chests.tracer." + v), cfg.chestTracerTarget)
-				.withValues(MobCounterConfig.TRACER_NEAREST, MobCounterConfig.TRACER_FURTHEST,
-						MobCounterConfig.TRACER_MOST, MobCounterConfig.TRACER_FEWEST)
-				.withTooltip(v -> Tooltip.create(Component.translatable("mobcounter.chests.tracer.tip")))
-				.create(x, y, tracerW, bh, Component.translatable("mobcounter.chests.tracer"), (b, v) -> {
-					cfg.chestTracerTarget = v;
-					MobCounterConfig.save();
-					ChestHighlights.refreshTracer(this.minecraft);
-				}));
-		addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.colour")
-								.append(" ").append(SettingsScreen.swatchText(cfg.chestHighlightColor)),
-						b -> GameCompat.setScreen(new ColourPickerScreen(this,
-								Component.translatable("mobcounter.colour.title", Component.translatable("mobcounter.chests.colour")),
-								cfg.chestHighlightColor, Component.translatable("mobcounter.colour.default"),
-								Component.translatable("mobcounter.colour.default_tip"), colour -> {
-									cfg.chestHighlightColor = colour != null ? colour : MobCounterConfig.DEFAULT_HIGHLIGHT_COLOR;
-									MobCounterConfig.save();
-									ChestHighlights.refreshTracer(this.minecraft);
-								})))
-				.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.colour.tip")))
-				.bounds(x + tracerW + 4, y, w - tracerW - 4, bh).build());
-		y += gap;
-		addRenderableWidget(keys.button(x, y, w - bh - 4, bh, MobCounterClient.chestKey, "mobcounter.chests.key"));
-		addRenderableWidget(KeyBinder.helpButton(this, x + w - bh, y, bh));
-		y += gap;
-		addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.forget"), b -> confirmForget())
-				.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.forget.tip")))
-				.bounds(x, y, w, bh).build());
-		y += gap;
-		// Lists saved by older versions under a server address (see ChestTracker.adoptLegacy).
-		int old = this.minecraft.level != null && ChestTracker.worldKey(this.minecraft).startsWith(ChestTracker.WORLD_PREFIX)
-				? ChestTracker.legacyCount(this.minecraft.level) : 0;
-		if (old > 0) {
-			int half = (w - 4) / 2;
-			addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.import", old), b -> {
-						int added = ChestTracker.adoptLegacy(this.minecraft.level, true);
-						b.active = false;
-						b.setMessage(Component.translatable("mobcounter.chests.import.done", added));
-					}).tooltip(Tooltip.create(Component.translatable("mobcounter.chests.import.tip")))
-					.bounds(x, y, half, bh).build());
-			addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.folder"),
-							b -> Ui.openFolder(ChestTracker.folder()))
-					.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.folder.tip")))
-					.bounds(x + half + 4, y, w - half - 4, bh).build());
-		} else {
-			addRenderableWidget(Button.builder(Component.translatable("mobcounter.chests.folder"),
-							b -> Ui.openFolder(ChestTracker.folder()))
-					.tooltip(Tooltip.create(Component.translatable("mobcounter.chests.folder.tip")))
-					.bounds(x, y, w, bh).build());
-		}
 	}
 
 	private static Component scopeLabel() {
@@ -289,6 +186,11 @@ public class ChestSearchScreen extends ModScreen {
 	}
 
 	private void setTab(int t) {
+		if (t == TAB_SETTINGS) {
+			// Opened from the settings: back to them, instead of a second settings screen on top.
+			GameCompat.setScreen(parent instanceof ConfigScreen ? parent : new ConfigScreen(this, ConfigScreen.Tab.CHESTS));
+			return;
+		}
 		if (t == tab) return;
 		tab = t;
 		scroll = 0;
@@ -422,18 +324,10 @@ public class ChestSearchScreen extends ModScreen {
 		allDimensions = false;
 	}
 
-	private void confirmForget() {
-		GameCompat.setScreen(new ConfirmScreen(yes -> {
-			if (yes) ChestTracker.forgetAll();
-			GameCompat.setScreen(this);
-		}, Component.translatable("mobcounter.chests.forget.title"), Component.translatable("mobcounter.chests.forget.message")));
-	}
-
 	// ---------------------------------------------------------------- input
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (keys.keyPressed(event)) return true;
 		if (event.isConfirmation() && search != null && search.isFocused()) {
 			if (tab == TAB_ITEMS && !hits.isEmpty()) {
 				pickItem(hits.getFirst());
@@ -448,13 +342,7 @@ public class ChestSearchScreen extends ModScreen {
 	}
 
 	@Override
-	public boolean keyReleased(KeyEvent event) {
-		return keys.keyReleased(event) || super.keyReleased(event);
-	}
-
-	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (keys.mouseClicked(event)) return true;
 		if (Ui.isLeftClick(event)) {
 			int t = tabAt(event.x(), event.y());
 			if (t >= 0) {
@@ -504,7 +392,6 @@ public class ChestSearchScreen extends ModScreen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		if (keys.mouseReleased(event)) return true;
 		Drag was = drag;
 		drag = Drag.NONE;
 		if (was == Drag.CONTENT && !dragMoved && pressedIndex >= 0 && indexAt(event.x(), event.y()) == pressedIndex) {
@@ -522,7 +409,6 @@ public class ChestSearchScreen extends ModScreen {
 
 	/** The list or grid area (where holding the mouse and moving it scrolls). */
 	private boolean inList(double x, double y) {
-		if (tab == TAB_SETTINGS) return false;
 		int h = visibleLines() * lineHeight();
 		if (y < listTop || y >= listTop + h) return false;
 		if (tab == TAB_ITEMS) return x >= gridLeft() && x < gridLeft() + columns() * CELL;
@@ -534,7 +420,7 @@ public class ChestSearchScreen extends ModScreen {
 	}
 
 	private boolean onScrollbar(double x, double y) {
-		if (tab == TAB_SETTINGS || maxScroll() <= 0) return false;
+		if (maxScroll() <= 0) return false;
 		int bx = scrollbarX();
 		return x >= bx - 2 && x < bx + SCROLLBAR_W + 3 && y >= listTop && y < listTop + visibleLines() * lineHeight();
 	}
@@ -568,8 +454,7 @@ public class ChestSearchScreen extends ModScreen {
 	@Override
 	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.drawScreen(graphics, mouseX, mouseY, partialTick);
-		graphics.centeredText(this.font, keys.isListening() ? keys.listeningTitle() : this.title,
-				this.width / 2, 6, keys.isListening() ? 0xFFFFFF55 : Ui.WHITE);
+		graphics.centeredText(this.font, this.title, this.width / 2, 6, Ui.WHITE);
 		Component sub = !MobCounterConfig.get().chestTracker
 				? Component.translatable("mobcounter.chests.off").withStyle(ChatFormatting.RED)
 				: Component.translatable(allDimensions ? "mobcounter.chests.summary_all" : "mobcounter.chests.summary", remembered);

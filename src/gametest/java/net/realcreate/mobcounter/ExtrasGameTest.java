@@ -348,7 +348,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			check(freecamPig < 10f, "autoclicker hits in freecam (pig health " + freecamPig + ")");
 			check(!context.computeOnClient(mc -> Freecam.active()), "freecam off again");
 			sp.getServer().runCommand("kill @e[type=pig]");
-			context.setScreen(() -> new AutoClickerScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.UTILITIES, "autoclicker"));
 			context.waitTicks(3);
 			context.takeScreenshot("extra-12-autoclicker-settings");
 			context.setScreen(() -> null);
@@ -395,7 +395,7 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("extra-13-mouse-tweaks-inventory");
-			context.setScreen(() -> new MouseTweaksScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.INVENTORY, "tweak"));
 			context.waitTicks(3);
 			context.takeScreenshot("extra-14-mouse-tweaks-settings");
 			context.setScreen(() -> null);
@@ -408,11 +408,11 @@ public class ExtrasGameTest implements FabricClientGameTest {
 				net.minecraft.client.Minecraft.getInstance().resizeGui();
 			});
 			context.waitTicks(3);
-			context.setScreen(() -> new MainMenuScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.ALL));
 			context.waitTicks(3);
-			context.takeScreenshot("extra-11-main-menu-in-world");
+			context.takeScreenshot("extra-11-config-all-in-world");
 			context.runOnClient(mc -> MobCounterConfig.get().autofish = false);
-			context.setScreen(() -> new UtilitiesScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.UTILITIES, "autofish"));
 			context.waitTicks(3);
 			context.takeScreenshot("extra-12-utilities-autofish-off");
 			context.setScreen(() -> new XrayBlocksScreen(null));

@@ -26,10 +26,12 @@ public abstract class ModScreen extends Screen {
 	/** Draws the screen's widgets; screens add their own things before or after. */
 	protected void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics);
+		Theme.drawWidgets(this, graphics);
 	}
 
 	/** Draws what is behind the screen (vanilla's blur or menu background). */
 	protected void drawBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractBackground(graphics);
+		Theme.drawBackground(this, graphics);
 	}
 }

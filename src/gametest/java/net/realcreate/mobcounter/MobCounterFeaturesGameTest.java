@@ -191,7 +191,7 @@ public class MobCounterFeaturesGameTest implements FabricClientGameTest {
 			log("export:\n" + text);
 			check(text.contains("Mobs within") && text.contains("Cow"), "export file has the mob counts");
 
-			context.setScreen(() -> new FeaturesScreen(null));
+			context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.UTILITIES));
 			context.waitTicks(5);
 			context.takeScreenshot("feat-11-features-screen");
 			context.setScreen(() -> new EspSettingsScreen(null));

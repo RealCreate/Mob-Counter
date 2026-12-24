@@ -279,7 +279,7 @@ public class MobCounterClient implements ClientModInitializer {
 		}
 		Macros.tick(client);
 		while (KeyCombos.consume(settingsKey)) {
-			GameCompat.setScreen(new MainMenuScreen(null));
+			GameCompat.setScreen(new ConfigScreen(null));
 		}
 
 		if (client.player != null) {

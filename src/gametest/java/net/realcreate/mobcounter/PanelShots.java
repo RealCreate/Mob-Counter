@@ -99,7 +99,7 @@ public final class PanelShots {
 			MobCounterConfig.get().infoX = 0.5f;
 			MobCounterConfig.get().infoY = 0f;
 		});
-		context.setScreen(() -> new InfoSettingsScreen(null));
+		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.INFO));
 		context.waitTicks(3);
 		context.takeScreenshot("panel-settings-screen");
 		context.setScreen(() -> new HudPositionScreen(null, true));
@@ -226,6 +226,9 @@ public final class PanelShots {
 		context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).showTab(2));
 		context.waitTicks(3);
 		context.takeScreenshot("chests-4-settings-tab");
+		check(context.computeOnClient(mc -> GameCompat.screen() instanceof ConfigScreen), "the chest tracker's settings tab opens the settings");
+		context.runOnClient(mc -> GameCompat.screen().onClose());
+		context.waitTicks(2);
 		context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).showTab(0));
 		context.waitTicks(2);
 		context.runOnClient(mc -> ((ChestSearchScreen) GameCompat.screen()).searchAndPick("cobble"));

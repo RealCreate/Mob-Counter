@@ -58,7 +58,7 @@ public final class MobCounterConfig {
 	public static final String DEFAULT_PROFILE = "Default";
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
 	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown",
-			"otherPanelChecked", "toggleKeyChecked", "keyCombos", "macros", "worldMacros",
+			"otherPanelChecked", "toggleKeyChecked", "settingsTheme", "keyCombos", "macros", "worldMacros",
 			"inventoryLayout");
 	public static final int[] XRAY_BOX_RANGES = {16, 24, 32, 48, 64};
 	public static final float[] FREECAM_SPEEDS = {0.25f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 5.0f};
@@ -139,6 +139,9 @@ public final class MobCounterConfig {
 	public boolean otherPanelChecked = false;
 	/** Whether the old default toggle key (M) was checked for clashes with other mods (Xaero's World Map). */
 	public boolean toggleKeyChecked = false;
+
+	/** Look of the settings screens: the number of a {@link Theme}. Not part of profiles. */
+	public int settingsTheme = 0;
 
 	// --- ESP ---
 	public boolean espEnabled = false;
@@ -489,6 +492,7 @@ public final class MobCounterConfig {
 		mtScrollDirection = Math.clamp(mtScrollDirection, 0, 3);
 		mtScrollScaling = Math.clamp(mtScrollScaling, 0, 1);
 		sortOrder = Math.clamp(sortOrder, 0, 2);
+		settingsTheme = Math.clamp(settingsTheme, 0, Theme.values().length - 1);
 		if (inventoryLayout == null) inventoryLayout = new LinkedHashMap<>();
 		inventoryLayout.entrySet().removeIf(slot -> slot.getKey() == null || slot.getValue() == null || slot.getValue().isBlank());
 		if (macros == null) macros = new ArrayList<>();
@@ -538,7 +542,7 @@ public final class MobCounterConfig {
 		}
 	}
 
-	/** Puts every setting on the main Settings screen back to its default (not ESP, not the counter on/off). */
+	/** Puts the counter's settings back to their defaults (not ESP, not the counter on/off). */
 	public void resetDisplay() {
 		MobCounterConfig d = new MobCounterConfig();
 		colours = d.colours;
