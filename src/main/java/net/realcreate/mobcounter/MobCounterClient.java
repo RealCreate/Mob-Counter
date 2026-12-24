@@ -114,6 +114,15 @@ public class MobCounterClient implements ClientModInitializer {
 			Xray.clear();
 		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChestTracker.onStopping());
+
+		// The list of mods in the settings of MiniHUD, Tweakeroo and so on.
+		if (FabricLoader.getInstance().isModLoaded("malilib")) {
+			try {
+				MaLiLibMenu.register();
+			} catch (LinkageError | RuntimeException e) {
+				LOGGER.warn("Can't add Mob Counter to the list of mods of this version of MaLiLib", e);
+			}
+		}
 	}
 
 	/** A key with no default key; the player can set one in the settings or in Controls. */

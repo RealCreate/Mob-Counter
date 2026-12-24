@@ -17,6 +17,7 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ### Added
 - **Themes** for Mob Counter's screens (General → Theme): Minecraft (follows your resource pack), Dark, Midnight and High contrast.
+- **In the settings of MiniHUD, Tweakeroo, Litematica** and other mods that use MaLiLib, Mob Counter is now in the list of mods at the top right. Picking it opens Mob Counter's settings, and Esc goes back. Optional: nothing changes without those mods.
 
 ## 1.13.0 – 24 December 2026
 

@@ -16,6 +16,7 @@ Mobs: 26 (32 blocks)
 
 - Switch **Mob counter** on in the settings, or set a key for it (there is no default key: M is used by Xaero's World Map and other map mods). If you had M from an older version and another mod also uses it, it is unset once and a chat message tells you. Whenever one of Mob Counter's keys clashes with another mod, you get a chat message when you join a world.
 - Open the settings from **Mod Menu** (click Mob Counter, then the settings icon), or bind the optional "Open Mob Counter settings" key. Everything is on one screen, laid out like Tweakeroo's (see below).
+- With **MiniHUD**, Tweakeroo, Litematica or another mod that uses MaLiLib installed, Mob Counter is also in the list of mods at the top right of their settings. Pick it to open Mob Counter's settings; Esc goes back. None of those mods are needed.
 
 ## Settings
 
