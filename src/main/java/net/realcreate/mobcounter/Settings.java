@@ -244,6 +244,11 @@ final class Settings {
 		add(toggle(UTILITIES, "autofish_save_rod", c -> c.autofishSaveRod, (c, v) -> c.autofishSaveRod = v).when(c -> c.autofish));
 		add(toggle(UTILITIES, "autofish_multi_rod", c -> c.autofishMultiRod, (c, v) -> c.autofishMultiRod = v).when(c -> c.autofish));
 
+		add(toggle(UTILITIES, "auto_brew", c -> c.autoBrew, (c, v) -> c.autoBrew = v).key(MobCounterClient.autobrewKey)
+				.when(c -> !AutoBrew.otherModInstalled()));
+		add(toggle(UTILITIES, "auto_brew_mcmmo", c -> c.autoBrewMcmmo, (c, v) -> c.autoBrewMcmmo = v)
+				.when(c -> c.autoBrew && !AutoBrew.otherModInstalled()));
+
 		int[] delays = range(AutoClicker.MIN_DELAY, AutoClicker.MAX_DELAY, 1);
 		IntFunction<Component> how = v -> Component.translatable(v == 1 ? "mobcounter.autoclick.hold" : "mobcounter.autoclick.click");
 		add(hotkey(UTILITIES, "autoclick", MobCounterClient.autoclickKey));
