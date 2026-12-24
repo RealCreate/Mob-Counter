@@ -100,13 +100,13 @@ public final class InventoryTools {
 			"#      #",
 			"########"};
 	private static final String[] ICON_ARRANGE = {
-			"##    ##",
-			"########",
+			"        ",
+			" ##  ## ",
 			" ###### ",
 			" ###### ",
-			" ###### ",
-			" ###### ",
-			" ###### ",
+			"  ####  ",
+			"  ####  ",
+			"  ####  ",
 			"        "};
 
 	private static final String[] ICON_COLUMNS = {
