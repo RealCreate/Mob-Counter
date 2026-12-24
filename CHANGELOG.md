@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.13.0 – 24 December 2026
+
 ### Added
 - **Works together with the [Living Seasons](https://github.com/RealCreate/Living-Seasons) mod** (optional, nothing to set up):
   - The **info panel** stays below the season dial, and moves along when the dial comes down at sunrise. It also finds the boss bars again, which Living Seasons moves down.
