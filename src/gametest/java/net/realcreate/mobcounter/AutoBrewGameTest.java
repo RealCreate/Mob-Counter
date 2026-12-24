@@ -8,12 +8,11 @@ import net.minecraft.client.gui.screens.inventory.BrewingStandScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.inventory.HopperMenu;
-import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +22,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.nio.file.Files;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Auto brew, checked on the server's side: what arrives in the stand and what is left in the hand. Results are logged
@@ -121,7 +121,7 @@ public class AutoBrewGameTest implements FabricClientGameTest {
 			closeScreen();
 
 			// The same on a server that takes it.
-			SimpleContainer mcmmo = openMcmmoStand();
+			Container mcmmo = openMcmmoStand();
 			check(!open(), "carrot with mcMMO: the stand closed");
 			check(sp.getServer().computeOnServer(s -> mcmmo.getItem(3).is(Items.CARROT) && mcmmo.getItem(3).getCount() == 1),
 					"carrot with mcMMO: exactly one went in");
@@ -163,18 +163,20 @@ public class AutoBrewGameTest implements FabricClientGameTest {
 	 * Opens a stand whose ingredient slot takes anything, but only on the server: with mcMMO it is the same, the
 	 * client doesn't know that the slot takes a carrot.
 	 */
-	private SimpleContainer openMcmmoStand() {
-		SimpleContainer items = new SimpleContainer(5);
+	private Container openMcmmoStand() {
+		AtomicReference<Container> items = new AtomicReference<>();
 		sp.getServer().runOnServer(s -> s.getPlayerList().getPlayers().getFirst().openMenu(new SimpleMenuProvider((id, inv, player) -> {
-			BrewingStandMenu menu = new BrewingStandMenu(id, inv, items, new SimpleContainerData(2));
+			// With its own empty container, and as many data values as this game version wants.
+			BrewingStandMenu menu = new BrewingStandMenu(id, inv);
+			items.set(menu.getSlot(3).container);
 			// A hopper's slots take everything.
-			Slot any = new HopperMenu(id, inv, items).slots.get(3);
+			Slot any = new HopperMenu(id, inv, items.get()).slots.get(3);
 			any.index = 3;
 			menu.slots.set(3, any);
 			return menu;
 		}, Component.literal("Brewing Stand"))));
 		context.waitTicks(15);
-		return items;
+		return items.get();
 	}
 
 	private void closeScreen() {
