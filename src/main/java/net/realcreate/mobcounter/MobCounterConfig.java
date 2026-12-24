@@ -19,6 +19,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,8 +60,10 @@ public final class MobCounterConfig {
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
 	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown",
 			"otherPanelChecked", "toggleKeyChecked", "settingsTheme", "keyCombos", "macros", "worldMacros",
-			"inventoryLayout");
+			"inventoryLayout", "gearSets", "gearSet", "lockedSlots", "craftRecipes", "favouriteTrades");
 	public static final int[] XRAY_BOX_RANGES = {16, 24, 32, 48, 64};
+	/** Uses left at which auto refill swaps a tool for a fresh one (0 = only when it breaks). */
+	public static final int[] REFILL_USES = {0, 5, 10, 25, 50, 100};
 	public static final float[] FREECAM_SPEEDS = {0.25f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 5.0f};
 
 	private static MobCounterConfig instance = new MobCounterConfig();
@@ -189,6 +192,8 @@ public final class MobCounterConfig {
 	public boolean autofishSaveRod = true;
 	/** When the rod is almost broken (or broke), switch to the next fishing rod in the hotbar. */
 	public boolean autofishMultiRod = true;
+	/** Opening a brewing stand puts one of the held item in and closes it; also for ingredients only mcMMO servers take. */
+	public boolean autoBrew = false, autoBrewMcmmo = true;
 	/** Autoclicker: which parts click (the key starts/stops it; it is never on after joining). */
 	public boolean autoclickAttack = true, autoclickUse = false, autoclickJump = false;
 	/** {@link AutoClicker#SPAM}, {@link AutoClicker#CHARGED} or {@link AutoClicker#HOLD}. */
@@ -229,6 +234,30 @@ public final class MobCounterConfig {
 	 * Not part of profiles.
 	 */
 	public Map<String, String> inventoryLayout = new LinkedHashMap<>();
+	/** All gear sets by number ("1"-"9"), each like {@link #inventoryLayout}, which is a copy of set {@link #gearSet}. */
+	public Map<String, Map<String, String>> gearSets = new LinkedHashMap<>();
+	public int gearSet = 1;
+	/** Sort in columns / rows buttons, move buttons, the padlock button; top up hotbar stacks when sorting. */
+	public boolean sortLineButtons = true, moveButtons = true, lockButton = true, sortRestock = false;
+	/** The move and throw keys and buttons also take items from the hotbar. */
+	public boolean moveHotbar = false;
+	/** Tint every stack of the item under the mouse. */
+	public boolean highlightSame = true;
+	/** Locked inventory slots (0-8 hotbar, 9-35 the rest), see {@link SlotLocks}. Not part of profiles. */
+	public Set<Integer> lockedSlots = new LinkedHashSet<>();
+	/** Shift-click and the drop key don't empty locked slots; slots locked while empty stay empty. */
+	public boolean lockProtect = true, lockKeepEmpty = false;
+	/** Item Scroller moves on (see {@link ItemMover}), and each kind: with the wheel, by clicking, by dragging, with the drop key. */
+	public boolean itemMover = true, moveScroll = true, moveClick = true, moveDrag = true, moveDrop = true;
+	/** Refill your hand when a stack runs out or a tool breaks; similar tools too; uses left to swap a tool at (0 = never). */
+	public boolean autoRefill = false, refillSimilar = true;
+	public int refillToolUses = 0;
+	/** Refill the crafting grid after crafting; the saved recipes next to a crafting table; quick villager trading. */
+	public boolean craftContinuous = false, craftRecipePanel = true, tradeTools = true;
+	/** Saved crafting recipes: the result's item id, then the 9 grid slots ("" = empty). Not part of profiles. */
+	public List<List<String>> craftRecipes = new ArrayList<>();
+	/** Favourite villager trades, see {@link TradeHelper#key}. Not part of profiles. */
+	public Set<String> favouriteTrades = new LinkedHashSet<>();
 	/** Text sent by each macro key: chat messages or /commands, several separated by ";;". Not part of profiles. */
 	public List<String> macros = new ArrayList<>();
 	/**
@@ -491,10 +520,20 @@ public final class MobCounterConfig {
 		mtWheelOrder = Math.clamp(mtWheelOrder, 0, 1);
 		mtScrollDirection = Math.clamp(mtScrollDirection, 0, 3);
 		mtScrollScaling = Math.clamp(mtScrollScaling, 0, 1);
-		sortOrder = Math.clamp(sortOrder, 0, 2);
+		sortOrder = Math.clamp(sortOrder, 0, 3);
 		settingsTheme = Math.clamp(settingsTheme, 0, Theme.values().length - 1);
 		if (inventoryLayout == null) inventoryLayout = new LinkedHashMap<>();
 		inventoryLayout.entrySet().removeIf(slot -> slot.getKey() == null || slot.getValue() == null || slot.getValue().isBlank());
+		if (gearSets == null) gearSets = new LinkedHashMap<>();
+		gearSets.entrySet().removeIf(g -> g.getKey() == null || g.getValue() == null);
+		gearSets.values().forEach(g -> g.entrySet().removeIf(i -> i.getKey() == null || i.getValue() == null));
+		gearSet = Math.clamp(gearSet, 1, InventoryTools.GEAR_SETS);
+		if (lockedSlots == null) lockedSlots = new LinkedHashSet<>();
+		lockedSlots.removeIf(i -> i == null || i < 0 || i > 35);
+		if (!contains(REFILL_USES, refillToolUses)) refillToolUses = 0;
+		if (craftRecipes == null) craftRecipes = new ArrayList<>();
+		craftRecipes.replaceAll(r -> r != null && r.size() == 10 && !r.contains(null) ? r : new ArrayList<>());
+		if (favouriteTrades == null) favouriteTrades = new LinkedHashSet<>();
 		if (macros == null) macros = new ArrayList<>();
 		macros.replaceAll(m -> m == null ? "" : m);
 		while (macros.size() < Macros.COUNT) macros.add("");
