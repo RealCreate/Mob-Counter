@@ -10,6 +10,14 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Changed
+- **New settings screen:** all settings are now on one screen, laid out like Tweakeroo's: tabs at the top (All, General, Mobs, ESP, Chests...), a search box, and one list with each setting's name, control, key and a RESET button. It replaces the menu with separate screens. Your settings and keys stay as they are.
+- Keys are set in the same row as what they switch, and the **Hotkeys** tab lists them all.
+- Numbers can be typed, or set with a slider (the ↔ button).
+
+### Added
+- **Themes** for Mob Counter's screens (General → Theme): Minecraft (follows your resource pack), Dark, Midnight and High contrast.
+
 ## 1.13.0 – 24 December 2026
 
 ### Added
