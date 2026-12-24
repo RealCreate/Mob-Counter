@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.14.0 – 24 December 2026
+
 ### Added
 - **Sort in columns or in rows:** two new buttons (and keys) next to the sort button. Each kind of item gets its own column or row. The wheel over a sort button changes the order, and there is a new order by item id.
 - **Item Scroller moves:** move whole stacks, all matching items or everything with the wheel, Alt + click or by dragging, and throw items by dragging with the drop key held.
