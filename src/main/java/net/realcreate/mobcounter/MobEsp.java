@@ -49,12 +49,12 @@ public final class MobEsp {
 
 	public static int colorOf(Mob mob) {
 		EntityType<?> type = mob.getType();
-		return MobCounterConfig.get().colorFor(id(type), MobKind.of(type.getCategory()));
+		return MobCounterConfig.get().colorFor(id(type), MobKind.of(type));
 	}
 
 	static boolean wants(Mob mob) {
 		EntityType<?> type = mob.getType();
-		return MobCounterConfig.get().espFor(id(type), MobKind.of(type.getCategory()));
+		return MobCounterConfig.get().espFor(id(type), MobKind.of(type));
 	}
 
 	static void setTargets(List<Mob> mobs) {

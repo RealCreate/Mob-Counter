@@ -91,7 +91,7 @@ public class HeadGalleryScreen extends ModScreen {
 			g.fill(x, y, x + BIG, y + BIG, 0x30FFFFFF);
 			MobListHud.drawHead(g, mob, x, y, BIG, partialTick);
 			// The real size, as in the counter list.
-			MobListHud.drawIcon(g, new MobScanner.Group(mob.getType(), mob.getName(), MobKind.of(mob.getType().getCategory()), 1, mob, false),
+			MobListHud.drawIcon(g, new MobScanner.Group(mob.getType(), mob.getName(), MobKind.of(mob.getType()), 1, mob, false),
 					x + BIG + 2, y, 0xFFFFFFFF, partialTick);
 			String name = (mob.isBaby() ? "baby " : "") + EntityType.getKey(mob.getType()).getPath();
 			g.pose().pushMatrix();

@@ -203,7 +203,7 @@ final class Ui {
 			}
 		}
 		Component name = baby ? Component.translatable("mobcounter.hud.baby", type.getDescription()) : type.getDescription();
-		groups.add(new MobScanner.Group(type, name, MobKind.of(type.getCategory()), count, sample, baby));
+		groups.add(new MobScanner.Group(type, name, MobKind.of(type), count, sample, baby));
 	}
 
 	private static int nextPreviewId = -1_000_000;

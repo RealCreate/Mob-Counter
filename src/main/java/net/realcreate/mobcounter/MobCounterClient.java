@@ -78,7 +78,8 @@ public class MobCounterClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(MobCounterClient::onTick);
 
 		// The counter and the info panel are drawn just before the player list, so holding Tab covers them.
-		HudElementRegistry.attachElementBefore(VanillaHudElements.PLAYER_LIST,
+		// The parchments of Living Seasons slide in at the sides after the hotbar is drawn: the counter goes under them.
+		HudElementRegistry.attachElementBefore(LivingSeasons.LOADED ? VanillaHudElements.HOTBAR : VanillaHudElements.PLAYER_LIST,
 				Identifier.fromNamespaceAndPath(MOD_ID, "mob_list"), UiCompat.hud(MobListHud::extract));
 		// Tracers and boxes go underneath the rest of the HUD (crosshair, hotbar, chat).
 		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "esp"), UiCompat.hud(MobEsp::extractHud));
