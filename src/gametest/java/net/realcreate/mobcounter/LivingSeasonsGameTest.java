@@ -107,8 +107,9 @@ public class LivingSeasonsGameTest implements FabricClientGameTest {
 			server.runCommand("kill @e[type=!player]");
 			context.waitTicks(30);
 
-			// They come only with an army or a flag, so no command can summon them.
-			for (String type : new String[]{"marauder", "ally"}) {
+			// Most of them come only with an army or a flag, so no command can summon them.
+			for (String type : new String[]{"marauder", "ally", "robber"}) {
+				if (BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.fromNamespaceAndPath("livingseasons", type)).isEmpty()) continue; // an older version
 				server.runOnServer(sv -> {
 					var p = sv.getPlayerList().getPlayers().getFirst();
 					var e = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("livingseasons", type)).create(p.level(), EntitySpawnReason.EVENT);

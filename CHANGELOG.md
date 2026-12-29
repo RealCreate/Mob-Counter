@@ -11,7 +11,7 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 ## Unreleased
 
 ### Fixed
-- **Living Seasons:** marauders and companions show their face in the counter instead of a plain square, and a tame elder dragon has the colour of a friendly mob.
+- **Living Seasons:** marauders, companions and robbers show their face in the counter instead of a plain square, and a tame elder dragon has the colour of a friendly mob.
 
 ## 1.17.0 – 24 December 2026
 
