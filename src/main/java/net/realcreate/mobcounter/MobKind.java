@@ -2,6 +2,8 @@ package net.realcreate.mobcounter;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
 
 /** Broad mob type. Each one has its own colour and ESP switch in the settings. */
 public enum MobKind {
@@ -40,6 +42,12 @@ public enum MobKind {
 			case AMBIENT -> AMBIENT;
 			default -> OTHER; // villagers, golems, etc.
 		};
+	}
+
+	/** Like {@link #of(EntityType)}, but an elder dragon that is somebody's friend is no enemy. */
+	public static MobKind of(Mob mob) {
+		if (LivingSeasons.isBoss(mob.getType()) && mob instanceof TamableAnimal dragon && dragon.isTame()) return PASSIVE;
+		return of(mob.getType());
 	}
 
 	public static MobKind byId(String id) {

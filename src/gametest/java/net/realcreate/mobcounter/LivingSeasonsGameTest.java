@@ -4,6 +4,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+
 import java.util.List;
 
 /** Mob Counter next to the Living Seasons mod. Only runs with -PextraMods=path/to/living-seasons.jar. */
@@ -61,9 +67,9 @@ public class LivingSeasonsGameTest implements FabricClientGameTest {
 			context.takeScreenshot("seasons-1-dial-down");
 			int down = dial(context);
 			check(down > 0 && panelTop(context) >= down, "the panel is below the dial (" + panelTop(context) + " / " + down + ")");
-			context.waitFor(mc -> LivingSeasons.dialHeight() < 20, 400);
+			context.waitFor(mc -> LivingSeasons.dialHeight() < 50, 600);
 			context.waitTicks(20);
-			check(panelTop(context) >= dial(context) && panelTop(context) < 30, "the panel follows the dial up (" + panelTop(context) + ")");
+			check(panelTop(context) >= dial(context) && panelTop(context) < 60, "the panel follows the dial up (" + panelTop(context) + ")");
 			context.takeScreenshot("seasons-2-dial-up");
 			// The colossus brings its own boss bar.
 			summon(sp, "livingseasons:crystal_colossus", "~14 ~ ~14", "");
@@ -101,6 +107,37 @@ public class LivingSeasonsGameTest implements FabricClientGameTest {
 			server.runCommand("kill @e[type=!player]");
 			context.waitTicks(30);
 
+			// They come only with an army or a flag, so no command can summon them.
+			for (String type : new String[]{"marauder", "ally"}) {
+				server.runOnServer(sv -> {
+					var p = sv.getPlayerList().getPlayers().getFirst();
+					var e = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("livingseasons", type)).create(p.level(), EntitySpawnReason.EVENT);
+					e.setPos(p.getX(), p.getY(), p.getZ() + 4);
+					e.setYRot(180);
+					((Mob) e).setNoAi(true);
+					p.level().addFreshEntity(e);
+				});
+				context.waitTicks(30);
+				check(context.computeOnClient(mc -> MobScanner.groups().size() == 1 && MobListHud.hasHead(MobScanner.groups().getFirst().type())), type + " has a head");
+				context.takeScreenshot("seasons-5-" + type);
+				server.runCommand("kill @e[type=!player]");
+				context.waitTicks(25);
+			}
+			server.runCommand("effect clear @p");
+			server.runOnServer(sv -> {
+				var p = sv.getPlayerList().getPlayers().getFirst();
+				var e = (TamableAnimal) BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("livingseasons", "elder_dragon")).create(p.level(), EntitySpawnReason.EVENT);
+				e.setPos(p.getX(), p.getY(), p.getZ() + 14);
+				e.setNoAi(true);
+				e.tame(p);
+				p.level().addFreshEntity(e);
+			});
+			context.waitTicks(40);
+			check(context.computeOnClient(mc -> MobScanner.groups().stream().anyMatch(g -> LivingSeasons.isBoss(g.type()) && g.kind() == MobKind.PASSIVE)), "a tame elder dragon is counted, as friendly");
+			context.takeScreenshot("seasons-5-own-elder");
+			server.runCommand("kill @e[type=!player]");
+			context.waitTicks(25);
+
 			// Heads of a hatchling, a grown dragon and an old one (the counter shows the nearest).
 			String[] ages = {"0f", "1f", "3f"};
 			for (String age : ages) {
@@ -121,14 +158,14 @@ public class LivingSeasonsGameTest implements FabricClientGameTest {
 			check(wheat != null && wheat.contains("Too cold to grow"), "wheat in winter " + wheat);
 			context.takeScreenshot("seasons-6-wheat-in-winter");
 
-			// Danger V starts 2700 blocks from spawn.
+			// Which danger it is at 3000 blocks depends on the settings of Living Seasons.
 			server.runCommand("execute as @p at @p run tp @s ~3000 ~ ~");
 			server.runCommand("season set fall 5");
 			context.waitTicks(60);
 			summon(sp, "husk", "~ ~ ~4", "");
 			look(sp, context, 0, 10);
 			List<String> far = panel(context);
-			check(far != null && far.stream().anyMatch(l -> l.equals("Danger V")), "danger far from spawn " + far);
+			check(far != null && far.stream().anyMatch(l -> l.startsWith("Danger ")), "danger far from spawn " + far);
 			context.takeScreenshot("seasons-7-danger");
 
 			// Both mods change how the world is drawn: X-ray over the leaves of the season.

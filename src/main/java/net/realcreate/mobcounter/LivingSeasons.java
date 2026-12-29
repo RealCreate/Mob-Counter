@@ -43,8 +43,8 @@ final class LivingSeasons {
 	/** Half the width of the season dial at its largest. */
 	private static final int DIAL_HALF = 108;
 	private static final int GAP = 3;
-	/** Mobs of Living Seasons without a spawn egg, whose own head is the icon. */
-	private static final Set<String> HEADS = Set.of("dragon", "elder_dragon", "guard");
+	/** Mobs of Living Seasons whose own head is the icon: those without a spawn egg, and the dragons, which come in many looks. */
+	private static final Set<String> HEADS = Set.of("dragon", "elder_dragon", "guard", "ally", "marauder");
 	/** Mobs that are as strong everywhere. */
 	private static final TagKey<EntityType<?>> KEEPS_STRENGTH =
 			TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(ID, "keeps_own_strength"));
