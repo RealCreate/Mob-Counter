@@ -373,7 +373,7 @@ public final class MobListHud {
 			}
 			Optional<ItemStack> egg = Ui.spawnEgg(mob.getType());
 			if (egg != null && egg.isPresent()) drawItemIcon(graphics, egg.get(), x, y, size);
-			else graphics.fill(x + 2, y + 2, x + size - 2, y + size - 2, MobCounterConfig.get().color(MobKind.of(mob.getType())));
+			else graphics.fill(x + 2, y + 2, x + size - 2, y + size - 2, MobCounterConfig.get().color(MobKind.of(mob)));
 		}
 	}
 

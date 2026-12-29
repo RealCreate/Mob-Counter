@@ -147,7 +147,7 @@ final class MobScanner {
 		counts.forEach((key, count) -> {
 			EntityType<?> type = key.type();
 			Component name = key.baby() ? Component.translatable("mobcounter.hud.baby", type.getDescription()) : type.getDescription();
-			newGroups.add(new Group(type, name, MobKind.of(type), count, nearest.get(key), key.baby()));
+			newGroups.add(new Group(type, name, MobKind.of(nearest.get(key)), count, nearest.get(key), key.baby()));
 		});
 		// Hostile mobs first (so they are never pushed into "+N more types"), then the most common type
 		// (adults and babies together), then A-Z; a type's baby line comes right after its adult line.
