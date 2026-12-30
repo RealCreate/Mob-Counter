@@ -83,6 +83,7 @@ Mob Counter also does the jobs of several small mods, each with its own switch, 
 | **Freecam** | Utilities | Set a key: the camera leaves your body and flies through walls while your player stays still. Walk keys to move, Jump up, Sneak down, Sprint faster; fly speed 0.25×–5×. Switches off when you die, leave, or (optionally) take damage. | Freecam |
 | **Autofish** | Utilities | Holding a fishing rod, it reels in by itself when a fish bites and (optionally) throws again. **Save the rod** stops before the rod breaks, and **Use the next rod** switches to another fishing rod in your hotbar. Optional key. | XPlus Autofish |
 | **Auto brew** | Utilities | Right-click a brewing stand with an ingredient, blaze powder or a bottle in your hand: one goes into the right free slot and the stand closes again. If it doesn't fit, or your hand is empty, the stand stays open. A stand without fuel gets blaze powder as fuel first. Also puts in the extra ingredients of servers with the **mcMMO** plugin (can be switched off). Optional key. | AutoBrewer |
+| **Brewing run** | Utilities | Your player walks past your brewing stands and makes potions by itself, with the ingredients in your inventory. See [Brewing run](#brewing-run). | |
 | **Quickcraft** | Inventory | Hold **Ctrl** and click a recipe in the recipe book: it's crafted straight into your inventory. **Ctrl + Shift**: a full stack. Add **Alt** (or have a full inventory) to drop the result instead. | Quickcraft |
 | **Shulker box preview** | Inventory | Shulker box tooltips show the contents as a 9×3 grid of items, in the box's colour. | Shulker Box Tooltip |
 | **Macro keys** | Utilities → Macro texts, and Hotkeys | 10 keys that each send a chat message or a command (`/home`). Several in one macro: separate them with `;;`, e.g. `/spawn;;/time set day`. Keys can be combinations like the other keys. The button at the top switches between macros for **all worlds** and macros for **only this world or server** (each server behind a proxy counts separately); a macro set for this world wins there, and one left empty uses the all-worlds text. | Macro Keybinds |
@@ -96,6 +97,21 @@ Mob Counter also does the jobs of several small mods, each with its own switch, 
 | **Crafting help** | Inventory | **Saved recipes**: a panel of 18 next to a crafting table. Click an empty place to save the recipe in the grid; click a recipe to fill the grid, with Shift to fill it up, with Ctrl to craft as many as possible (Alt too: throw them). **Continuous crafting** (button next to the sort buttons) fills the grid again when it runs out. Shift + wheel over the result fills the grid or takes the result. | Item Scroller, Inventory Profiles Next |
 | **Quick trading** | Inventory | **Shift + click** a villager's trade to do it as often as possible. Mark trades as **favourites** and do all of them with one button. Shift + wheel over the result puts the price in or takes the result. | Item Scroller, Inventory Profiles Next |
 | **Autoclicker** | Utilities | Clicks **attack**, **use** and **jump** for you, each held down or clicked every 1-40 ticks (shown as clicks per second). Attack can also click exactly **when your weapon is fully charged**. Options: only when aiming at a mob, never hit players, pets, villagers, named mobs, your iron golems or item frames, not while blocking with a shield, stop before your tool breaks, stop at low health, keep going in menus and when you tab out (AFK farms; in singleplayer open the world to LAN, as the pause menu pauses the game), and a small on-screen line in the corner you pick. One key starts and stops it; it is always off after joining. | Auto Clicker |
+
+## Brewing run
+
+For a brewing room where one lever moves all the bottles: flick it once and the finished potions drop out of the stands, flick it again and the stands get new bottles.
+
+1. Open **Utilities → Brewing run** (or set a key for it) and press **Choose lever and stands**. Right-click the lever and every brewing stand, in the order to visit them; right-click one again to take it out. Press Esc when done. This is saved for each world and dimension.
+2. Click a potion. The game's potions can be made longer or stronger, and splash or lingering, with the two buttons above the list. **+ New potion** makes your own: give it a name and click the ingredients in the order they go in, such as the custom potions of a server with mcMMO. **Copy** starts one from a potion of the game.
+3. Have the ingredients in your inventory (and blaze powder for stands without fuel) and press **Start**, or use the start/stop key.
+
+Your player turns and walks to each stand, puts one of the ingredient in, and goes on to the next; when the brewing is done, the next ingredient follows. After the last one it flicks the lever, waits until the bottles are out of all stands, flicks it again, waits for the new bottles, and starts over. It goes on until there isn't enough of an ingredient for another round, or for the number of **rounds** you set.
+
+- A walk key, Esc at a stand or the start/stop key stops it, and so does getting hurt. Start again and it goes on where it was. Any other menu only pauses it. When you tab out, Minecraft opens the pause menu, which pauses it too (F3 + P switches that off).
+- It walks on level ground, up one block and down up to three. It can't open doors or climb ladders.
+- Your inventory is sorted first (can be switched off), and nothing is taken from locked slots.
+- Some servers don't allow mods that play for you. Check the rules of yours.
 
 ## Mob ESP
 

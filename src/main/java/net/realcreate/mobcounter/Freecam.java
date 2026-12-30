@@ -31,6 +31,7 @@ public final class Freecam {
 	}
 
 	static void toggle(Minecraft client) {
+		BrewRun.stop(client); // it has its own input in the player, like freecam
 		if (active) {
 			stop(client);
 		} else if (client.player != null && client.level != null) {

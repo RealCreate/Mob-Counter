@@ -60,7 +60,8 @@ public final class MobCounterConfig {
 	/** Settings that are not part of a profile (they belong to the config file as a whole). */
 	private static final Set<String> NOT_IN_PROFILE = Set.of("configVersion", "profiles", "activeProfile", "welcomeShown",
 			"otherPanelChecked", "toggleKeyChecked", "settingsTheme", "keyCombos", "macros", "worldMacros", "xraySeeds",
-			"inventoryLayout", "gearSets", "gearSet", "lockedSlots", "craftRecipes", "favouriteTrades");
+			"inventoryLayout", "gearSets", "gearSet", "lockedSlots", "craftRecipes", "favouriteTrades",
+			"brewSetups", "brewPotions");
 	public static final int[] XRAY_BOX_RANGES = {16, 24, 32, 48, 64};
 	/** Uses left at which auto refill swaps a tool for a fresh one (0 = only when it breaks). */
 	public static final int[] REFILL_USES = {0, 5, 10, 25, 50, 100};
@@ -198,6 +199,30 @@ public final class MobCounterConfig {
 	public boolean autofishMultiRod = true;
 	/** Opening a brewing stand puts one of the held item in and closes it; also for ingredients only mcMMO servers take. */
 	public boolean autoBrew = false, autoBrewMcmmo = true;
+	/** The lever and stands of a brewing run, by world and dimension (see {@link BrewRun}). Not part of profiles. */
+	public Map<String, BrewSetup> brewSetups = new LinkedHashMap<>();
+	/** Potions you put together yourself. Not part of profiles. */
+	public List<BrewPotion> brewPotions = new ArrayList<>();
+	/** The potion a brewing run makes: an id like "swiftness", or "own:" and the name of one of {@link #brewPotions}. */
+	public String brewSelected = "swiftness";
+	/** For the game's own potions: 0 nothing, 1 longer, 2 stronger; 0 to drink, 1 splash, 2 lingering. */
+	public int brewExtra = 0, brewThrown = 0;
+	/** Sort the inventory before a brewing run; how many rounds (0 = until an ingredient runs out). */
+	public boolean brewSort = true;
+	public int brewRounds = 0;
+
+	/** Block positions as numbers ({@link net.minecraft.core.BlockPos#asLong}); stands in the order to visit them. */
+	public static class BrewSetup {
+		public Long lever = null;
+		public List<Long> stands = new ArrayList<>();
+	}
+
+	/** One of your own potions: its name, and the ids of the ingredients in order. */
+	public static class BrewPotion {
+		public String name = "";
+		public List<String> steps = new ArrayList<>();
+	}
+
 	/** Autoclicker: which parts click (the key starts/stops it; it is never on after joining). */
 	public boolean autoclickAttack = true, autoclickUse = false, autoclickJump = false;
 	/** {@link AutoClicker#SPAM}, {@link AutoClicker#CHARGED} or {@link AutoClicker#HOLD}. */
@@ -540,6 +565,18 @@ public final class MobCounterConfig {
 		if (craftRecipes == null) craftRecipes = new ArrayList<>();
 		craftRecipes.replaceAll(r -> r != null && r.size() == 10 && !r.contains(null) ? r : new ArrayList<>());
 		if (favouriteTrades == null) favouriteTrades = new LinkedHashSet<>();
+		if (brewSetups == null) brewSetups = new LinkedHashMap<>();
+		brewSetups.entrySet().removeIf(s -> s.getKey() == null || s.getValue() == null);
+		for (BrewSetup s : brewSetups.values()) {
+			if (s.stands == null) s.stands = new ArrayList<>();
+			s.stands.removeIf(java.util.Objects::isNull);
+		}
+		if (brewPotions == null) brewPotions = new ArrayList<>();
+		brewPotions.removeIf(p -> p == null || p.name == null || p.name.isBlank() || p.steps == null || p.steps.contains(null));
+		if (brewSelected == null) brewSelected = "swiftness";
+		brewExtra = Math.clamp(brewExtra, 0, 2);
+		brewThrown = Math.clamp(brewThrown, 0, 2);
+		brewRounds = Math.clamp(brewRounds, 0, 100);
 		if (macros == null) macros = new ArrayList<>();
 		macros.replaceAll(m -> m == null ? "" : m);
 		while (macros.size() < Macros.COUNT) macros.add("");

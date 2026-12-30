@@ -45,6 +45,8 @@ public class MobCounterClient implements ClientModInitializer {
 	static KeyMapping autofishKey;
 	static KeyMapping autoclickKey;
 	static KeyMapping autobrewKey;
+	static KeyMapping brewRunKey;
+	static KeyMapping brewScreenKey;
 	static KeyMapping sortKey;
 	static KeyMapping layoutKey;
 	static KeyMapping sortColumnsKey;
@@ -82,6 +84,8 @@ public class MobCounterClient implements ClientModInitializer {
 		autofishKey = register("key.mobcounter.autofish", category);
 		autoclickKey = register("key.mobcounter.autoclick", category);
 		autobrewKey = register("key.mobcounter.autobrew", category);
+		brewRunKey = register("key.mobcounter.brew_run", category);
+		brewScreenKey = register("key.mobcounter.brew_screen", category);
 		sortKey = register("key.mobcounter.sort", category);
 		layoutKey = register("key.mobcounter.layout", category);
 		sortColumnsKey = register("key.mobcounter.sort_columns", category);
@@ -118,6 +122,9 @@ public class MobCounterClient implements ClientModInitializer {
 		ClientTooltipComponentCallback.EVENT.register(data ->
 				data instanceof ShulkerPreview.Data d ? new ShulkerPreview.Grid(d) : null);
 
+		// Choosing the lever and stands of a brewing run (first, so nothing else sees that click).
+		UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+				level.isClientSide() ? BrewRun.onUseBlock(hit.getBlockPos()) : InteractionResult.PASS);
 		// Chest tracker: notice which block was right-clicked, then watch the container screen that opens.
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			if (level.isClientSide()) ChestTracker.onUseBlock(hit.getBlockPos());
@@ -137,6 +144,7 @@ public class MobCounterClient implements ClientModInitializer {
 			ChestTracker.onDisconnect();
 			ChestHighlights.clear();
 			Marker.clear();
+			BrewRun.stop(client);
 			Freecam.stop(client);
 			AutoClicker.stop(client);
 			Xray.clear();
@@ -230,6 +238,7 @@ public class MobCounterClient implements ClientModInitializer {
 		List<KeyMapping> keys = new java.util.ArrayList<>(List.of(toggleKey, settingsKey, espKey, entitiesKey, infoKey, spawnKey,
 				lagKey, profileKey, chestKey, fullbrightKey, xrayKey, freecamKey, autofishKey, autoclickKey, autobrewKey, sortKey, layoutKey));
 		keys.addAll(List.of(sortColumnsKey, sortRowsKey, moveMatchingKey, moveAllKey, throwKey, lockKey, craftAllKey, moverKey, nextGearKey));
+		keys.addAll(List.of(brewRunKey, brewScreenKey));
 		keys.addAll(List.of(GEAR_KEYS));
 		keys.addAll(List.of(Macros.KEYS));
 		return keys;
@@ -315,6 +324,12 @@ public class MobCounterClient implements ClientModInitializer {
 			MobCounterConfig.save();
 			overlay(client, cfg.autoBrew ? "mobcounter.msg.autobrew_on" : "mobcounter.msg.autobrew_off");
 		}
+		while (KeyCombos.consume(brewRunKey)) {
+			if (GameCompat.screen() == null || BrewRun.running()) BrewRun.toggle(client);
+		}
+		while (KeyCombos.consume(brewScreenKey)) {
+			if (client.level != null) GameCompat.setScreen(new BrewScreen(null));
+		}
 		// In an inventory these are handled by the screen (InventoryTools.onKey); here: no screen open.
 		while (KeyCombos.consume(sortKey)) {
 			if (GameCompat.screen() == null) InventoryTools.sortOwnInventory(client);
@@ -355,6 +370,7 @@ public class MobCounterClient implements ClientModInitializer {
 		Freecam.tick(client);
 		AutoFish.tick(client);
 		AutoClicker.tick(client);
+		BrewRun.tick(client);
 		AutoBrew.tick(client);
 		QuickCraft.tick(client);
 		CraftHelper.tick(client);
