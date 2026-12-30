@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.18.0 – 30 December 2026
+
 ### Added
 - **Brewing run** (Utilities): your player walks past your brewing stands and makes potions by itself. Choose the lever and the stands once by right-clicking them, pick a potion and press Start. Each stand gets one of each ingredient; then the lever is flicked to drop the finished potions, and once more for new bottles, and it starts over until an ingredient runs out. It stops as soon as you press a walk key or get hurt, and can go on where it was.
 - **Your own potions** for the brewing run: **+ New potion** puts one together step by step from any items, for servers with custom potions such as with mcMMO.
