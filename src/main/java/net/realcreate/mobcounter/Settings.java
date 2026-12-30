@@ -256,6 +256,13 @@ final class Settings {
 		add(toggle(UTILITIES, "auto_brew_mcmmo", c -> c.autoBrewMcmmo, (c, v) -> c.autoBrewMcmmo = v)
 				.when(c -> c.autoBrew && !AutoBrew.otherModInstalled()));
 
+		add(action(UTILITIES, "brew_run", text("mobcounter.config.open"), s -> GameCompat.setScreen(new BrewScreen(s))).key(MobCounterClient.brewScreenKey)
+				.when(c -> Minecraft.getInstance().level != null && !AutoBrew.otherModInstalled()));
+		add(hotkey(UTILITIES, "brew_start", MobCounterClient.brewRunKey));
+		add(number(UTILITIES, "brew_rounds", range(0, 100, 1), c -> c.brewRounds, (c, v) -> c.brewRounds = v,
+				v -> v == 0 ? Component.translatable("mobcounter.brew.rounds_all") : Component.literal(String.valueOf(v))));
+		add(toggle(UTILITIES, "brew_sort", c -> c.brewSort, (c, v) -> c.brewSort = v).when(c -> !InventoryTools.otherModInstalled()));
+
 		int[] delays = range(AutoClicker.MIN_DELAY, AutoClicker.MAX_DELAY, 1);
 		IntFunction<Component> how = v -> Component.translatable(v == 1 ? "mobcounter.autoclick.hold" : "mobcounter.autoclick.click");
 		add(hotkey(UTILITIES, "autoclick", MobCounterClient.autoclickKey));

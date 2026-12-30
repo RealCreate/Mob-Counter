@@ -61,13 +61,17 @@ final class AutoBrew {
 		return OTHER_MOD;
 	}
 
+	static Set<Item> mcmmoIngredients() {
+		return MCMMO_INGREDIENTS;
+	}
+
 	static void tick(Minecraft client) {
 		Screen screen = GameCompat.screen();
 		LocalPlayer player = client.player;
 		if (screen != lastScreen) {
 			lastScreen = screen;
 			stand = null;
-			if (MobCounterConfig.get().autoBrew && !OTHER_MOD && player != null && !player.isSpectator()
+			if (MobCounterConfig.get().autoBrew && !OTHER_MOD && !BrewRun.running() && player != null && !player.isSpectator()
 					&& screen instanceof BrewingStandScreen opened && !player.getMainHandItem().isEmpty()) {
 				stand = opened;
 				item = player.getMainHandItem().getItem();
@@ -107,10 +111,7 @@ final class AutoBrew {
 		if (source == null || target < 0) return false;
 
 		boolean vanilla = menu.getSlot(target).mayPlace(held);
-		// Pick the stack up, right-click to drop one, put the rest back.
-		client.gameMode.handleContainerInput(menu.containerId, source.index, 0, ContainerInput.PICKUP, player);
-		client.gameMode.handleContainerInput(menu.containerId, target, 1, ContainerInput.PICKUP, player);
-		client.gameMode.handleContainerInput(menu.containerId, source.index, 0, ContainerInput.PICKUP, player);
+		putOne(client, player, menu, source, target);
 		if (vanilla) {
 			close();
 		} else {
@@ -129,6 +130,13 @@ final class AutoBrew {
 		}
 		boolean mcmmo = MobCounterConfig.get().autoBrewMcmmo && MCMMO_INGREDIENTS.contains(held.getItem());
 		return mcmmo && !menu.getSlot(INGREDIENT).hasItem() ? INGREDIENT : -1;
+	}
+
+	/** Puts one item from {@code source} in slot {@code target} of the stand: pick the stack up, right-click to drop one, put the rest back. */
+	static void putOne(Minecraft client, LocalPlayer player, BrewingStandMenu menu, Slot source, int target) {
+		client.gameMode.handleContainerInput(menu.containerId, source.index, 0, ContainerInput.PICKUP, player);
+		client.gameMode.handleContainerInput(menu.containerId, target, 1, ContainerInput.PICKUP, player);
+		client.gameMode.handleContainerInput(menu.containerId, source.index, 0, ContainerInput.PICKUP, player);
 	}
 
 	/** Closes the stand the way Esc does, which also tells the server. */

@@ -2,9 +2,11 @@ package net.realcreate.mobcounter;
 
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.gizmos.TextGizmo;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -24,12 +26,13 @@ final class WorldOverlay {
 	static void onEndExtraction(LevelExtractionContext context) {
 		Minecraft client = Minecraft.getInstance();
 		if (client.player == null) return;
+		BrewRun.frame(client);
 		boolean spots = MobCounterConfig.get().spawnSpots && !SpawnSpots.spots().isEmpty();
 		Marker.Target marker = Marker.get();
 		var chests = ChestHighlights.entries();
 		var xray = Xray.found();
 		var seedOres = SeedOres.found();
-		if (!spots && marker == null && chests.isEmpty() && xray.isEmpty() && seedOres.isEmpty()) return;
+		if (!spots && marker == null && chests.isEmpty() && xray.isEmpty() && seedOres.isEmpty() && !BrewRun.picking()) return;
 
 		try (var ignored = GameCompat.gizmos()) {
 			if (spots) {
@@ -41,6 +44,7 @@ final class WorldOverlay {
 							s.always() ? always : night);
 				}
 			}
+			if (BrewRun.picking()) brewSetup(client);
 			xrayBoxes(xray);
 			xrayBoxes(seedOres);
 			if (!chests.isEmpty()) {
@@ -69,6 +73,21 @@ final class WorldOverlay {
 						TextGizmo.Style.forColorAndCentered(line).withScale(scale)).setAlwaysOnTop();
 			}
 		}
+	}
+
+	/** While choosing the lever and stands of a brewing run: a box around each, and the stands' order. */
+	private static void brewSetup(Minecraft client) {
+		MobCounterConfig.BrewSetup setup = BrewRun.setup(client);
+		if (setup.lever != null) brewBox(BlockPos.of(setup.lever), 0xFFFFAA00, Component.translatable("mobcounter.brew.lever").getString());
+		for (int i = 0; i < setup.stands.size(); i++) brewBox(BlockPos.of(setup.stands.get(i)), 0xFF55FF55, String.valueOf(i + 1));
+	}
+
+	private static void brewBox(BlockPos pos, int colour, String label) {
+		Gizmos.cuboid(new AABB(pos).inflate(0.02), GizmoStyle.strokeAndFill(colour, 2.0f, Ui.withAlpha(colour, 0x30))).setAlwaysOnTop();
+		Vec3 above = new Vec3(pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5);
+		// Readable from across the room too.
+		float scale = (float) Math.max(1, Math.sqrt(Minecraft.getInstance().player.distanceToSqr(above)) / 5.0) * TextGizmo.Style.DEFAULT_SCALE;
+		Gizmos.billboardText(label, above, TextGizmo.Style.forColorAndCentered(colour).withScale(scale)).setAlwaysOnTop();
 	}
 
 	/** X-ray boxes: an outline in each block's colour, through walls. */
