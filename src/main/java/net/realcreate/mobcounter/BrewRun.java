@@ -567,7 +567,7 @@ public final class BrewRun {
 		aligned = lookAt(player, p) ? aligned + 1 : 0;
 		// The server has to know where you look first, so wait a moment after turning.
 		if (aligned < 3) return;
-		Vec3 far = eyes.add(player.calculateViewVector(player.getXRot(), player.getYRot()).scale(player.blockInteractionRange()));
+		Vec3 far = eyes.add(player.getLookAngle().scale(player.blockInteractionRange()));
 		BlockHitResult hit = WalkPath.clip(mc.level, player, eyes, far);
 		if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(target)) return;
 		aligned = 0;
