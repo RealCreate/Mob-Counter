@@ -495,7 +495,7 @@ public class MobCounterEdgeCaseGameTest implements FabricClientGameTest {
 				check(net.minecraft.locale.Language.getInstance().has("mobcounter.tab." + t.name().toLowerCase(java.util.Locale.ROOT)), "tab " + t + " has a name");
 			}
 			check(Setting.parse("52", Setting.range(50, 150, 5)) == 50, "a typed number goes to the nearest step");
-			check(Setting.parse("200", Setting.range(50, 150, 5)) == null && Setting.parse("x", Setting.range(50, 150, 5)) == null, "a number out of range isn't used");
+			check(Setting.parse("200", Setting.range(50, 150, 5)) == 150 && Setting.parse("x", Setting.range(50, 150, 5)) == null, "a number out of range goes to the nearest one, a letter isn't used");
 			MobCounterConfig.get().clearWater = false;
 		});
 		context.setScreen(() -> new ConfigScreen(null, ConfigScreen.Tab.ALL));
