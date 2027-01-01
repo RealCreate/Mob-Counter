@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.18.2 – 1 January 2027
+
 ### Changed
 - **Quickcraft** now works exactly like the original mod, step by step:
   - With a full inventory it drops the stack in your hand and keeps crafting, throwing out what you made when it doesn't fit. Before, **Ctrl + Shift** with a full inventory stopped halfway and left the rest in the grid.
