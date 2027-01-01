@@ -19,14 +19,17 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.BrewingStandMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -513,7 +516,7 @@ public class PlayGameTest implements FabricClientGameTest {
 	private InteractionResult openMcmmo(Player player, BlockPos pos) {
 		if (!mcmmo || !(player instanceof ServerPlayer server)
 				|| !(server.level().getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.BrewingStandBlockEntity stand)) return InteractionResult.PASS;
-		player.openMenu(new SimpleMenuProvider((id, inv, p) -> new BrewingStandMenu(id, inv, stand, new net.minecraft.world.inventory.SimpleContainerData(2)) {
+		player.openMenu(new SimpleMenuProvider((id, inv, p) -> new BrewingStandMenu(id, inv, stand, brewingData(inv, stand)) {
 			@Override
 			public void clicked(int slot, int button, ContainerInput input, Player who) {
 				if (slot != 3 || button != 1 || input != ContainerInput.PICKUP || getCarried().isEmpty()) {
@@ -526,6 +529,16 @@ public class PlayGameTest implements FabricClientGameTest {
 			}
 		}, Component.literal("Brewing Stand")));
 		return InteractionResult.SUCCESS;
+	}
+
+	/** A brewing stand has 2 numbers up to 26.3, and 4 since 26.4. */
+	private static ContainerData brewingData(Inventory inv, Container stand) {
+		try {
+			new BrewingStandMenu(0, inv, stand, new SimpleContainerData(2));
+			return new SimpleContainerData(2);
+		} catch (IllegalArgumentException e) {
+			return new SimpleContainerData(4);
+		}
 	}
 
 	private void brewingStand() {
