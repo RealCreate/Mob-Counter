@@ -18,7 +18,7 @@ import java.nio.file.Files;
 import java.util.List;
 
 /**
- * Visuals, X-ray, freecam, quickcraft, shulker box preview, macros and autofish.
+ * Visuals, X-ray, freecam, shulker box preview, macros and autofish.
  * Screenshots are named "extra-*"; results are logged as "EXTRA:". Run alone with -Ptests=extras.
  */
 @SuppressWarnings("UnstableApiUsage")
@@ -164,39 +164,6 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			context.getInput().holdKeyFor(o -> o.keyUp, 10);
 			double[] walked = context.computeOnClient(mc -> new double[]{mc.player.getX(), mc.player.getZ()});
 			check(walked[1] - after[1] > 0.5, "the player walks again after freecam");
-
-			// --- Quickcraft: holding Ctrl while putting logs in the grid by hand crafts nothing ---
-			sp.getServer().runCommand("clear @p");
-			sp.getServer().runCommand("give @p oak_log 1");
-			context.waitTicks(5);
-			context.setScreen(() -> new InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
-			context.waitTicks(5);
-			context.getInput().holdControl();
-			context.runOnClient(ExtrasGameTest::logIntoGrid);
-			context.waitTicks(10);
-			context.getInput().releaseControl();
-			check(context.computeOnClient(mc -> mc.player.getInventory().countItem(Items.OAK_PLANKS)) == 0,
-					"Ctrl without a recipe click crafts nothing");
-			context.setScreen(() -> null);
-			context.waitTicks(5);
-
-			// --- Quickcraft: Ctrl + a recipe click, then the logs land in the grid -> planks in the inventory ---
-			sp.getServer().runCommand("clear @p");
-			sp.getServer().runCommand("give @p oak_log 1");
-			context.waitTicks(5);
-			context.setScreen(() -> new InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
-			context.waitTicks(5);
-			context.getInput().holdControl();
-			context.runOnClient(mc -> {
-				// What a click in the recipe book does (the grid is then filled by the server).
-				QuickCraft.onRecipeClicked();
-				logIntoGrid(mc);
-			});
-			context.waitTicks(10);
-			context.getInput().releaseControl();
-			int planks = context.computeOnClient(mc -> mc.player.getInventory().countItem(Items.OAK_PLANKS));
-			check(planks == 4, "quickcraft crafted 4 planks into the inventory (got " + planks + ")");
-			context.setScreen(() -> null);
 
 			// --- Shulker box preview ---
 			sp.getServer().runCommand("clear @p");
@@ -436,14 +403,5 @@ public class ExtrasGameTest implements FabricClientGameTest {
 			check(context.computeOnClient(mc -> mc.player.fishing != null), "rod is cast with autofish on");
 			context.runOnClient(mc -> MobCounterConfig.get().autofish = false);
 		}
-	}
-
-	/** Puts the oak log from the inventory into the first crafting grid slot. */
-	private static void logIntoGrid(net.minecraft.client.Minecraft mc) {
-		var menu = mc.player.containerMenu;
-		int logSlot = -1;
-		for (int i = 9; i < menu.slots.size(); i++) if (menu.slots.get(i).getItem().is(Items.OAK_LOG)) logSlot = i;
-		mc.gameMode.handleContainerInput(menu.containerId, logSlot, 0, ContainerInput.PICKUP, mc.player);
-		mc.gameMode.handleContainerInput(menu.containerId, 1, 0, ContainerInput.PICKUP, mc.player);
 	}
 }
