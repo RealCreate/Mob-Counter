@@ -1,15 +1,21 @@
 package net.realcreate.mobcounter;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.levelgen.WorldOptions;
@@ -20,6 +26,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -31,13 +38,37 @@ import java.util.concurrent.Executors;
  *
  * <p>Predictions are made on a thread of their own, nearest chunk first. What the server does show is used to leave
  * out ores that are gone: a block that touches air is never hidden, so there the world is right.
+ *
+ * <p>Such a server can also fill the stone with fake ores (Paper's engine modes 2 and 3). So while this is on, the
+ * normal X-ray leaves out the ores that are closed in on all sides, unless the seed puts them there ({@link #maybeFake}).
  */
 final class SeedOres {
 	/** Whether a typed seed is the world's: servers up to 26.3 send a fingerprint of it. */
 	enum Match { RIGHT, WRONG, UNKNOWN }
 
+	/**
+	 * What Paper's anti-xray uses as fakes by default, in every dimension. It never fakes blocks with contents, such as
+	 * chests and spawners. Ancient debris and quartz are in the settings Paper recommends for the Nether.
+	 */
+	private static final Set<Block> FAKES = Set.of(
+			Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE, Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, Blocks.RAW_IRON_BLOCK,
+			Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE, Blocks.RAW_COPPER_BLOCK, Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE,
+			Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE,
+			Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE,
+			Blocks.NETHER_GOLD_ORE, Blocks.NETHER_QUARTZ_ORE, Blocks.ANCIENT_DEBRIS, Blocks.RAW_GOLD_BLOCK,
+			Blocks.OBSIDIAN, Blocks.MOSSY_COBBLESTONE, Blocks.CLAY);
+
 	/** The boxes are made again this often (half a second), as you move and blocks change. */
 	private static final int REFRESH_TICKS = 10;
+
+	/** A finished chunk: its ores as a list, and by position. */
+	private record Predicted(List<OrePredictor.Ore> ores, Long2ObjectMap<Block> byPos) {
+		static Predicted of(List<OrePredictor.Ore> ores) {
+			Long2ObjectMap<Block> byPos = new Long2ObjectOpenHashMap<>(ores.size());
+			for (OrePredictor.Ore ore : ores) byPos.put(BlockPos.asLong(ore.x(), ore.y(), ore.z()), ore.block());
+			return new Predicted(ores, byPos);
+		}
+	}
 
 	/** One world being predicted. Replaced as a whole when the seed or the world changes. */
 	private static final class Job {
@@ -46,7 +77,7 @@ final class SeedOres {
 		final OrePredictor.Dimension dimension;
 		final int minY, height;
 		/** The finished chunks, by position. */
-		final Map<Long, List<OrePredictor.Ore>> chunks = new ConcurrentHashMap<>();
+		final Map<Long, Predicted> chunks = new ConcurrentHashMap<>();
 		/** Only used on the prediction thread. */
 		@Nullable OrePredictor predictor;
 		volatile boolean busy, failed;
@@ -82,6 +113,40 @@ final class SeedOres {
 	static void clear() {
 		job = null;
 		found = List.of();
+	}
+
+	/** Whether ores are being worked out for this world, so that the server's own hidden ores can be left out. */
+	static boolean working() {
+		Job now = job;
+		return now != null && !now.failed;
+	}
+
+	/**
+	 * Whether the server may have made this block up: an ore that is closed in on every side. One that is open on a side
+	 * is always real. Also called from the chunk building threads.
+	 */
+	static boolean maybeFake(BlockGetter level, BlockPos pos, BlockState state) {
+		if (!FAKES.contains(state.getBlock())) return false;
+		BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
+		for (Direction side : Direction.values()) {
+			BlockState beside = level.getBlockState(next.setWithOffset(pos, side));
+			// Lava closes in too: Paper has a setting for that (lava-obscures).
+			if (!closes(beside) && !beside.getFluidState().is(FluidTags.LAVA)) return false;
+		}
+		return true;
+	}
+
+	/** Whether anti-xray counts this block as one you can't see past. */
+	private static boolean closes(BlockState state) {
+		return state.canOcclude() && state.isRedstoneConductor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+	}
+
+	/** Whether the seed puts this ore here. False as long as its chunk isn't worked out. */
+	static boolean predicted(BlockPos pos, Block block) {
+		Job now = job;
+		if (now == null) return false;
+		Predicted chunk = now.chunks.get(ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4));
+		return chunk != null && chunk.byPos.get(pos.asLong()) == block;
 	}
 
 	/** Makes the boxes again on the next tick (the block list or the range changed). */
@@ -191,7 +256,7 @@ final class SeedOres {
 		if (job != SeedOres.job) return; // another world or seed by now
 		try {
 			if (job.predictor == null) job.predictor = OrePredictors.create(job.seed, job.dimension, job.minY, job.height);
-			job.chunks.put(ChunkPos.pack(chunkX, chunkZ), job.predictor.ores(chunkX, chunkZ));
+			job.chunks.put(ChunkPos.pack(chunkX, chunkZ), Predicted.of(job.predictor.ores(chunkX, chunkZ)));
 		} catch (Exception | LinkageError e) {
 			// LinkageError: another mod or a small update changed the world generation.
 			MobCounterClient.LOGGER.error("Could not work out the ores of chunk {}, {}", chunkX, chunkZ, e);
@@ -209,9 +274,9 @@ final class SeedOres {
 		BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
 		for (int x = (center.getX() - range) >> 4; x <= (center.getX() + range) >> 4; x++) {
 			for (int z = (center.getZ() - range) >> 4; z <= (center.getZ() + range) >> 4; z++) {
-				List<OrePredictor.Ore> ores = job.chunks.get(ChunkPos.pack(x, z));
-				if (ores == null) continue;
-				for (OrePredictor.Ore ore : ores) {
+				Predicted chunk = job.chunks.get(ChunkPos.pack(x, z));
+				if (chunk == null) continue;
+				for (OrePredictor.Ore ore : chunk.ores) {
 					Integer colour = colours.get(ore.block());
 					if (colour == null || center.distSqr(pos.set(ore.x(), ore.y(), ore.z())) > (double) range * range) continue;
 					if (canBeThere(job.level, pos, next, ore.block(), normalBoxes)) boxes.add(new Xray.Found(ore.x(), ore.y(), ore.z(), colour));
@@ -232,7 +297,7 @@ final class SeedOres {
 			next.setWithOffset(pos, side);
 			if (!level.hasChunk(next.getX() >> 4, next.getZ() >> 4)) continue;
 			// Open on one side: servers don't hide those, so this really is another block.
-			if (!level.getBlockState(next).canOcclude()) return false;
+			if (!closes(level.getBlockState(next))) return false;
 		}
 		return true;
 	}

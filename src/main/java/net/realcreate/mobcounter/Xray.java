@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -109,6 +110,9 @@ public final class Xray {
 	/** Whether chunks are currently built with X-ray, so a change of the setting rebuilds them. */
 	private static boolean meshesHaveXray;
 
+	/** Whether chunks are currently built without the ores a server may have made up (see {@link SeedOres#maybeFake}). */
+	private static volatile boolean meshesHideFakes;
+
 	private static List<Found> found = List.of();
 	private static @Nullable BlockPos scanCenter;
 	private static int scanRange, scanChunkX;
@@ -185,8 +189,27 @@ public final class Xray {
 		return blocks.containsKey(state.getBlock());
 	}
 
+	/**
+	 * Whether X-ray leaves this listed block out because the server may have made it up. The chunks leave out every
+	 * closed in ore, also the ones the seed agrees with: those get a box. Safe to call from the chunk building threads.
+	 */
+	public static boolean hidesFake(BlockGetter level, BlockPos pos, BlockState state) {
+		return meshesHideFakes && SeedOres.maybeFake(level, pos, state);
+	}
+
+	/** Whether {@link #hidesFake} can leave blocks out, so blocks next to each other need the sides between them. */
+	public static boolean hidesFakes() {
+		return meshesHideFakes;
+	}
+
 	static void tick(Minecraft client) {
 		MobCounterConfig cfg = MobCounterConfig.get();
+		if (SeedOres.working() != meshesHideFakes) {
+			meshesHideFakes = !meshesHideFakes;
+			found = List.of();
+			scanCenter = null;
+			if (meshesHaveXray && client.level != null) GameCompat.rebuildChunks();
+		}
 		if (builtFrom != cfg.xrayBlocks) {
 			// Another list (e.g. a profile was loaded): X-ray chunks have to be built again with it.
 			listChanged();
@@ -226,6 +249,8 @@ public final class Xray {
 		int r = scanRange;
 		long r2 = (long) r * r;
 		Map<Block, Integer> wanted = blocks;
+		boolean checkFakes = meshesHideFakes;
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int chunkZ = (c.getZ() - r) >> 4; chunkZ <= (c.getZ() + r) >> 4; chunkZ++) {
 			if (!level.hasChunk(chunkX, chunkZ)) continue;
 			LevelChunk chunk = level.getChunk(chunkX, chunkZ);
@@ -246,11 +271,15 @@ public final class Xray {
 							int wx = (chunkX << 4) + x;
 							long dx = wx - c.getX();
 							if (dx * dx + dy * dy + dz * dz > r2) continue;
-							Block block = section.getBlockState(x, y, z).getBlock();
+							BlockState state = section.getBlockState(x, y, z);
+							Block block = state.getBlock();
 							// No boxes around lava/water: a lava lake would use up all the boxes and hide the ores.
 							if (block instanceof LiquidBlock) continue;
 							Integer colour = wanted.get(block);
-							if (colour != null) scanFound.add(new Found(wx, wy, wz, colour));
+							if (colour == null) continue;
+							// Made up by the server's anti-xray? Then the seed doesn't have it.
+							if (checkFakes && !SeedOres.predicted(pos.set(wx, wy, wz), block) && SeedOres.maybeFake(level, pos, state)) continue;
+							scanFound.add(new Found(wx, wy, wz, colour));
 						}
 					}
 				}

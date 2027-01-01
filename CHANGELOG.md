@@ -10,6 +10,9 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Fixed
+- **Ores from the seed (X-ray)** on servers that fill the stone with fake ores (Paper's anti-xray): with **X-ray** or **Boxes through walls** on as well, the fakes were drawn too and hid the real ones. Now, while the ores from the seed are on, ores that are closed in on all sides only get a box if the seed puts them there. Ores you can see into from a cave or tunnel always show.
+
 ## 1.18.4 – 1 January 2027
 
 ### Fixed
