@@ -10,6 +10,17 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.18.4 – 1 January 2027
+
+### Fixed
+- **Keys in an inventory** (sort, move, throw, lock a slot, craft all, gear sets, Item Scroller on/off) now also work when they are set to a mouse button or to a combination like Ctrl + S. Before, those did nothing while an inventory was open. Holding the lock key no longer locks and unlocks the slot over and over.
+- **Mouse Tweaks:** press on a stack and drag to collect the same items, as in the original mod. Collected items now stay on the mouse instead of being put down where you let go.
+- **Mouse wheel and Ctrl + drag at a brewing stand** on servers with mcMMO: no stack is left on the mouse that isn't really there, which blocked the next move.
+- **Autoclicker:** holding use or jump lets go when that is switched off while it runs, for example by changing to another profile.
+- **Keep locked slots empty:** on a slow server, items could be moved out of their locked slots right after joining or changing dimension.
+
+## 1.18.3 – 1 January 2027
+
 ### Fixed
 - **Changing a number again**, such as the autoclicker's ticks: clicking the box now selects the old number, so what you type replaces it. Before, it was typed behind the old one (12 behind a 4 made 412), which was too high and not used. The same for colour codes and the X-ray seed.
 - **Ores from the seed (X-ray)** on servers that fill the stone with fake ores (Paper's anti-xray): with **X-ray** or **Boxes through walls** on as well, the fakes were drawn too and hid the real ones. Now, while the ores from the seed are on, ores that are closed in on all sides only get a box if the seed puts them there. Ores you can see into from a cave or tunnel always show.

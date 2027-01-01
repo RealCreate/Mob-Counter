@@ -162,6 +162,11 @@ public final class SlotLocks {
 		}
 		Inventory inv = player.getInventory();
 		InventoryMenu menu = player.inventoryMenu;
+		// After joining, dying or changing dimension your inventory looks empty until the server has sent it.
+		if (menu.getStateId() == 0) {
+			emptyBefore.clear();
+			return;
+		}
 		boolean free = GameCompat.screen() == null && player.containerMenu == menu && menu.getCarried().isEmpty();
 		for (int i : MobCounterConfig.get().lockedSlots) {
 			if (inv.getItem(i).isEmpty()) {

@@ -132,6 +132,8 @@ public final class AutoClicker {
 		// In freecam (and in menus) vanilla's own click handling doesn't reach the player: we click ourselves.
 		boolean freecam = Freecam.active();
 		boolean ourselves = screen != null || freecam;
+		// Holding was switched off while running (another profile, or the settings): let go.
+		if (heldUse && (ourselves || !cfg.autoclickUse || !cfg.autoclickUseHold) || heldJump && !cfg.autoclickJump) release(client);
 		if (screen != null) {
 			// While any screen is open (pause menu when tabbed out, inventory, chat...) vanilla blocks attacking
 			// by setting its "miss" cooldown to 10000 every tick. Use our own cooldown instead.

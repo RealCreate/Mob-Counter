@@ -24,8 +24,8 @@ import java.util.List;
  * <ul>
  * <li><b>RMB Tweak:</b> holding items, hold right-click and move over slots: one item goes into each slot
  * at once (vanilla only spreads them when you let go).</li>
- * <li><b>LMB Tweak With Item:</b> holding items, hold left-click and move over slots with the same item:
- * they are picked up onto your stack. With Shift held, those slots are shift-clicked instead.</li>
+ * <li><b>LMB Tweak With Item:</b> hold left-click on a stack (or while holding items) and move over slots with the
+ * same item: they are picked up onto your stack. With Shift held, those slots are shift-clicked instead.</li>
  * <li><b>LMB Tweak Without Item:</b> with nothing held, hold Shift and left-click, and move over slots: each
  * one is shift-clicked (moved to the other inventory).</li>
  * <li><b>Wheel Tweak:</b> scroll over a stack to move items one at a time: down pushes them into the other
@@ -42,6 +42,8 @@ public final class MouseTweaks {
 	private static final boolean OTHER_MOD = FabricLoader.getInstance().isModLoaded("mousetweaks");
 
 	private static boolean rmbDrag, lmbItemDrag, lmbEmptyDrag, tookOver;
+	/** The drag started with items on the mouse: vanilla would put the collected stack down when you let go. */
+	private static boolean heldAtStart;
 	private static @Nullable Slot lastSlot;
 	private static double scrolled;
 
@@ -75,7 +77,7 @@ public final class MouseTweaks {
 
 	/** Mouse button pressed. True = handled here (vanilla doesn't see it). */
 	public static boolean onClick(AbstractContainerScreen<?> screen, double x, double y, int button) {
-		rmbDrag = lmbItemDrag = lmbEmptyDrag = tookOver = false;
+		rmbDrag = lmbItemDrag = lmbEmptyDrag = tookOver = heldAtStart = false;
 		lastSlot = null;
 		if (!works(screen)) return false;
 		MobCounterConfig cfg = MobCounterConfig.get();
@@ -89,10 +91,13 @@ public final class MouseTweaks {
 		}
 		if (button == 0 && slot != null) {
 			if (!carried.isEmpty() && cfg.mtLmbItem) {
-				lmbItemDrag = true;
+				lmbItemDrag = heldAtStart = true;
 				lastSlot = slot;
-			} else if (carried.isEmpty() && cfg.mtLmbEmpty && shift()) {
-				lmbEmptyDrag = true;
+			} else if (carried.isEmpty() && shift()) {
+				lmbEmptyDrag = cfg.mtLmbEmpty;
+				lastSlot = slot;
+			} else if (carried.isEmpty() && cfg.mtLmbItem) {
+				lmbItemDrag = true; // vanilla picks up the stack under the mouse now
 				lastSlot = slot;
 			}
 		}
@@ -140,7 +145,8 @@ public final class MouseTweaks {
 
 	/** Mouse button let go. True = handled here. */
 	public static boolean onRelease(AbstractContainerScreen<?> screen, int button) {
-		boolean mine = button == 1 && rmbDrag;
+		// Collected items stay on the mouse. (If the drag started by picking a stack up, vanilla does that by itself.)
+		boolean mine = button == 1 && rmbDrag || button == 0 && tookOver && heldAtStart;
 		if (button == 1) rmbDrag = false;
 		if (button == 0) lmbItemDrag = lmbEmptyDrag = tookOver = false;
 		if (!rmbDrag && !lmbItemDrag && !lmbEmptyDrag) lastSlot = null;
@@ -204,9 +210,11 @@ public final class MouseTweaks {
 			}
 		}
 		if (target == null) return false;
+		ItemStack moved = stack.copy();
 		click(screen, slot, 0, ContainerInput.PICKUP);   // take the stack
 		click(screen, target, 1, ContainerInput.PICKUP); // drop one
 		click(screen, slot, 0, ContainerInput.PICKUP);   // put the rest back
+		GhostCursor.onMovedOne(screen.getMenu(), moved);
 		return true;
 	}
 

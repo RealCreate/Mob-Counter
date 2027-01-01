@@ -4,6 +4,7 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
 import net.realcreate.mobcounter.CraftHelper;
+import net.realcreate.mobcounter.GhostCursor;
 import net.realcreate.mobcounter.SlotLocks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,6 +20,7 @@ public abstract class MultiPlayerGameModeMixin {
 	@Inject(method = "handleContainerInput", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$lockedSlot(int containerId, int slotId, int button, ContainerInput input, Player player, CallbackInfo ci) {
 		if (SlotLocks.blocks(containerId, slotId, input)) ci.cancel();
+		else GhostCursor.onClick();
 	}
 
 	/** Continuous crafting: notices when the crafting result is taken. */
