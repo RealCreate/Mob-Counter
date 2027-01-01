@@ -273,7 +273,7 @@ public final class CraftHelper {
 
 	/** A slot was clicked (by you or by the mod), from {@code MultiPlayerGameModeMixin}. */
 	public static void onSlotClicked(int containerId, int slotId, ContainerInput input) {
-		if (busy || lastMenu == null || lastMenu.containerId != containerId || slotId < 0 || slotId >= lastMenu.slots.size()) return;
+		if (busy || QuickCraft.crafting() || lastMenu == null || lastMenu.containerId != containerId || slotId < 0 || slotId >= lastMenu.slots.size()) return;
 		Slot slot = lastMenu.slots.get(slotId);
 		if (slot instanceof ResultSlot) {
 			if (input == ContainerInput.QUICK_CRAFT || input == ContainerInput.PICKUP_ALL) return;

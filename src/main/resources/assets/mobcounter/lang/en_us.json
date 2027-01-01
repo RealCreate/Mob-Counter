@@ -597,7 +597,7 @@
 	"mobcounter.set.xray_box_range": "X-ray: box range",
 	"mobcounter.set.xray_box_range.tip": "How far around you to look for the blocks. Further = more boxes and a bit slower",
 	"mobcounter.set.quickcraft": "Quickcraft",
-	"mobcounter.set.quickcraft.tip": "Hold Ctrl and click a recipe in the recipe book: it's crafted straight into your inventory.\nCtrl + Shift: a full stack. Add Alt to drop the result instead",
+	"mobcounter.set.quickcraft.tip": "Hold Ctrl and click a recipe in the recipe book: it's crafted straight into your inventory.\nCtrl + Shift: a full stack. With a full inventory, or with Alt held too, the stack in your hand is dropped first. Off if the Quickcraft mod is installed",
 	"mobcounter.set.shulker_preview": "Shulker box preview",
 	"mobcounter.set.shulker_preview.tip": "Shulker box tooltips show their contents as a grid of items in the box's colour",
 	"mobcounter.set.mt_rmb": "RMB tweak",

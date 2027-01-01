@@ -158,7 +158,7 @@ final class Settings {
 	}
 
 	private static void inventory() {
-		add(toggle(INVENTORY, "quickcraft", c -> c.quickcraft, (c, v) -> c.quickcraft = v));
+		add(toggle(INVENTORY, "quickcraft", c -> c.quickcraft, (c, v) -> c.quickcraft = v).when(c -> !QuickCraft.otherModInstalled()));
 		add(toggle(INVENTORY, "shulker_preview", c -> c.shulkerPreview, (c, v) -> c.shulkerPreview = v));
 		// Greyed out when the mod they come from is installed: that one does it then.
 		add(toggle(INVENTORY, "mt_rmb", c -> c.mtRmb, (c, v) -> c.mtRmb = v).when(c -> !MouseTweaks.otherModInstalled()));
