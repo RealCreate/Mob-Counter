@@ -11,13 +11,17 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 ## Unreleased
 
 ### Fixed
-- **Changing a number again**, such as the autoclicker's ticks: clicking the box now selects the old number, so what you type replaces it. Before, it was typed behind the old one (12 behind a 4 made 412), which was too high and not used. The same for colour codes and the X-ray seed.
-- A number that is too low or too high now becomes the lowest or highest one that's possible, and a number box always shows the number in use when you leave it.
 - **Keys in an inventory** (sort, move, throw, lock a slot, craft all, gear sets, Item Scroller on/off) now also work when they are set to a mouse button or to a combination like Ctrl + S. Before, those did nothing while an inventory was open. Holding the lock key no longer locks and unlocks the slot over and over.
 - **Mouse Tweaks:** press on a stack and drag to collect the same items, as in the original mod. Collected items now stay on the mouse instead of being put down where you let go.
 - **Mouse wheel and Ctrl + drag at a brewing stand** on servers with mcMMO: no stack is left on the mouse that isn't really there, which blocked the next move.
 - **Autoclicker:** holding use or jump lets go when that is switched off while it runs, for example by changing to another profile.
 - **Keep locked slots empty:** on a slow server, items could be moved out of their locked slots right after joining or changing dimension.
+
+## 1.18.3 – 1 January 2027
+
+### Fixed
+- **Changing a number again**, such as the autoclicker's ticks: clicking the box now selects the old number, so what you type replaces it. Before, it was typed behind the old one (12 behind a 4 made 412), which was too high and not used. The same for colour codes and the X-ray seed.
+- A number that is too low or too high now becomes the lowest or highest one that's possible, and a number box always shows the number in use when you leave it.
 
 ## 1.18.2 – 1 January 2027
 
