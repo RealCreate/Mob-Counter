@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.18.1 – 1 January 2027
+
 ### Changed
 - **Brewing run** is much quicker: your player turns faster, clicks a stand as soon as it is in reach instead of stopping in front of it, and closes it right after putting the ingredient in, the way Auto brew does.
 
