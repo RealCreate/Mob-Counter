@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * All of Mob Counter's settings on one screen, laid out like Tweakeroo's: the title, a row of tabs (All first), a
@@ -113,10 +114,11 @@ public class ConfigScreen extends ModScreen {
 			return add(Button.builder(Component.empty(), b -> onPress.run()).bounds(x, y, w, h).build());
 		}
 
-		EditBox textBox(int x, int y, int w, int h, String value, int maxLength) {
-			EditBox box = new EditBox(font, x + 1, y + 1, w - 2, h - 2, setting.name());
+		/** {@code value} gives the value in use now. */
+		EditBox textBox(int x, int y, int w, int h, Supplier<String> value, int maxLength) {
+			EditBox box = new ValueBox(font, x + 1, y + 1, w - 2, h - 2, setting.name(), value);
 			box.setMaxLength(maxLength);
-			box.setValue(value);
+			box.setValue(value.get());
 			return add(box);
 		}
 

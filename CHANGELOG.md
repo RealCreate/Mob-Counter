@@ -10,6 +10,10 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Fixed
+- **Changing a number again**, such as the autoclicker's ticks: clicking the box now selects the old number, so what you type replaces it. Before, it was typed behind the old one (12 behind a 4 made 412), which was too high and not used. The same for colour codes and the X-ray seed.
+- A number that is too low or too high now becomes the lowest or highest one that's possible, and a number box always shows the number in use when you leave it.
+
 ## 1.18.2 – 1 January 2027
 
 ### Changed

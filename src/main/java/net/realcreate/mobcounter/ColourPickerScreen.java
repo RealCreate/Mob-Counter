@@ -112,7 +112,8 @@ public class ColourPickerScreen extends ModScreen {
 		previewY = rowY;
 		int labelX = rx + 34;
 		int boxX = labelX + this.font.width(Component.translatable("mobcounter.colour.hex")) + 4;
-		hexBox = new EditBox(this.font, boxX, rowY, rx + rw - boxX, 18, Component.translatable("mobcounter.colour.hex"));
+		hexBox = new ValueBox(this.font, boxX, rowY, rx + rw - boxX, 18, Component.translatable("mobcounter.colour.hex"),
+				() -> MobCounterConfig.formatArgb(argb));
 		hexBox.setMaxLength(9);
 		hexBox.setHint(Component.literal("#RRGGBBAA"));
 		hexBox.setValue(MobCounterConfig.formatArgb(argb));
