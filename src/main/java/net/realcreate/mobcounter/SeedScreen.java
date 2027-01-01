@@ -46,6 +46,7 @@ public class SeedScreen extends ModScreen {
 		remove.active = saved != null;
 		addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(x + w - bw, y + 42, bw, 20).build());
 		setInitialFocus(seed);
+		seed.setHighlightPos(0); // typing replaces the old seed
 	}
 
 	private void store(String text) {

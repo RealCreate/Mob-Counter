@@ -26,7 +26,7 @@ One screen with a row of tabs (**All**, General, Mobs, ESP, Chests, Info Panel, 
 |---|---|
 | **true / false** | Click to switch. |
 | **A choice** | Click for the next one, right-click for the previous one. |
-| **A number** | Type it, or press **↔** for a slider. |
+| **A number** | Click it and type the new one (it replaces the old number), or press **↔** for a slider. |
 | **A colour** | Click the square for the colour picker, or type a hex code like `#FF8800` (or `#FF880080` to make it half see-through). |
 | **A key** (NONE if there is none) | Click it, then press the new key or a mouse button. For a **key combination**, hold several keys together (e.g. Ctrl and B) and let go. The small button next to it switches a combination between any order (`+`) and in this order (`→`). Esc or Delete removes the key. Combinations work while playing (not in menus or chat); Minecraft's Controls screen shows a key with a combination as "Not Bound", and setting a key there replaces the combination. A key shown in red is also used by something else; hover over it to see what. The **?** button at the top explains keys with examples. |
 

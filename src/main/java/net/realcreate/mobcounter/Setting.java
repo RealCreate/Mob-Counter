@@ -86,7 +86,8 @@ final class Setting {
 
 	/**
 	 * A whole number: a text box, with a small button that turns it into a slider. {@code values} are the numbers it
-	 * can be, in slider order; a typed number between them goes to the nearest one. {@code label} is the slider's text.
+	 * can be, in slider order; any other typed number goes to the nearest one (red when it is too low or too high).
+	 * {@code label} is the slider's text.
 	 */
 	static Setting number(ConfigScreen.Tab tab, String id, int[] values, ToIntFunction<MobCounterConfig> get,
 			BiConsumer<MobCounterConfig, Integer> set, IntFunction<Component> label) {
@@ -97,10 +98,10 @@ final class Setting {
 			if (slider) {
 				row.add(new Slider(x, y, bw, h, values, get.applyAsInt(MobCounterConfig.get()), label, v -> s[0].change(set, v)));
 			} else {
-				EditBox box = row.textBox(x, y, bw, h, String.valueOf(get.applyAsInt(MobCounterConfig.get())), 6);
+				EditBox box = row.textBox(x, y, bw, h, () -> String.valueOf(get.applyAsInt(MobCounterConfig.get())), 6);
 				box.setResponder(text -> {
 					Integer v = parse(text, values);
-					box.setTextColor(v != null ? 0xFFE0E0E0 : 0xFF000000 | OFF);
+					box.setTextColor(v != null && inRange(text, values) ? 0xFFE0E0E0 : 0xFF000000 | OFF);
 					if (v != null) s[0].change(set, v);
 				});
 			}
@@ -124,7 +125,7 @@ final class Setting {
 						if (colour != null) s[0].change(set, colour);
 					})));
 			row.eachFrame(() -> swatch.setMessage(Ui.swatchText(get.apply(MobCounterConfig.get()))));
-			EditBox box = row.textBox(x + h + 2, y, w - h - 2, h, get.apply(MobCounterConfig.get()), 9);
+			EditBox box = row.textBox(x + h + 2, y, w - h - 2, h, () -> get.apply(MobCounterConfig.get()), 9);
 			box.setTooltip(Tooltip.create(Component.translatable("mobcounter.settings.hex_tip")));
 			box.setResponder(text -> {
 				Integer c = MobCounterConfig.parseColor(text);
@@ -245,20 +246,24 @@ final class Setting {
 		return best;
 	}
 
-	/** The typed number, moved to the nearest allowed one; null if it isn't a number or is out of range. */
+	/** The typed number, moved to the nearest allowed one; null if it isn't a number. */
 	static @Nullable Integer parse(String text, int[] values) {
-		int v;
 		try {
-			v = Integer.parseInt(text.trim());
+			return values[nearest(values, Integer.parseInt(text.trim()))];
 		} catch (NumberFormatException e) {
 			return null;
 		}
+	}
+
+	/** Whether the typed number (see {@link #parse}) isn't too low or too high. */
+	private static boolean inRange(String text, int[] values) {
+		int v = Integer.parseInt(text.trim());
 		int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
 		for (int x : values) {
 			min = Math.min(min, x);
 			max = Math.max(max, x);
 		}
-		return v < min || v > max ? null : values[nearest(values, v)];
+		return v >= min && v <= max;
 	}
 
 	/** The numbers from {@code min} to {@code max} in steps, for {@link #number}. */
