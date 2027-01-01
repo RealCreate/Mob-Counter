@@ -16,6 +16,11 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
   - **Alt** drops the stack in your hand and puts what you made in your inventory, instead of throwing away what you made. Hold the slot where it lands (the last one of the hotbar) to throw that out too.
   - Filling the grid by hand with Ctrl held crafts as well.
   - A locked slot is never dropped, and it stays off if the original Quickcraft mod is installed too.
+- **Brewing run** is much quicker: your player turns faster, clicks a stand as soon as it is in reach instead of stopping in front of it, and closes it right after putting the ingredient in, the way Auto brew does.
+
+### Fixed
+- **Brewing run** on servers with mcMMO stopped with "the server didn't take Gunpowder" (or another ingredient the game knows) although it was in the stand.
+- **Auto brew** on servers with mcMMO could leave a stack on your cursor that wasn't really there.
 
 ## 1.18.0 – 30 December 2026
 

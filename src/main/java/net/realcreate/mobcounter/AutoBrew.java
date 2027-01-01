@@ -53,6 +53,8 @@ final class AutoBrew {
 	/** The slot an mcMMO ingredient was put in, while waiting for the server to take it; otherwise -1. */
 	private static int waitingFor = -1;
 	private static int waited;
+	/** Ticks left in which {@link #clearGhost} looks. */
+	private static int ghostTicks;
 
 	private AutoBrew() {}
 
@@ -68,6 +70,7 @@ final class AutoBrew {
 	static void tick(Minecraft client) {
 		Screen screen = GameCompat.screen();
 		LocalPlayer player = client.player;
+		if (ghostTicks > 0) clearGhost(player, screen);
 		if (screen != lastScreen) {
 			lastScreen = screen;
 			stand = null;
@@ -87,7 +90,7 @@ final class AutoBrew {
 		}
 		BrewingStandMenu menu = stand.getMenu();
 		if (waitingFor >= 0) {
-			if (menu.getSlot(waitingFor).hasItem() && menu.getCarried().isEmpty()) {
+			if (menu.getSlot(waitingFor).hasItem()) {
 				close();
 			} else if (++waited > MAX_WAIT_ANSWER) {
 				stand = null; // not taken (no mcMMO, or the skill level is too low): leave the stand open
@@ -134,9 +137,21 @@ final class AutoBrew {
 
 	/** Puts one item from {@code source} in slot {@code target} of the stand: pick the stack up, right-click to drop one, put the rest back. */
 	static void putOne(Minecraft client, LocalPlayer player, BrewingStandMenu menu, Slot source, int target) {
+		ghostTicks = 100;
 		client.gameMode.handleContainerInput(menu.containerId, source.index, 0, ContainerInput.PICKUP, player);
 		client.gameMode.handleContainerInput(menu.containerId, target, 1, ContainerInput.PICKUP, player);
 		client.gameMode.handleContainerInput(menu.containerId, source.index, 0, ContainerInput.PICKUP, player);
+	}
+
+	/**
+	 * mcMMO puts an ingredient in by itself and then sends what is left on the cursor. By the time that arrives the rest is
+	 * back in the inventory, so the game shows a stack on the cursor that isn't there. With no screen open nothing can be
+	 * on the cursor, so it's taken off.
+	 */
+	private static void clearGhost(@Nullable LocalPlayer player, @Nullable Screen screen) {
+		ghostTicks--;
+		if (player == null || screen != null || player.containerMenu != player.inventoryMenu) return;
+		if (!player.inventoryMenu.getCarried().isEmpty()) player.inventoryMenu.setCarried(ItemStack.EMPTY);
 	}
 
 	/** Closes the stand the way Esc does, which also tells the server. */
