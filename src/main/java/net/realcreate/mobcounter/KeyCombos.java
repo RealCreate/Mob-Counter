@@ -24,7 +24,8 @@ import java.util.Set;
  * example in Minecraft's Controls screen), that single key is used and the combination is ignored.
  *
  * <p>Combinations only work while no screen is open (like normal keys, so typing in chat doesn't trigger
- * them), and keys that were already held when a screen closed have to be let go first.
+ * them), and keys that were already held when a screen closed have to be let go first. The keys that work in an
+ * inventory (sort, move, lock a slot...) are checked there by the screen, with {@link #pressedInInventory}.
  */
 public final class KeyCombos {
 	/** When each key went down (a counter that goes up with every press), for keys held right now. */
@@ -34,6 +35,10 @@ public final class KeyCombos {
 	/** Presses not yet used, per key name. */
 	private static final Map<String, Integer> pending = new HashMap<>();
 	private static long pressCounter;
+	/** The same as {@link #downSince}, for keys held in an open inventory. */
+	private static final Map<String, Long> downInInventory = new HashMap<>();
+	/** The last key in an inventory was already held: this is the keyboard repeating it. */
+	private static boolean repeating;
 
 	private KeyCombos() {}
 
@@ -131,6 +136,31 @@ public final class KeyCombos {
 		poll(Minecraft.getInstance());
 	}
 
+	/** An inventory opened: keys held since before don't count. */
+	static void onInventoryOpened() {
+		downInInventory.clear();
+		repeating = false;
+	}
+
+	/** A key or mouse button went down or up in an open inventory. */
+	static void onInventoryKey(InputConstants.Key key, boolean down) {
+		if (down) repeating = downInInventory.putIfAbsent(key.getName(), ++pressCounter) != null;
+		else downInInventory.remove(key.getName());
+	}
+
+	/** True if this press is only the keyboard repeating a held key (for keys that switch something on and off). */
+	static boolean repeating() {
+		return repeating;
+	}
+
+	/** True if pressing {@code pressed} in an inventory triggers this key: it is the key, or completes its combination. */
+	static boolean pressedInInventory(KeyMapping key, InputConstants.Key pressed) {
+		MobCounterConfig.KeyCombo combo = comboFor(key);
+		if (combo == null) return !key.isUnbound() && key.saveString().equals(pressed.getName());
+		if (!combo.keys.contains(pressed.getName()) || !downInInventory.keySet().containsAll(combo.keys)) return false;
+		return !combo.ordered || inOrder(combo.keys, downInInventory);
+	}
+
 	/** Checks the combinations; called for every key change and every tick. */
 	static void poll(Minecraft client) {
 		Map<String, MobCounterConfig.KeyCombo> combos = MobCounterConfig.get().keyCombos;
@@ -161,13 +191,13 @@ public final class KeyCombos {
 				continue;
 			}
 			if (!active.add(e.getKey())) continue; // still held from before: one press only
-			if (combo.ordered && !inOrder(combo.keys)) continue;
+			if (combo.ordered && !inOrder(combo.keys, downSince)) continue;
 			pending.merge(e.getKey(), 1, Integer::sum);
 		}
 	}
 
 	/** True if the keys went down in this order. */
-	private static boolean inOrder(List<String> keys) {
+	private static boolean inOrder(List<String> keys, Map<String, Long> downSince) {
 		long last = Long.MIN_VALUE;
 		for (String k : keys) {
 			long t = downSince.get(k);

@@ -98,6 +98,7 @@ public class SettingsGameTest implements FabricClientGameTest {
 			leavingTheBox(context, byId(all, "autoclick_use_delay"));
 			colourPicker(context, byId(all, "chest_colour"));
 			context.setScreen(() -> null);
+			TestWorld.beforeClosing(context);
 		}
 		context.runOnClient(mc -> {
 			int i = 0;

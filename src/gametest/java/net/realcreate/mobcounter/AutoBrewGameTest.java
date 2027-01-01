@@ -137,6 +137,7 @@ public class AutoBrewGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("brew-01-settings");
 			context.setScreen(() -> null);
+			TestWorld.beforeClosing(context);
 		}
 	}
 

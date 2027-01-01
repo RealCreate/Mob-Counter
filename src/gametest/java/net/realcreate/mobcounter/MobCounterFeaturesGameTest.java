@@ -200,6 +200,7 @@ public class MobCounterFeaturesGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("feat-12-alert-button-in-mob-list");
 			context.setScreen(() -> null);
+			TestWorld.beforeClosing(context);
 		}
 
 		context.runOnClient(mc -> {

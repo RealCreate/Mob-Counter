@@ -141,6 +141,7 @@ public class ItemMovingGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("move-11-settings-scroller");
 			context.setScreen(() -> null);
+			TestWorld.beforeClosing(context);
 		}
 	}
 
