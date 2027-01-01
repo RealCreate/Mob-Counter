@@ -10,6 +10,13 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Changed
+- **Brewing run** is much quicker: your player turns faster, clicks a stand as soon as it is in reach instead of stopping in front of it, and closes it right after putting the ingredient in, the way Auto brew does.
+
+### Fixed
+- **Brewing run** on servers with mcMMO stopped with "the server didn't take Gunpowder" (or another ingredient the game knows) although it was in the stand.
+- **Auto brew** on servers with mcMMO could leave a stack on your cursor that wasn't really there.
+
 ## 1.18.0 – 30 December 2026
 
 ### Added
