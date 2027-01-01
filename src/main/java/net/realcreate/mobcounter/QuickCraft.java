@@ -1,7 +1,10 @@
 package net.realcreate.mobcounter;
 
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -11,65 +14,73 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Quickcraft (from Quickcraft by Alex811, MIT licence): hold Ctrl and click a recipe in the recipe book to craft
  * it straight into your inventory, without picking up the result. Ctrl + Shift crafts a full stack.
- * Hold Alt as well (or have a full inventory) to throw the result on the ground instead.
- * The recipe click is noticed by {@code MultiPlayerGameModeMixin}, the grid filling up by {@code CraftingMenusMixin}.
+ * With a full inventory, or with Alt held too, the stack in your hand is dropped first, so there is always room.
+ * <p>
+ * Works step by step like the original, on purpose: every change of the crafting grid while Ctrl is held
+ * ({@code CraftingMenusMixin}) crafts at the start of the next tick, also the changes that crafting itself makes.
+ * That is what keeps a full inventory going: the results land in your hand and are thrown out by the next craft.
+ * {@code QuickCraftGameTest} can run with the original mod to compare them.
  */
 public final class QuickCraft {
-	/** Ticks left to wait for the result to arrive from the server (0 = nothing to craft). */
-	private static int waiting;
-	/** The grid changed since the recipe was clicked (so the result slot shows the new recipe, not an old one). */
-	private static boolean gridChanged;
-	private static final int WAIT_TICKS = 20;
+	private static final boolean OTHER_MOD = FabricLoader.getInstance().isModLoaded("quickcraft");
+	/** The grid changed while Ctrl was held. In singleplayer the server's thread sets it too, like in the original. */
+	private static volatile boolean scheduled;
+	/** True while this class takes the result, so continuous crafting doesn't fill the grid again. */
+	private static boolean crafting;
 
 	private QuickCraft() {}
 
-	/**
-	 * A recipe in the recipe book was clicked. Only then does Ctrl craft: holding Ctrl while moving items into the
-	 * grid by hand (or pressing Ctrl+Q) must not craft anything.
-	 */
-	public static void onRecipeClicked() {
-		Minecraft client = Minecraft.getInstance();
-		if (!MobCounterConfig.get().quickcraft || client.player == null || !ctrlDown(client)) return;
-		waiting = WAIT_TICKS;
-		gridChanged = false;
+	static boolean otherModInstalled() {
+		return OTHER_MOD;
 	}
 
-	/** The crafting grid changed: after a recipe click, craft as soon as the result is there. */
+	static boolean crafting() {
+		return crafting;
+	}
+
+	/** The crafting grid changed. */
 	public static void onGridChanged() {
-		Minecraft client = Minecraft.getInstance();
-		if (waiting > 0 && client.isSameThread()) gridChanged = true;
+		if (!OTHER_MOD && MobCounterConfig.get().quickcraft && Minecraft.getInstance().hasControlDown()) scheduled = true;
 	}
 
+	/** At the start of a tick. */
 	static void tick(Minecraft client) {
-		if (waiting <= 0) return;
-		waiting--;
-		if (!gridChanged) return;
+		if (!scheduled) return;
+		scheduled = false;
 		LocalPlayer player = client.player;
-		if (player == null || client.gameMode == null
-				|| !(player.containerMenu instanceof CraftingMenu || player.containerMenu instanceof InventoryMenu)) {
-			waiting = 0;
-			return;
-		}
+		// "Craft as many as possible" (a saved recipe) is also done with Ctrl, and crafts by itself.
+		if (player == null || client.gameMode == null || CraftHelper.working()
+				|| !(player.containerMenu instanceof CraftingMenu || player.containerMenu instanceof InventoryMenu)) return;
 		AbstractCraftingMenu menu = (AbstractCraftingMenu) player.containerMenu;
-		int slot = menu.getResultSlot().index;
-		ItemStack result = menu.getResultSlot().getItem();
-		// The server works out the result; on a server it can take a few ticks to arrive.
-		if (result.isEmpty()) return;
-		waiting = 0;
-		boolean full = player.getInventory().getFreeSlot() < 0 && player.getInventory().getSlotWithRemainingSpace(result) < 0;
-		if (altDown(client) || full) {
-			// Throw the whole crafted batch on the ground.
-			client.gameMode.handleContainerInput(menu.containerId, slot, 1, ContainerInput.THROW, player);
-		} else {
-			client.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.QUICK_MOVE, player);
+		if (client.hasAltDown() || !hasSpace(player.getInventory(), menu.getResultSlot().getItem())) {
+			// A locked slot isn't dropped, the same as with the drop key.
+			if (!MobCounterConfig.get().lockProtect || !SlotLocks.isLocked(player.getInventory().getSelectedSlot())) dropHeld(client, player);
+		}
+		crafting = true;
+		try {
+			client.gameMode.handleContainerInput(menu.containerId, menu.getResultSlot().index, 0, ContainerInput.QUICK_MOVE, player);
+		} finally {
+			crafting = false;
 		}
 	}
 
-	private static boolean ctrlDown(Minecraft client) {
-		return client.hasControlDown();
+	private static boolean hasSpace(Inventory inventory, ItemStack result) {
+		return result.isEmpty() || inventory.getFreeSlot() >= 0 || inventory.getSlotWithRemainingSpace(result) >= 0;
 	}
 
-	private static boolean altDown(Minecraft client) {
-		return client.hasAltDown();
+	/**
+	 * Drops the whole stack in your hand, like Ctrl + the drop key. The game has another method for it since 26.3, and
+	 * one jar is for both 26.2 and 26.3, so it is looked up by name.
+	 */
+	private static void dropHeld(Minecraft client, LocalPlayer player) {
+		try {
+			try {
+				MultiPlayerGameMode.class.getMethod("dropItem", LocalPlayer.class, boolean.class).invoke(client.gameMode, player, true);
+			} catch (NoSuchMethodException e) {
+				LocalPlayer.class.getMethod("drop", boolean.class).invoke(player, true);
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException("Can't drop the stack in the hand", e);
+		}
 	}
 }

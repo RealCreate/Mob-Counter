@@ -103,6 +103,7 @@ public class MobCounterClient implements ClientModInitializer {
 				"key.mobcounter.settings", InputConstants.UNKNOWN.getValue(), category));
 
 		ClientTickEvents.START_CLIENT_TICK.register(SlotLocks::beforeKeys);
+		ClientTickEvents.START_CLIENT_TICK.register(QuickCraft::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(MobCounterClient::onTick);
 
 		// The counter and the info panel are drawn just before the player list, so holding Tab covers them.
@@ -378,7 +379,6 @@ public class MobCounterClient implements ClientModInitializer {
 		AutoClicker.tick(client);
 		BrewRun.tick(client);
 		AutoBrew.tick(client);
-		QuickCraft.tick(client);
 		CraftHelper.tick(client);
 		TradeHelper.tick(client);
 		AutoRefill.tick(client);
