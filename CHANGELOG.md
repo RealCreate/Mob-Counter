@@ -10,6 +10,8 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+## 1.18.4 – 1 January 2027
+
 ### Fixed
 - **Keys in an inventory** (sort, move, throw, lock a slot, craft all, gear sets, Item Scroller on/off) now also work when they are set to a mouse button or to a combination like Ctrl + S. Before, those did nothing while an inventory was open. Holding the lock key no longer locks and unlocks the slot over and over.
 - **Mouse Tweaks:** press on a stack and drag to collect the same items, as in the original mod. Collected items now stay on the mouse instead of being put down where you let go.
