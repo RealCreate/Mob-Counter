@@ -1,5 +1,6 @@
 package net.realcreate.mobcounter.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -22,6 +23,12 @@ public abstract class AbstractContainerScreenMixin {
 
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$mtClick(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+		// A mouse button can be the sort key (or one of the others) too.
+		if (mobcounter$ourKey(InputConstants.Type.MOUSE.getOrCreate(event.button()))) {
+			ItemMover.swallowRelease();
+			cir.setReturnValue(true);
+			return;
+		}
 		// The sort / layout buttons first (see InventoryTools).
 		if (InventoryTools.onClick(self(), event.x(), event.y(), MouseTweaks.slotButton(event))) {
 			ItemMover.swallowRelease();
@@ -58,7 +65,11 @@ public abstract class AbstractContainerScreenMixin {
 
 	@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
 	private void mobcounter$invKeys(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-		if (InventoryTools.onKey(self(), event) || ItemMover.onKey(event)) cir.setReturnValue(true);
+		if (mobcounter$ourKey(InputConstants.getKey(event))) cir.setReturnValue(true);
+	}
+
+	private boolean mobcounter$ourKey(InputConstants.Key key) {
+		return InventoryTools.onKey(self(), key) || ItemMover.onKey(key);
 	}
 
 	private AbstractContainerScreen<?> self() {

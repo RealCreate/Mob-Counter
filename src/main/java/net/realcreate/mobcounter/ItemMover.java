@@ -1,11 +1,14 @@
 package net.realcreate.mobcounter;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
@@ -67,11 +70,19 @@ public final class ItemMover {
 	/** A container screen opened: watch the drop and walk keys (Minecraft doesn't track keys while a screen is open). */
 	static void onScreenOpened(AbstractContainerScreen<?> screen) {
 		dropHeld = upHeld = downHeld = false;
+		KeyCombos.onInventoryOpened();
+		ScreenMouseEvents.beforeMouseClick(screen).register((s, event) -> KeyCombos.onInventoryKey(mouseKey(event), true));
+		ScreenMouseEvents.beforeMouseRelease(screen).register((s, event) -> KeyCombos.onInventoryKey(mouseKey(event), false));
 		ScreenKeyboardEvents.beforeKeyPress(screen).register((s, event) -> held(event, true));
 		ScreenKeyboardEvents.beforeKeyRelease(screen).register((s, event) -> held(event, false));
 	}
 
+	private static InputConstants.Key mouseKey(MouseButtonEvent event) {
+		return InputConstants.Type.MOUSE.getOrCreate(event.button());
+	}
+
 	private static void held(KeyEvent event, boolean down) {
+		KeyCombos.onInventoryKey(InputConstants.getKey(event), down);
 		var options = Minecraft.getInstance().options;
 		if (options.keyDrop.matches(event)) dropHeld = down;
 		if (options.keyUp.matches(event)) upHeld = down;
@@ -79,8 +90,9 @@ public final class ItemMover {
 	}
 
 	/** The on/off key in an inventory. */
-	public static boolean onKey(KeyEvent event) {
-		if (OTHER_MOD || !InventoryTools.pressed(MobCounterClient.moverKey, event)) return false;
+	public static boolean onKey(InputConstants.Key key) {
+		if (OTHER_MOD || !KeyCombos.pressedInInventory(MobCounterClient.moverKey, key)) return false;
+		if (KeyCombos.repeating()) return true;
 		MobCounterConfig cfg = MobCounterConfig.get();
 		cfg.itemMover = !cfg.itemMover;
 		MobCounterConfig.save();

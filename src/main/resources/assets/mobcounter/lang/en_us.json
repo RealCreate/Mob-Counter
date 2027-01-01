@@ -603,7 +603,7 @@
 	"mobcounter.set.mt_rmb": "RMB tweak",
 	"mobcounter.set.mt_rmb.tip": "Holding items, hold right-click and move over slots: one item goes into each slot right away. Works in every inventory except creative. Off if the Mouse Tweaks mod is installed",
 	"mobcounter.set.mt_lmb_item": "LMB tweak with item",
-	"mobcounter.set.mt_lmb_item.tip": "Holding items, hold left-click and move over slots with the same item to pick them all up. With Shift: shift-click them instead. Off if the Mouse Tweaks mod is installed",
+	"mobcounter.set.mt_lmb_item.tip": "Hold left-click on a stack (or while holding items) and move over slots with the same item to pick them all up. With Shift: shift-click them instead. Off if the Mouse Tweaks mod is installed",
 	"mobcounter.set.mt_lmb_empty": "LMB tweak without item",
 	"mobcounter.set.mt_lmb_empty.tip": "With nothing held, hold Shift and left-click, then move over slots: each one is shift-clicked to the other inventory. Off if the Mouse Tweaks mod is installed",
 	"mobcounter.set.mt_wheel": "Wheel tweak",

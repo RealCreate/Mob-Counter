@@ -1,5 +1,6 @@
 package net.realcreate.mobcounter;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -486,60 +487,56 @@ public final class InventoryTools {
 	}
 
 	/**
-	 * A key pressed in an inventory screen: the sort key sorts the part under the mouse, the layout key puts
+	 * A key or mouse button pressed in an inventory screen: the sort key sorts the part under the mouse, the layout key puts
 	 * items in their saved slots (in your own inventory). True = it was one of them.
 	 */
-	public static boolean onKey(AbstractContainerScreen<?> screen, net.minecraft.client.input.KeyEvent event) {
+	public static boolean onKey(AbstractContainerScreen<?> screen, InputConstants.Key key) {
 		if (OTHER_MOD || screen instanceof CreativeModeInventoryScreen) return false;
 		Minecraft mc = Minecraft.getInstance();
 		double x = mc.mouseHandler.getScaledXPos(mc.getWindow()), y = mc.mouseHandler.getScaledYPos(mc.getWindow());
-		if (pressed(MobCounterClient.sortKey, event)) {
+		if (KeyCombos.pressedInInventory(MobCounterClient.sortKey, key)) {
 			sortUnderMouse(screen, x, y);
 			return true;
 		}
-		if (pressed(MobCounterClient.sortColumnsKey, event)) {
+		if (KeyCombos.pressedInInventory(MobCounterClient.sortColumnsKey, key)) {
 			sortUnderMouse(screen, x, y, Shape.COLUMNS);
 			return true;
 		}
-		if (pressed(MobCounterClient.sortRowsKey, event)) {
+		if (KeyCombos.pressedInInventory(MobCounterClient.sortRowsKey, key)) {
 			sortUnderMouse(screen, x, y, Shape.ROWS);
 			return true;
 		}
 		Slot hovered = ContainerCompat.slotAt(screen, x, y);
-		if (pressed(MobCounterClient.moveMatchingKey, event)) {
+		if (KeyCombos.pressedInInventory(MobCounterClient.moveMatchingKey, key)) {
 			moveUnderMouse(screen, hovered, false);
 			return true;
 		}
-		if (pressed(MobCounterClient.moveAllKey, event)) {
+		if (KeyCombos.pressedInInventory(MobCounterClient.moveAllKey, key)) {
 			moveUnderMouse(screen, hovered, true);
 			return true;
 		}
-		if (pressed(MobCounterClient.throwKey, event)) {
+		if (KeyCombos.pressedInInventory(MobCounterClient.throwKey, key)) {
 			throwMatching(screen, hovered);
 			return true;
 		}
-		if (pressed(MobCounterClient.lockKey, event)) return SlotLocks.toggle(hovered);
-		if (pressed(MobCounterClient.craftAllKey, event)) return CraftHelper.craftCurrent(screen.getMenu(), mc.hasAltDown());
+		if (KeyCombos.pressedInInventory(MobCounterClient.lockKey, key)) return KeyCombos.repeating() || SlotLocks.toggle(hovered);
+		if (KeyCombos.pressedInInventory(MobCounterClient.craftAllKey, key)) return CraftHelper.craftCurrent(screen.getMenu(), mc.hasAltDown());
 		if (screen instanceof InventoryScreen) {
-			if (pressed(MobCounterClient.layoutKey, event)) {
+			if (KeyCombos.pressedInInventory(MobCounterClient.layoutKey, key)) {
 				arrange(mc);
 				return true;
 			}
-			if (pressed(MobCounterClient.nextGearKey, event)) {
+			if (KeyCombos.pressedInInventory(MobCounterClient.nextGearKey, key)) {
 				nextGearSet(mc);
 				return true;
 			}
 			for (int i = 0; i < MobCounterClient.GEAR_KEYS.length; i++) {
-				if (!pressed(MobCounterClient.GEAR_KEYS[i], event)) continue;
+				if (!KeyCombos.pressedInInventory(MobCounterClient.GEAR_KEYS[i], key)) continue;
 				putOnGearSet(mc, i + 1);
 				return true;
 			}
 		}
 		return false;
-	}
-
-	static boolean pressed(net.minecraft.client.KeyMapping key, net.minecraft.client.input.KeyEvent event) {
-		return !key.isUnbound() && key.matches(event);
 	}
 
 	/** The sort key with no screen open: sorts your inventory. */

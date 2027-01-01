@@ -141,14 +141,9 @@ public class MobCounterClient implements ClientModInitializer {
 			}
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-			ChestTracker.onDisconnect();
-			ChestHighlights.clear();
-			Marker.clear();
-			BrewRun.stop(client);
-			Freecam.stop(client);
-			AutoClicker.stop(client);
-			Xray.clear();
-			SeedOres.clear();
+			// When the connection is lost this can come from the network thread.
+			if (client.isSameThread()) onDisconnect(client);
+			else client.execute(() -> onDisconnect(client));
 		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChestTracker.onStopping());
 
@@ -160,6 +155,17 @@ public class MobCounterClient implements ClientModInitializer {
 				LOGGER.warn("Can't add Mob Counter to the list of mods of this version of MaLiLib", e);
 			}
 		}
+	}
+
+	private static void onDisconnect(Minecraft client) {
+		ChestTracker.onDisconnect();
+		ChestHighlights.clear();
+		Marker.clear();
+		BrewRun.stop(client);
+		Freecam.stop(client);
+		AutoClicker.stop(client);
+		Xray.clear();
+		SeedOres.clear();
 	}
 
 	/** A key with no default key; the player can set one in the settings or in Controls. */
@@ -377,6 +383,7 @@ public class MobCounterClient implements ClientModInitializer {
 		TradeHelper.tick(client);
 		AutoRefill.tick(client);
 		SlotLocks.tick(client);
+		GhostCursor.tick(client);
 
 		if (cfg.enabled || cfg.espEnabled || cfg.hasAlerts() || GameCompat.screen() instanceof HudPositionScreen) {
 			MobScanner.tick(client);
