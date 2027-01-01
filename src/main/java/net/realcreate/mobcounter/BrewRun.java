@@ -663,7 +663,11 @@ public final class BrewRun {
 			pause = human(1, 3);
 			return;
 		}
-		if (menu.getSlot(INGREDIENT).hasItem()) return; // still brewing the one before
+		if (menu.getSlot(INGREDIENT).hasItem()) {
+			// Started again: this one is busy with this step's ingredient already. Otherwise still brewing the one before.
+			if (!checking && got.getOrDefault(setup.stands.get(stand), 0) > step && menu.getSlot(INGREDIENT).getItem().is(potion.steps().get(step))) nextStand(mc);
+			return;
+		}
 		if (checking) {
 			checking = false;
 			close();
