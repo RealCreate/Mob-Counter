@@ -201,6 +201,7 @@ public class InventoryToolsGameTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("inv-04-settings");
 			context.setScreen(() -> null);
+			TestWorld.beforeClosing(context);
 		}
 	}
 

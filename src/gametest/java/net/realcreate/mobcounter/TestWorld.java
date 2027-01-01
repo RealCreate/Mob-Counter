@@ -1,11 +1,17 @@
 package net.realcreate.mobcounter;
 
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 /** Test helpers for parts of Fabric's game test API that differ between Minecraft versions. */
 @SuppressWarnings("UnstableApiUsage")
 public final class TestWorld {
 	private TestWorld() {}
+
+	/** After a screen that paused the game: closing the world while the server still pauses sometimes hangs the game. */
+	public static void beforeClosing(ClientGameTestContext context) {
+		context.waitTicks(10);
+	}
 
 	/** Waits until the chunks around the player are drawn. The method this is on has another name on 26.1. */
 	public static void waitForChunks(TestSingleplayerContext sp) {
