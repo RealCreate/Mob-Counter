@@ -97,6 +97,9 @@ public final class BrewRun {
 	private static int tries;
 	/** How many of the ingredient you had before putting one in. */
 	private static int hadBefore;
+	/** Put in and closed right away, like {@link AutoBrew} does: at the next stand we see if the server agreed. Null = nothing to see. */
+	private static @Nullable Item putItem;
+	private static int putStand, putStep;
 	private static @Nullable Screen standScreen;
 	/** The run has to begin with all walk keys up, so the key that starts it can be combined with them. */
 	private static boolean keysUp;
@@ -247,6 +250,7 @@ public final class BrewRun {
 		round = 0;
 		lastFilled = -1;
 		keysUp = false;
+		putItem = null;
 		running = true;
 		nextRound(mc);
 		return running;
@@ -367,7 +371,7 @@ public final class BrewRun {
 		aligned = 0;
 		tries = 0;
 		to(Phase.GO);
-		pause = human(2, 6);
+		pause = human(0, 1);
 	}
 
 	private static void to(Phase next) {
@@ -420,6 +424,7 @@ public final class BrewRun {
 		boolean ours = standScreen != null ? screen == standScreen : screen == null || phase == Phase.OPENING && screen instanceof BrewingStandScreen;
 		if (!ours) {
 			// The pause menu, chat, your inventory...: wait until it's closed, then go to where we were again.
+			putItem = null; // you may be moving items around
 			if (standScreen != null || phase == Phase.OPENING) {
 				standScreen = null;
 				if (phase != Phase.PUTTING) go(target);
@@ -477,10 +482,10 @@ public final class BrewRun {
 	/** Turns a bit further towards this direction: slow at first, then faster, and slower again at the end. True = there. */
 	private static boolean look(float yaw, float pitch) {
 		float dy = Mth.wrapDegrees(yaw - toYaw), dp = pitch - toPitch;
-		yawSpeed = Math.min(yawSpeed + 4, 24);
-		float most = Math.min(yawSpeed, Math.max(1.5f, Math.abs(dy) * 0.4f));
+		yawSpeed = Math.min(yawSpeed + 10, 40);
+		float most = Math.min(yawSpeed, Math.max(1.5f, Math.abs(dy) * 0.55f));
 		toYaw += Math.clamp(dy, -most, most);
-		float mostPitch = Math.min(12, Math.max(1.5f, Math.abs(dp) * 0.35f));
+		float mostPitch = Math.min(25, Math.max(1.5f, Math.abs(dp) * 0.5f));
 		toPitch = Math.clamp(toPitch + Math.clamp(dp, -mostPitch, mostPitch), -90, 90);
 		if (Math.abs(dy) < 2) yawSpeed = 0;
 		return Math.abs(dy) < 1 && Math.abs(dp) < 1;
@@ -522,6 +527,12 @@ public final class BrewRun {
 				pathAt = 0;
 			}
 		}
+		// Close enough already: click it from here, no need to stand right in front of it.
+		if (player.onGround() && WalkPath.aim(mc.level, player, player.getEyePosition(), target, reach(player) - 0.3) != null) {
+			path = null;
+			to(Phase.AIM);
+			return;
+		}
 		Vec3 at = player.position();
 		// Cut corners where the ground is level, as a person would.
 		while (pathAt + 1 < path.size() && player.onGround() && WalkPath.straight(mc.level, at, path.get(pathAt + 1))) pathAt++;
@@ -545,7 +556,7 @@ public final class BrewRun {
 		else look(wanted, toPitch);
 		boolean facing = Math.abs(Mth.wrapDegrees(wanted - toYaw)) < 30;
 		input.forward = facing;
-		input.sprint = facing && last && away > 6;
+		input.sprint = facing && last && away > 3;
 		input.jump = facing && player.onGround() && to.y - at.y > 0.6 && away < 1.4;
 		if (at.distanceToSqr(stuckAt) > 0.04) {
 			stuckAt = at;
@@ -564,12 +575,13 @@ public final class BrewRun {
 			go2(mc);
 			return;
 		}
-		aligned = lookAt(player, p) ? aligned + 1 : 0;
-		// The server has to know where you look first, so wait a moment after turning.
-		if (aligned < 3) return;
+		lookAt(player, p);
 		Vec3 far = eyes.add(player.getLookAngle().scale(player.blockInteractionRange()));
 		BlockHitResult hit = WalkPath.clip(mc.level, player, eyes, far);
-		if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(target)) return;
+		boolean on = hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target);
+		aligned = on ? aligned + 1 : 0;
+		// The server has to know first that you look at it.
+		if (aligned < 2) return;
 		aligned = 0;
 		if (target.asLong() == setup.lever) leverWas = state(mc, target).getValueOrElse(LeverBlock.POWERED, false);
 		else if (!checking) hold(player, potion.steps().get(step));
@@ -605,7 +617,7 @@ public final class BrewRun {
 		if (screen instanceof BrewingStandScreen s && player.containerMenu == s.getMenu()) {
 			standScreen = s;
 			to(Phase.STAND);
-			pause = human(3, 7);
+			pause = human(1, 2);
 		} else if (waited > MAX_OPEN) {
 			go2(mc);
 		}
@@ -619,6 +631,15 @@ public final class BrewRun {
 		if (waited > MAX_BREW) {
 			problem(mc, Component.translatable("mobcounter.brew.too_long", stand + 1));
 			return;
+		}
+		if (putItem != null) {
+			Item item = putItem;
+			putItem = null;
+			if (count(player, item) >= hadBefore) {
+				got.put(setup.stands.get(putStand), putStep);
+				problem(mc, Component.translatable("mobcounter.brew.not_taken", new ItemStack(item).getHoverName(), putStand + 1));
+				return;
+			}
 		}
 		if (!menu.getCarried().isEmpty()) return;
 		boolean anyBottle = menu.getSlot(0).hasItem() || menu.getSlot(1).hasItem() || menu.getSlot(2).hasItem();
@@ -639,10 +660,14 @@ public final class BrewRun {
 				return;
 			}
 			AutoBrew.putOne(mc, player, menu, powder, FUEL);
-			pause = human(4, 8);
+			pause = human(1, 3);
 			return;
 		}
-		if (menu.getSlot(INGREDIENT).hasItem()) return; // still brewing the one before
+		if (menu.getSlot(INGREDIENT).hasItem()) {
+			// Started again: this one is busy with this step's ingredient already. Otherwise still brewing the one before.
+			if (!checking && got.getOrDefault(setup.stands.get(stand), 0) > step && menu.getSlot(INGREDIENT).getItem().is(potion.steps().get(step))) nextStand(mc);
+			return;
+		}
 		if (checking) {
 			checking = false;
 			close();
@@ -660,9 +685,17 @@ public final class BrewRun {
 			return;
 		}
 		hadBefore = count(player, item);
+		boolean known = menu.getSlot(INGREDIENT).mayPlace(source.getItem());
 		AutoBrew.putOne(mc, player, menu, source, INGREDIENT);
-		to(Phase.PUTTING);
-		pause = human(3, 6);
+		if (known) {
+			putItem = item;
+			putStand = stand;
+			putStep = step;
+			tookIt();
+			nextStand(mc);
+		} else {
+			to(Phase.PUTTING);
+		}
 	}
 
 	/** Only the server knows if it takes an ingredient the game itself doesn't: wait until it's really in there. */
@@ -678,7 +711,9 @@ public final class BrewRun {
 			}
 			return;
 		}
-		if (menu.getCarried().isEmpty() && menu.getSlot(INGREDIENT).getItem().is(item) && count(player, item) < hadBefore) {
+		// What the cursor holds says nothing: see AutoBrew.clearGhost. An empty slot: it's brewed already.
+		boolean there = menu.getSlot(INGREDIENT).getItem().is(item) || waited > 10 && !menu.getSlot(INGREDIENT).hasItem() && menu.getCarried().isEmpty();
+		if (there && count(player, item) < hadBefore) {
 			tookIt();
 			nextStand(mc);
 		} else if (waited > MAX_ANSWER) {
