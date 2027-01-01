@@ -11,13 +11,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.BrewingStandMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.HopperMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -229,12 +232,14 @@ public class BrewRunGameTest implements FabricClientGameTest {
 	private double work(int maxTicks) {
 		double most = 0;
 		Vec3 before = context.computeOnClient(mc -> mc.player.position());
-		int shots = 0;
+		int shots = 0, tick = context.computeOnClient(mc -> mc.player.tickCount);
 		for (int i = 0; i < maxTicks; i++) {
 			if (!context.computeOnClient(mc -> BrewRun.running())) return most;
 			context.waitTick();
 			Vec3 now = context.computeOnClient(mc -> mc.player.position());
-			double moved = now.distanceTo(before);
+			int nowTick = context.computeOnClient(mc -> mc.player.tickCount);
+			double moved = now.distanceTo(before) / Math.max(1, nowTick - tick); // the game can run a few ticks at once
+			tick = nowTick;
 			if (moved > 0.4 && moved > most) MobCounterClient.LOGGER.info("BREWRUN: moved {} at {} to {}", moved, before, where());
 			most = Math.max(most, moved);
 			before = now;
@@ -281,21 +286,21 @@ public class BrewRunGameTest implements FabricClientGameTest {
 		context.runOnClient(mc -> MobCounterConfig.get().brewRounds = 1);
 		context.waitTicks(5);
 		start();
-		// Close the second time a stand is open with Esc.
+		// On the way from the first stand to the second.
 		context.waitFor(mc -> GameCompat.screen() instanceof BrewingStandScreen, 600);
 		context.waitFor(mc -> GameCompat.screen() == null, 200);
-		context.waitFor(mc -> GameCompat.screen() instanceof BrewingStandScreen, 600);
-		context.waitTicks(3);
-		context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
-		context.waitTicks(3);
-		check(!context.computeOnClient(mc -> BrewRun.running()), "Esc at a stand stops it");
-
-		start();
-		context.waitTicks(20);
 		context.getInput().holdKey(InputConstants.getKey("key.keyboard.s"));
 		context.waitTicks(3);
 		context.getInput().releaseKey(InputConstants.getKey("key.keyboard.s"));
 		check(!context.computeOnClient(mc -> BrewRun.running()), "a walk key stops it");
+
+		start();
+		// Close a stand with Esc while it waits for the brew before.
+		context.waitFor(mc -> GameCompat.screen() instanceof BrewingStandScreen && BrewRun.debug().contains("step 1"), 1500);
+		context.waitTicks(3);
+		context.getInput().pressKey(InputConstants.getKey("key.keyboard.escape"));
+		context.waitTicks(3);
+		check(!context.computeOnClient(mc -> BrewRun.running()), "Esc at a stand stops it");
 
 		// A menu in between: it waits, and goes on after.
 		start();
@@ -313,15 +318,16 @@ public class BrewRunGameTest implements FabricClientGameTest {
 		});
 	}
 
-	/** A potion of your own with ingredients that only the server knows, as with mcMMO. */
+	/** A potion of your own with ingredients that only the server knows, and one (gunpowder) the game knows too, as with mcMMO. */
 	private void mcmmo() {
 		run("clear @p");
 		run("give @p carrot 9");
 		run("give @p quartz 4");
+		run("give @p gunpowder 9");
 		context.runOnClient(mc -> {
 			var p = new MobCounterConfig.BrewPotion();
 			p.name = "Haste";
-			p.steps = new ArrayList<>(List.of("minecraft:carrot", "minecraft:quartz"));
+			p.steps = new ArrayList<>(List.of("minecraft:gunpowder", "minecraft:carrot", "minecraft:quartz"));
 			MobCounterConfig.get().brewPotions.add(p);
 			MobCounterConfig.get().brewSelected = "own:Haste";
 		});
@@ -330,15 +336,17 @@ public class BrewRunGameTest implements FabricClientGameTest {
 		start();
 		work(3000);
 		mcmmo = false;
+		check(context.computeOnClient(mc -> mc.player.inventoryMenu.getCarried().isEmpty()), "mcMMO: no stack left on the cursor that isn't there");
 		sp.getServer().runOnServer(s -> {
-			check(dropped.size() == 12 && dropped.stream().allMatch(p -> p.getHoverName().getString().equals("mcMMO minecraft:carrot minecraft:quartz")),
-					"mcMMO: 12 custom potions made with ingredients the game doesn't know, in the right order (" + dropped + ")");
+			check(dropped.size() == 12 && dropped.stream().allMatch(p -> p.getHoverName().getString().equals("mcMMO minecraft:gunpowder minecraft:carrot minecraft:quartz")),
+					"mcMMO: 12 custom potions made, also with ingredients the game doesn't know, in the right order (" + dropped + ")");
 			Inventory inv = s.getPlayerList().getPlayers().getFirst().getInventory();
-			check(inv.countItem(Items.CARROT) == 5 && inv.countItem(Items.QUARTZ) == 0, "mcMMO: exactly one per stand and step was used");
+			check(inv.countItem(Items.GUNPOWDER) == 5 && inv.countItem(Items.CARROT) == 5 && inv.countItem(Items.QUARTZ) == 0, "mcMMO: exactly one per stand and step was used");
 			dropped.clear();
 		});
 		// The same without mcMMO: the server doesn't take the carrot.
 		run("give @p quartz 4");
+		context.runOnClient(mc -> MobCounterConfig.get().brewPotions.getLast().steps.removeFirst());
 		context.waitTicks(5);
 		start();
 		work(400);
@@ -353,7 +361,20 @@ public class BrewRunGameTest implements FabricClientGameTest {
 	private InteractionResult openMcmmo(Player player, Level level, BlockPos pos) {
 		if (!mcmmo || level.isClientSide() || !(level.getBlockEntity(pos) instanceof BrewingStandBlockEntity stand)) return InteractionResult.PASS;
 		player.openMenu(new SimpleMenuProvider((id, inv, p) -> {
-			BrewingStandMenu menu = new BrewingStandMenu(id, inv);
+			BrewingStandMenu menu = new BrewingStandMenu(id, inv) {
+				/** mcMMO puts the ingredient in itself, and then always sends what is left on the cursor, even after you put that back. */
+				@Override
+				public void clicked(int slot, int button, ContainerInput input, Player who) {
+					ItemStack carried = getCarried();
+					if (slot != 3 || button != 1 || input != ContainerInput.PICKUP || carried.isEmpty() || getSlot(3).hasItem()) {
+						super.clicked(slot, button, input, who);
+						return;
+					}
+					getSlot(3).set(carried.copyWithCount(1));
+					setCarried(carried.copyWithCount(carried.getCount() - 1));
+					((ServerPlayer) who).connection.send(new ClientboundSetCursorItemPacket(getCarried().copy()));
+				}
+			};
 			var any = new HopperMenu(id, inv, stand).slots;
 			for (int i = 0; i < 5; i++) {
 				Slot slot = any.get(i);
