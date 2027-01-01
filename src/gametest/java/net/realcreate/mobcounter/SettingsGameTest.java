@@ -25,6 +25,8 @@ import java.util.function.Predicate;
  */
 @SuppressWarnings("UnstableApiUsage")
 public class SettingsGameTest implements FabricClientGameTest {
+	private static final String LEFT = "key.mouse.left", RIGHT = "key.mouse.right";
+
 	private static void log(String s) {
 		MobCounterClient.LOGGER.info("SETTINGS: {}", s);
 	}
@@ -121,14 +123,14 @@ public class SettingsGameTest implements FabricClientGameTest {
 			open(context, s);
 			String was = context.computeOnClient(mc -> config());
 			if (number || colour) {
-				click(context, 0.5, w -> w instanceof EditBox && controls(s).contains(w), 0);
+				click(context, 0.5, w -> w instanceof EditBox && controls(s).contains(w), LEFT);
 				context.getInput().typeChars(typed[i]);
 				String shown = context.computeOnClient(mc -> box(s).getValue());
 				check(shown.equals(typed[i]), s.id + ": typing " + typed[i] + " replaces the old value (got " + shown + ")");
 			} else {
 				// Two steps on, two steps back (right-click): ends where it began.
 				boolean back = i >= 2 && context.computeOnClient(mc -> !isToggle(s));
-				click(context, 0.5, w -> controls(s).getFirst() == w, back ? 1 : 0);
+				click(context, 0.5, w -> controls(s).getFirst() == w, back ? RIGHT : LEFT);
 			}
 			String now = context.computeOnClient(mc -> config());
 			check(!now.equals(was), s.id + " changes the " + (i + 1) + ". time");
@@ -144,14 +146,14 @@ public class SettingsGameTest implements FabricClientGameTest {
 			}
 		}
 		if (number) {
-			click(context, 0.5, w -> w.getMessage().getString().equals("↔") && controls(s).contains(w), 0);
+			click(context, 0.5, w -> w.getMessage().getString().equals("↔") && controls(s).contains(w), LEFT);
 			for (double at : new double[]{0.85, 0.15, 0.85}) {
 				String was = context.computeOnClient(mc -> config());
-				click(context, at, w -> w instanceof Setting.Slider && controls(s).contains(w), 0);
+				click(context, at, w -> w instanceof Setting.Slider && controls(s).contains(w), LEFT);
 				check(!context.computeOnClient(mc -> config()).equals(was), s.id + ": the slider changes it again");
 				open(context, s);
 			}
-			click(context, 0.5, w -> w.getMessage().getString().equals("#") && controls(s).contains(w), 0);
+			click(context, 0.5, w -> w.getMessage().getString().equals("#") && controls(s).contains(w), LEFT);
 		}
 	}
 
@@ -169,7 +171,7 @@ public class SettingsGameTest implements FabricClientGameTest {
 			open(context, s);
 			String shown = context.computeOnClient(mc -> KeyCombos.describe(s.key()).getString());
 			click(context, 0.5, w -> w instanceof Button && !controls(s).contains(w) && widgets(s).contains(w)
-					&& w.getMessage().getString().equals(s.key().isUnbound() ? "NONE" : shown), 0);
+					&& w.getMessage().getString().equals(s.key().isUnbound() ? "NONE" : shown), LEFT);
 			context.getInput().pressKey(InputConstants.getKey(key));
 			String now = context.computeOnClient(mc -> s.key().saveString());
 			check(now.equals(key), s.id + ": the key can be changed to " + key + " (got " + now + ")");
@@ -180,15 +182,15 @@ public class SettingsGameTest implements FabricClientGameTest {
 	private static void leavingTheBox(ClientGameTestContext context, Setting s) {
 		open(context, s);
 		for (String[] t : new String[][]{{"12", "12"}, {"100", "40"}, {"0", "1"}, {"9", "9"}, {"x", "9"}}) {
-			click(context, 0.5, w -> w == box(s), 0);
+			click(context, 0.5, w -> w == box(s), LEFT);
 			context.getInput().typeChars(t[0]);
-			click(context, 0.5, w -> w instanceof EditBox && w != box(s), 0);
+			click(context, 0.5, w -> w instanceof EditBox && w != box(s), LEFT);
 			String shown = context.computeOnClient(mc -> box(s).getValue() + "/" + MobCounterConfig.get().autoclickUseDelay);
 			check(shown.equals(t[1] + "/" + t[1]), "typing " + t[0] + " and leaving the box gives " + t[1] + " (got " + shown + ")");
 		}
-		click(context, 0.5, w -> w == box(s), 0);
+		click(context, 0.5, w -> w == box(s), LEFT);
 		context.waitTicks(10); // not a double click
-		click(context, 0.5, w -> w == box(s), 0);
+		click(context, 0.5, w -> w == box(s), LEFT);
 		check(context.computeOnClient(mc -> box(s).getHighlighted().isEmpty()), "a second click puts the cursor in the number");
 		log("ok - leaving a number box shows the number in use");
 	}
@@ -196,8 +198,8 @@ public class SettingsGameTest implements FabricClientGameTest {
 	private static void colourPicker(ClientGameTestContext context, Setting s) {
 		for (String c : new String[]{"#123456", "#654321", "#ABCDEF"}) {
 			open(context, s);
-			click(context, 0.5, w -> controls(s).getFirst() == w, 0);
-			click(context, 0.5, w -> w instanceof EditBox, 0);
+			click(context, 0.5, w -> controls(s).getFirst() == w, LEFT);
+			click(context, 0.5, w -> w instanceof EditBox, LEFT);
 			context.getInput().typeChars(c);
 			context.clickScreenButton("gui.done");
 			String now = context.computeOnClient(mc -> MobCounterConfig.get().chestHighlightColor);
@@ -217,7 +219,7 @@ public class SettingsGameTest implements FabricClientGameTest {
 		});
 	}
 
-	private static void click(ClientGameTestContext context, double across, Predicate<AbstractWidget> which, int button) {
+	private static void click(ClientGameTestContext context, double across, Predicate<AbstractWidget> which, String button) {
 		double[] at = context.computeOnClient(mc -> {
 			for (GuiEventListener l : GameCompat.screen().children()) {
 				if (!(l instanceof AbstractWidget w) || !which.test(w)) continue;
@@ -227,7 +229,7 @@ public class SettingsGameTest implements FabricClientGameTest {
 			throw new AssertionError("nothing to click on in " + GameCompat.screen());
 		});
 		context.getInput().setCursorPos(at[0], at[1]);
-		context.getInput().pressMouse(button);
+		context.getInput().pressMouse(InputConstants.getKey(button).getValue()); // another number from 26.3
 	}
 
 	private static EditBox box(Setting s) {
