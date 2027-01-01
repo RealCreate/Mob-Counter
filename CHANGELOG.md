@@ -10,16 +10,18 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
+### Fixed
+- **Changing a number again**, such as the autoclicker's ticks: clicking the box now selects the old number, so what you type replaces it. Before, it was typed behind the old one (12 behind a 4 made 412), which was too high and not used. The same for colour codes and the X-ray seed.
+- A number that is too low or too high now becomes the lowest or highest one that's possible, and a number box always shows the number in use when you leave it.
+
+## 1.18.2 – 1 January 2027
+
 ### Changed
 - **Quickcraft** now works exactly like the original mod, step by step:
   - With a full inventory it drops the stack in your hand and keeps crafting, throwing out what you made when it doesn't fit. Before, **Ctrl + Shift** with a full inventory stopped halfway and left the rest in the grid.
   - **Alt** drops the stack in your hand and puts what you made in your inventory, instead of throwing away what you made. Hold the slot where it lands (the last one of the hotbar) to throw that out too.
   - Filling the grid by hand with Ctrl held crafts as well.
   - A locked slot is never dropped, and it stays off if the original Quickcraft mod is installed too.
-
-### Fixed
-- **Changing a number again**, such as the autoclicker's ticks: clicking the box now selects the old number, so what you type replaces it. Before, it was typed behind the old one (12 behind a 4 made 412), which was too high and not used. The same for colour codes and the X-ray seed.
-- A number that is too low or too high now becomes the lowest or highest one that's possible, and a number box always shows the number in use when you leave it.
 
 ## 1.18.1 – 1 January 2027
 
