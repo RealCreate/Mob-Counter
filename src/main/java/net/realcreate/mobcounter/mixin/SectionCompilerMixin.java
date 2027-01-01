@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
  * X-ray: while building a chunk's mesh, every block that isn't in the X-ray list is treated as air, so it is
- * not drawn (and does not hide the chunks behind it).
+ * not drawn (and does not hide the chunks behind it). With the ores from the seed on, so are ores that may be fake.
  */
 @Mixin(SectionCompiler.class)
 public abstract class SectionCompilerMixin {
@@ -22,7 +22,7 @@ public abstract class SectionCompilerMixin {
 			target = "Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"))
 	private BlockState mobcounter$xrayHide(RenderSectionRegion region, BlockPos pos, Operation<BlockState> original) {
 		BlockState state = original.call(region, pos);
-		if (Xray.active() && !state.isAir() && !Xray.shows(state)) return Blocks.AIR.defaultBlockState();
+		if (Xray.active() && !state.isAir() && (!Xray.shows(state) || Xray.hidesFake(region, pos, state))) return Blocks.AIR.defaultBlockState();
 		return state;
 	}
 

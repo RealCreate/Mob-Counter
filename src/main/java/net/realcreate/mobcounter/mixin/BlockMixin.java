@@ -16,7 +16,8 @@ public abstract class BlockMixin {
 	private static void mobcounter$xrayFaces(BlockState state, BlockState neighbor, Direction direction, CallbackInfoReturnable<Boolean> cir) {
 		if (Xray.active() && Xray.shows(state)) {
 			// Two X-ray blocks of the same kind next to each other hide the side between them, like normal.
-			cir.setReturnValue(!(Xray.shows(neighbor) && neighbor.getBlock() == state.getBlock()));
+			// Not when one of them may be left out as a fake: that would leave a hole in the other.
+			cir.setReturnValue(Xray.hidesFakes() || !(Xray.shows(neighbor) && neighbor.getBlock() == state.getBlock()));
 		}
 	}
 }

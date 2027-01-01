@@ -12,6 +12,7 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ### Fixed
 - **Changing a number again**, such as the autoclicker's ticks: clicking the box now selects the old number, so what you type replaces it. Before, it was typed behind the old one (12 behind a 4 made 412), which was too high and not used. The same for colour codes and the X-ray seed.
+- **Ores from the seed (X-ray)** on servers that fill the stone with fake ores (Paper's anti-xray): with **X-ray** or **Boxes through walls** on as well, the fakes were drawn too and hid the real ones. Now, while the ores from the seed are on, ores that are closed in on all sides only get a box if the seed puts them there. Ores you can see into from a cave or tunnel always show.
 - A number that is too low or too high now becomes the lowest or highest one that's possible, and a number box always shows the number in use when you leave it.
 
 ## 1.18.2 – 1 January 2027
