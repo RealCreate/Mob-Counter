@@ -10,14 +10,16 @@ notes and then renames it to the new version number, with a fresh empty "Unrelea
 
 ## Unreleased
 
-## 1.18.1 – 1 January 2027
-
 ### Changed
 - **Quickcraft** now works exactly like the original mod, step by step:
   - With a full inventory it drops the stack in your hand and keeps crafting, throwing out what you made when it doesn't fit. Before, **Ctrl + Shift** with a full inventory stopped halfway and left the rest in the grid.
   - **Alt** drops the stack in your hand and puts what you made in your inventory, instead of throwing away what you made. Hold the slot where it lands (the last one of the hotbar) to throw that out too.
   - Filling the grid by hand with Ctrl held crafts as well.
   - A locked slot is never dropped, and it stays off if the original Quickcraft mod is installed too.
+
+## 1.18.1 – 1 January 2027
+
+### Changed
 - **Brewing run** is much quicker: your player turns faster, clicks a stand as soon as it is in reach instead of stopping in front of it, and closes it right after putting the ingredient in, the way Auto brew does.
 
 ### Fixed
