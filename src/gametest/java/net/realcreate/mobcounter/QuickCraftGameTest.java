@@ -5,14 +5,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.RecipeBookType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
@@ -67,41 +68,43 @@ public class QuickCraftGameTest implements FabricClientGameTest {
 		server.runCommand("gamerule spawn_mobs false");
 		server.runCommand("gamemode survival @a");
 		BlockPos table = context.computeOnClient(mc -> mc.player.blockPosition().relative(Direction.SOUTH, 2));
+		// Look away from the table: what is thrown against it falls down at once and is picked up again after 2 seconds.
+		server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 180 -20");
 		server.runCommand("setblock " + table.getX() + " " + table.getY() + " " + table.getZ() + " crafting_table");
 		context.waitTicks(5);
 
 		open(context, server, table, 0, "oak_log 5");
 		context.takeScreenshot("quick-01-recipe-book");
 		click(context, 1, 0, false);
-		result(context, "one click", "4 planks, 4 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
+		result(context, server, "one click", "4 planks, 4 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
 
 		open(context, server, table, 0, "oak_log 30");
 		click(context, 20, 1, false);
-		result(context, "20 quick clicks", "80 planks, 10 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
+		result(context, server, "20 quick clicks", "80 planks, 10 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
 
 		open(context, server, table, 0, "oak_log 64");
 		stack(context);
-		result(context, "Ctrl + Shift", "256 planks, 0 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
+		result(context, server, "Ctrl + Shift", "256 planks, 0 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
 
 		open(context, server, table, 0, "dirt 2240", "oak_log 30");
 		click(context, 1, 0, false);
-		result(context, "full inventory", "4 planks made, 29 logs, 2176 dirt, 0 in the grid; dropped 64 dirt");
+		result(context, server, "full inventory", "4 planks made, 29 logs, 2176 dirt, 0 in the grid; dropped 64 dirt");
 
 		open(context, server, table, 0, "dirt 2240", "oak_log 30");
 		click(context, 20, 4, false);
-		result(context, "full inventory, 20 clicks", "80 planks made, 10 logs, 2176 dirt, 0 in the grid; dropped 64 dirt");
+		result(context, server, "full inventory, 20 clicks", "80 planks made, 10 logs, 2176 dirt, 0 in the grid; dropped 64 dirt");
 
 		open(context, server, table, 0, "dirt 2176", "oak_log 128");
 		stack(context);
-		result(context, "full inventory, Ctrl + Shift", "256 planks made, 64 logs, 2112 dirt, 0 in the grid; dropped 64 dirt");
+		result(context, server, "full inventory, Ctrl + Shift", "256 planks made, 64 logs, 2112 dirt, 0 in the grid; dropped 64 dirt");
 
 		open(context, server, table, 0, "dirt 64", "oak_log 5");
 		click(context, 1, 0, true);
-		result(context, "Alt", "4 planks, 4 logs, 0 dirt, 0 in the grid; dropped 0 planks, 64 dirt");
+		result(context, server, "Alt", "4 planks, 4 logs, 0 dirt, 0 in the grid; dropped 0 planks, 64 dirt");
 
 		open(context, server, table, 8, "oak_log 5");
 		click(context, 1, 0, true);
-		result(context, "Alt, planks land in the hand", "0 planks, 4 logs, 0 dirt, 0 in the grid; dropped 4 planks, 0 dirt");
+		result(context, server, "Alt, planks land in the hand", "0 planks, 4 logs, 0 dirt, 0 in the grid; dropped 4 planks, 0 dirt");
 
 		open(context, server, table, 0, "oak_log 5");
 		context.getInput().holdControl();
@@ -114,7 +117,7 @@ public class QuickCraftGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(15);
 		context.getInput().releaseControl();
-		result(context, "filled by hand with Ctrl", "20 planks, 0 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
+		result(context, server, "filled by hand with Ctrl", "20 planks, 0 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
 
 		if (FabricLoader.getInstance().isModLoaded("quickcraft")) return;
 
@@ -123,13 +126,13 @@ public class QuickCraftGameTest implements FabricClientGameTest {
 		context.runOnClient(mc -> MobCounterConfig.get().lockedSlots.add(0));
 		click(context, 1, 0, true);
 		context.runOnClient(mc -> MobCounterConfig.get().lockedSlots.clear());
-		result(context, "Alt with a locked slot", "4 planks, 4 logs, 64 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
+		result(context, server, "Alt with a locked slot", "4 planks, 4 logs, 64 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
 
 		context.runOnClient(mc -> MobCounterConfig.get().craftContinuous = true);
 		open(context, server, table, 0, "oak_log 30");
 		click(context, 2, 10, false);
 		context.runOnClient(mc -> MobCounterConfig.get().craftContinuous = false);
-		result(context, "2 clicks with continuous crafting", "8 planks, 28 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
+		result(context, server, "2 clicks with continuous crafting", "8 planks, 28 logs, 0 dirt, 0 in the grid; dropped 0 planks, 0 dirt");
 	}
 
 	private static void open(ClientGameTestContext context, TestServerContext server, BlockPos table, int hand, String... items) {
@@ -180,21 +183,22 @@ public class QuickCraftGameTest implements FabricClientGameTest {
 		context.getInput().releaseControl();
 	}
 
-	/** Compares what is in the inventory, the grid and on the ground, and closes the crafting table. */
-	private static void result(ClientGameTestContext context, String what, String want) {
+	/**
+	 * Compares what is in the inventory, the grid and on the ground, and closes the crafting table. Counted on the
+	 * server, which knows best; the game must show the same inventory.
+	 */
+	private static void result(ClientGameTestContext context, TestServerContext server, String what, String want) {
 		context.waitTicks(5);
-		String got = context.computeOnClient(mc -> {
-			int inGrid = 0;
-			for (int i = 1; i < 10; i++) inGrid += mc.player.containerMenu.slots.get(i).getItem().getCount();
-			int planks = count(mc, Items.OAK_PLANKS), thrown = dropped(mc, Items.OAK_PLANKS);
-			if (want.contains("made")) {
-				// Whether the last ones are thrown out too depends on how the ticks fall, also with the original.
-				return planks + thrown + " planks made, " + count(mc, Items.OAK_LOG) + " logs, " + count(mc, Items.DIRT) + " dirt, "
-						+ inGrid + " in the grid; dropped " + dropped(mc, Items.DIRT) + " dirt";
-			}
-			return planks + " planks, " + count(mc, Items.OAK_LOG) + " logs, " + count(mc, Items.DIRT) + " dirt, "
-					+ inGrid + " in the grid; dropped " + thrown + " planks, " + dropped(mc, Items.DIRT) + " dirt";
+		String got = server.computeOnServer(srv -> {
+			ServerPlayer player = srv.getPlayerList().getPlayers().getFirst();
+			int thrown = dropped(player, Items.OAK_PLANKS), planks = player.getInventory().countItem(Items.OAK_PLANKS);
+			// Whether the last ones are thrown out too depends on how the ticks fall, also with the original.
+			String made = want.contains("made") ? planks + thrown + " planks made" : planks + " planks";
+			return made + ", " + contents(player) + "; dropped " + (want.contains("made") ? "" : thrown + " planks, ")
+					+ dropped(player, Items.DIRT) + " dirt";
 		});
+		String[] inventory = {server.computeOnServer(srv -> all(srv.getPlayerList().getPlayers().getFirst())), context.computeOnClient(mc -> all(mc.player))};
+		if (!inventory[0].equals(inventory[1])) got += "; the server has " + inventory[0] + " but the game shows " + inventory[1];
 		boolean ok = got.equals(want);
 		String line = where + ", " + what + ": " + got + (ok ? "" : " (expected " + want + ")");
 		MobCounterClient.LOGGER.info("QUICK: {} - {}", ok ? "ok" : "FAILED", line);
@@ -203,13 +207,19 @@ public class QuickCraftGameTest implements FabricClientGameTest {
 		context.waitTicks(5);
 	}
 
-	private static int count(Minecraft mc, Item item) {
-		return mc.player.getInventory().countItem(item);
+	private static String contents(Player player) {
+		int inGrid = 0;
+		for (int i = 1; i < 10; i++) inGrid += player.containerMenu.slots.get(i).getItem().getCount();
+		return player.getInventory().countItem(Items.OAK_LOG) + " logs, " + player.getInventory().countItem(Items.DIRT) + " dirt, " + inGrid + " in the grid";
 	}
 
-	private static int dropped(Minecraft mc, Item item) {
+	private static String all(Player player) {
+		return player.getInventory().countItem(Items.OAK_PLANKS) + " planks, " + contents(player);
+	}
+
+	private static int dropped(Player player, Item item) {
 		int n = 0;
-		for (ItemEntity e : mc.level.getEntitiesOfClass(ItemEntity.class, mc.player.getBoundingBox().inflate(16))) {
+		for (ItemEntity e : player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(16))) {
 			if (e.getItem().is(item)) n += e.getItem().getCount();
 		}
 		return n;
